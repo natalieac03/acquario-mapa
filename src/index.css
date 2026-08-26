@@ -7038,12 +7038,6 @@ select:focus-visible {
 .agent-fab { touch-action: none; }
 
 /* Seletor rápido de indicador, ancorado no card de camada ativa. */
-.active-layer-chevron {
-  margin-left: auto;
-  color: #a9a09a;
-  transition: transform 140ms ease;
-}
-.active-layer-chevron.is-open { transform: rotate(180deg); }
 
 .active-layer-picker {
   position: absolute;
@@ -7215,3 +7209,19 @@ select:focus-visible {
 
 /* Legenda flutuante da camada: tipo desligado fica esmaecido, não some. */
 .emendas-legenda__faixa.is-off { opacity: 0.4; }
+
+
+/* O card de camada ativa é clicável, mas NÃO deve parecer um botão: ele é
+   antes de tudo um indicador de estado ("o mapa está pintando X"). A
+   afordância fica no hover — uma elevação de sombra e um leve clareamento,
+   o suficiente para a mão perceber que responde, sem competir com o mapa. */
+.active-layer--interactive { cursor: pointer; transition: box-shadow 140ms ease, transform 140ms ease; }
+.active-layer--interactive:hover {
+  box-shadow: 0 6px 18px rgba(47, 42, 39, 0.14);
+  transform: translateY(-1px);
+}
+.active-layer--interactive:active { transform: translateY(0); }
+.active-layer--interactive:focus-visible {
+  outline: 2px solid var(--acento, #1F4D3D);
+  outline-offset: 2px;
+}

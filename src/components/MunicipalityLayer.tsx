@@ -3,7 +3,6 @@ import { ESTADO } from "../config/estado.ts";
 import { AdvancedMarker, useMap } from "@vis.gl/react-google-maps";
 import {
   AlertTriangle,
-  ChevronDown,
   Database,
   LoaderCircle,
   MapPin,
@@ -1460,17 +1459,7 @@ export function MunicipalityLayer() {
               camada, a um clique — aqui eles só empurravam o nome do
               indicador para o meio de uma sopa de texto. */}
         </div>
-        {(activeLayer === "analysis" || activeLayer === "candidato") && (
-          <ChevronDown
-            size={15}
-            className={
-              seletorIndicadorAberto
-                ? "active-layer-chevron is-open"
-                : "active-layer-chevron"
-            }
-            aria-hidden
-          />
-        )}
+
       </button>
 
       {/* Seletor rápido: troca o indicador sem sair do mapa. Fecha ao
