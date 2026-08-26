@@ -891,6 +891,7 @@ export function MunicipalityPanel({
             layerModel={candidateModel}
             onContestChange={onCandidateContestChange}
             onMetricChange={onCandidateMetricChange}
+            selectedIbge={selected?.id ?? null}
           />
         )}
 

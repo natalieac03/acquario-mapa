@@ -1460,7 +1460,7 @@ export function MunicipalityLayer() {
               camada, a um clique — aqui eles só empurravam o nome do
               indicador para o meio de uma sopa de texto. */}
         </div>
-        {activeLayer === "analysis" && (
+        {(activeLayer === "analysis" || activeLayer === "candidato") && (
           <ChevronDown
             size={15}
             className={
@@ -1492,6 +1492,29 @@ export function MunicipalityLayer() {
             >
               <span>{metrica.shortLabel}</span>
               <small>{metrica.label}</small>
+            </button>
+          ))}
+        </div>
+      )}
+
+      {activeLayer === "candidato" && seletorIndicadorAberto && candidateModel && (
+        <div className="active-layer-picker" role="menu" aria-label="Pleito do mapa">
+          {candidateData.contests.map((pleito) => (
+            <button
+              key={pleito.id}
+              type="button"
+              role="menuitemradio"
+              aria-checked={pleito.id === candidateLayer.state.contestId}
+              className={pleito.id === candidateLayer.state.contestId ? "is-active" : ""}
+              onClick={() => {
+                candidateLayer.setContestId(pleito.id);
+                setSeletorIndicadorAberto(false);
+              }}
+            >
+              <span>
+                {pleito.electionYear} · {pleito.officeName}
+                {pleito.round > 1 ? ` · ${pleito.round}º turno` : ""}
+              </span>
             </button>
           ))}
         </div>

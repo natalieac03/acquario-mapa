@@ -10,6 +10,7 @@ import {
 } from "lucide-react";
 import { useMemo, useState } from "react";
 import { ContestCards } from "../ContestCards";
+import { CandidateMunicipioCard } from "./CandidateMunicipioCard";
 import candidatoJson from "../../data/candidato/candidata-principal.json";
 import electorateJson from "../../data/electorate.json";
 import type {
@@ -90,7 +91,8 @@ export function CandidatePanel({
   layerModel,
   onContestChange,
   onMetricChange,
-}: CandidatePanelProps) {
+  selectedIbge,
+}: CandidatePanelProps & { selectedIbge: string | null }) {
   const pendente = isCandidatePendente(dataset);
   const contestId = state.contestId;
   const metricId = state.metricId;
@@ -194,6 +196,8 @@ export function CandidatePanel({
       role="tabpanel"
       id="sidebar-candidate-panel"
     >
+      {selectedIbge !== null && <CandidateMunicipioCard ibgeCode={selectedIbge} />}
+
       <div className="workspace-view-header">
         <div>
           <span className="panel-eyebrow">Trajetória nominal</span>
