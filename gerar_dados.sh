@@ -17,6 +17,15 @@
 # =============================================================================
 set -euo pipefail
 
+# Identidade da instalação vem do campanha.conf, nunca cravada no script.
+cd "$(dirname "$0")"
+ler_conf() { grep -E "^$1=" campanha.conf | head -1 | cut -d= -f2- | tr -d "\""; }
+UF="$(ler_conf ESTADO_UF)"
+NOME_ESTADO="$(ler_conf ESTADO_NOME)"
+MUNICIPIOS="$(ler_conf ESTADO_MUNICIPIOS)"
+ANOS_TRAJETORIA="$(ler_conf CANDIDATA_ANOS)"
+echo "Instalação: $NOME_ESTADO ($UF) · trajetória: $ANOS_TRAJETORIA"
+
 cd "$(dirname "$0")"
 
 if [[ ! -f scripts/process_tse_sections.py ]]; then
@@ -81,9 +90,9 @@ baixar() { # baixar <url> <destino>
   fi
   echo "  Baixando $(basename "$dest")..."
   if command -v wget >/dev/null; then
-    wget -c -q --show-progress -O "$dest" "$url"
+    wget -c -nv --show-progress --user-agent="$AGENTE" -O "$dest" "$url"
   elif command -v curl >/dev/null; then
-    curl -L -C - --retry 3 -o "$dest" "$url"
+    curl -L -C - --retry 3 -A "$AGENTE" -o "$dest" "$url"
   else
     echo "ERRO: nem wget nem curl instalados. Instale com: sudo apt install wget" >&2
     exit 1
@@ -109,9 +118,9 @@ tentar_baixar() { # tentar_baixar <url> <destino>  -> retorna 1 se a URL não ex
   local url="$1" dest="$2"
   if [[ -f "$dest.ok" ]]; then return 0; fi
   if command -v wget >/dev/null; then
-    if ! wget -c -q --show-progress -O "$dest" "$url"; then rm -f "$dest"; return 1; fi
+    if ! wget -c -nv --show-progress --user-agent="$AGENTE" -O "$dest" "$url"; then rm -f "$dest"; return 1; fi
   else
-    if ! curl -fL -C - --retry 3 -o "$dest" "$url"; then rm -f "$dest"; return 1; fi
+    if ! curl -fL -C - --retry 3 -A "$AGENTE" -o "$dest" "$url"; then rm -f "$dest"; return 1; fi
   fi
   $PYTHON - "$dest" <<'PY' || { rm -f "$dest"; return 1; }
 import sys, zipfile
@@ -131,6 +140,7 @@ if ! grep -q '^dados_tse/$' .gitignore 2>/dev/null; then
 fi
 
 CDN="https://cdn.tse.jus.br/estatistica/sead/odsele"
+AGENTE="Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0 Safari/537.36"
 
 # Candidatura em foco: quem define é o campanha.conf, aplicado por
 # scripts/aplicar_campanha.sh — este gerador cuida da camada de ESTADO
@@ -155,8 +165,8 @@ echo "  (O histórico eleitoral também nasce aqui, mas no PASSO 1c: ele depende
 echo "   de pacotes que só são baixados nos passos 1 e 1b.)"
 
 # --- Eleitorado e correspondência TSE/IBGE ---------------------------------
-baixar "$CDN/perfil_eleitorado/perfil_eleitorado_2026.zip" \
-  dados_tse/perfil_eleitorado_2026.zip
+baixar "$CDN/perfil_eleitorado/perfil_eleitorado_ATUAL.zip" \
+  dados_tse/perfil_eleitorado_ATUAL.zip
 # URL conferida no portal de dados abertos do TSE, conjunto "Códigos oficiais
 # de UF e municípios segundo o TSE e o IBGE".
 baixar "$CDN/municipio_tse_ibge/municipio_tse_ibge.zip" \
@@ -166,7 +176,7 @@ if [[ ! -s src/data/electorate.json ]] || \
    grep -q '"status": *"pendente"' src/data/electorate.json; then
   echo "  Gerando o eleitorado de Goiás..."
   $PYTHON scripts/process_tse.py \
-    --profile-zip dados_tse/perfil_eleitorado_2026.zip \
+    --profile-zip dados_tse/perfil_eleitorado_ATUAL.zip \
     --mapping-zip dados_tse/municipio_tse_ibge.zip
 else
   echo "  [ok] eleitorado já gerado."
@@ -184,10 +194,10 @@ echo
 echo "=== PASSO 1 de 5: votação por seção (camada Locais: 2022 e 2024) ========="
 echo "  2022 traz Presidente e Governador; 2024, Prefeito e Vereador."
 echo "  (2018 fica de fora: o histórico municipal já cobre aquele ano.)"
-baixar "$CDN/votacao_secao/votacao_secao_2022_GO.zip" dados_tse/secoes/votacao_secao_2022_GO.zip
+baixar "$CDN/votacao_secao/votacao_secao_2022_${UF}.zip" dados_tse/secoes/votacao_secao_2022_${UF}.zip
 baixar "$CDN/votacao_secao/votacao_secao_2022_BR.zip" dados_tse/secoes/votacao_secao_2022_BR.zip
 # 2024 é eleição municipal: não existe pacote nacional de votação por seção.
-baixar "$CDN/votacao_secao/votacao_secao_2024_GO.zip" dados_tse/secoes/votacao_secao_2024_GO.zip
+tentar_baixar "$CDN/votacao_secao/votacao_secao_2024_${UF}.zip" "dados_tse/secoes/votacao_secao_2024_${UF}.zip" || echo "  (2024 fica de fora; camada Locais só com 2022)"
 
 # Um cadastro de locais POR ANO: o TSE renumera seções entre eleições, então
 # casar os votos de 2024 com o mapa de seções de 2022 jogaria voto no bairro
@@ -232,9 +242,8 @@ else
   $PYTHON scripts/process_tse_sections.py \
     --sections-dir dados_tse/secoes \
     --places-file 2022=dados_tse/eleitorado_local_votacao_2022.zip \
-    --places-file 2024=dados_tse/eleitorado_local_votacao_2024.zip \
     --candidates-dir dados_tse/candidaturas \
-    --years 2022 2024
+    --years 2022
 fi
 
 echo
@@ -245,10 +254,10 @@ echo "  candidaturas e — para o recorte por bairro — do cadastro de locais."
 
 mkdir -p dados_tse/locais
 
-for ano in 2014 2016 2018 2020 2022 2024; do
-  tentar_baixar "$CDN/votacao_secao/votacao_secao_${ano}_GO.zip" \
-    "dados_tse/secoes/votacao_secao_${ano}_GO.zip" \
-    || echo "  (sem votacao_secao_${ano}_GO.zip; o ano fica de fora e o script avisa)"
+for ano in $ANOS_TRAJETORIA; do
+  tentar_baixar "$CDN/votacao_secao/votacao_secao_${ano}_${UF}.zip" \
+    "dados_tse/secoes/votacao_secao_${ano}_${UF}.zip" \
+    || echo "  (sem votacao_secao_${ano}_${UF}.zip; o ano fica de fora e o script avisa)"
   tentar_baixar "$CDN/consulta_cand/consulta_cand_${ano}.zip" \
     "dados_tse/candidaturas/consulta_cand_${ano}.zip" \
     || echo "  (sem consulta_cand_${ano}.zip)"
@@ -303,8 +312,8 @@ else
   # foi a usuária ficar sem espectro municipal e sem Censo por causa de um
   # problema no histórico. Aqui o erro é registrado e o pipeline segue.
   if ! $PYTHON scripts/process_tse_history.py \
-    --section-2018 dados_tse/secoes/votacao_secao_2018_GO.zip \
-    --section-2022 dados_tse/secoes/votacao_secao_2022_GO.zip \
+    --section-2018 dados_tse/secoes/votacao_secao_2018_${UF}.zip \
+    --section-2022 dados_tse/secoes/votacao_secao_2022_${UF}.zip \
     --president-2018 dados_tse/secoes/votacao_secao_2018_BR.zip \
     --president-2022 dados_tse/secoes/votacao_secao_2022_BR.zip \
     --candidates-2018 dados_tse/candidaturas/consulta_cand_2018.zip \
@@ -320,31 +329,30 @@ fi
 echo
 echo "=== PASSO 2 de 5: eleições municipais 2020 e 2024 por partido ============"
 for ano in 2020 2024; do
-  destino="dados_tse/munzona/votacao_partido_munzona_${ano}_GO.zip"
-  if tentar_baixar "$CDN/votacao_partido_munzona/votacao_partido_munzona_${ano}_GO.zip" "$destino"; then
-    echo "  [ok] votacao_partido_munzona_${ano}_GO.zip"
+  destino="dados_tse/munzona/votacao_partido_munzona_${ano}_${UF}.zip"
+  if tentar_baixar "$CDN/votacao_partido_munzona/votacao_partido_munzona_${ano}_${UF}.zip" "$destino"; then
+    echo "  [ok] votacao_partido_munzona_${ano}_${UF}.zip"
   else
     echo "  (versão só de Goiás indisponível para $ano; baixando o pacote nacional e recortando)"
     baixar "$CDN/votacao_partido_munzona/votacao_partido_munzona_${ano}.zip" \
       "dados_tse/munzona/votacao_partido_munzona_${ano}.zip"
-    $PYTHON - "$ano" <<'PY'
+    $PYTHON - "$ano" "$UF" <<'PY'
 import sys, zipfile
 from pathlib import Path
 
-ano = sys.argv[1]
+ano, uf = sys.argv[1], sys.argv[2]
+uf_min = uf.lower()
 origem = Path(f"dados_tse/munzona/votacao_partido_munzona_{ano}.zip")
-destino = Path(f"dados_tse/munzona/votacao_partido_munzona_{ano}_GO.zip")
+destino = Path(f"dados_tse/munzona/votacao_partido_munzona_{ano}_{uf}.zip")
 with zipfile.ZipFile(origem) as z:
     csvs = [n for n in z.namelist() if n.lower().endswith(".csv")]
-    rs = [n for n in csvs if n.lower().endswith(f"_{ano}_go.csv".lower())]
-    # ou um CSV por UF (pegamos o de Goiás), ou um único CSV nacional (renomeamos;
-    # o process_tse_municipal.py filtra as linhas por SG_UF == GO de toda forma)
-    alvo = rs[0] if rs else (csvs[0] if len(csvs) == 1 else None)
+    do_estado = [n for n in csvs if n.lower().endswith(f"_{ano}_{uf_min}.csv")]
+    alvo = do_estado[0] if do_estado else (csvs[0] if len(csvs) == 1 else None)
     if alvo is None:
-        raise SystemExit(f"Não achei o CSV de Goiás dentro de {origem}: {csvs}")
+        raise SystemExit(f"Nao achei o CSV de {uf} dentro de {origem}: {csvs}")
     dados = z.read(alvo)
 with zipfile.ZipFile(destino, "w", zipfile.ZIP_DEFLATED) as z:
-    z.writestr(f"votacao_partido_munzona_{ano}_go.csv", dados)
+    z.writestr(f"votacao_partido_munzona_{ano}_{uf_min}.csv", dados)
 print(f"  [ok] recortado -> {destino.name}")
 PY
     touch "$destino.ok"
@@ -376,10 +384,11 @@ fi
 
 echo
 echo "=== PASSO 4 de 5: verificação e cópia para o backend ====================="
-$PYTHON - <<'PY'
+$PYTHON - "$MUNICIPIOS" <<'PY'
 import json, sys
 from pathlib import Path
 
+ESPERADO = int(sys.argv[1])
 erros = []
 
 places = Path("src/data/polling/places.json")
@@ -398,13 +407,13 @@ if n_pleitos == 0:
 
 idade = json.loads(Path("src/data/age-structure.json").read_text(encoding="utf-8"))
 n_idade = idade.get("metadata", {}).get("municipalityCount", 0)
-if n_idade != 246:
-    erros.append(f"age-structure.json cobre {n_idade} municípios (esperado 246)")
+if n_idade != ESPERADO:
+    erros.append(f"age-structure.json cobre {n_idade} municípios (esperado {ESPERADO})")
 
 alfa = json.loads(Path("src/data/literacy.json").read_text(encoding="utf-8"))
 n_alfa = alfa.get("metadata", {}).get("municipalityCount", 0)
-if n_alfa != 246:
-    erros.append(f"literacy.json cobre {n_alfa} municípios (esperado 246)")
+if n_alfa != ESPERADO:
+    erros.append(f"literacy.json cobre {n_alfa} municípios (esperado {ESPERADO})")
 
 # Histórico de Presidente/Governador: a ausência dele já subiu para produção
 # uma vez, calada, porque esta verificação não olhava para ele. O app tolera o

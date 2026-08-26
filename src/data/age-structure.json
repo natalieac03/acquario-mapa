@@ -1,8 +1,5518 @@
 {
   "metadata": {
     "schemaVersion": 1,
-    "status": "pendente",
-    "municipalityCount": 0
+    "state": "RS",
+    "source": "IBGE — Censo Demográfico 2022",
+    "dataset": "População residente por idade (Tabela 9514, variável 93)",
+    "aggregate": "9514",
+    "variable": "93",
+    "apiVariant": "agregados",
+    "sourceUrls": [
+      "https://servicodados.ibge.gov.br/api/docs/agregados?versao=3",
+      "https://apisidra.ibge.gov.br/home/ajuda"
+    ],
+    "referenceYear": 2022,
+    "retrievedAtUtc": "2026-08-26T13:40:17+00:00",
+    "processedAtUtc": "2026-08-26T13:40:18+00:00",
+    "municipalityCount": 497,
+    "stateTotals": {
+      "populationTotal": 10882965,
+      "population16Plus": 8848128,
+      "bands": {
+        "a16to17": 270407,
+        "a18to24": 1025980,
+        "a25to39": 2398844,
+        "a40to59": 2959481,
+        "a60plus": 2193416
+      }
+    },
+    "rawResponseSha256": {
+      "agregados_9514_state.json": "76b087a4b7405030eafac739cd22ef24aa403bb8cb4077a4e171af74240d18b6",
+      "agregados_9514_batch_001.json": "99540032a68084643362a9dc8633335c0d7ec1cacf689d0f4ae21df13ff5fe5a",
+      "agregados_9514_batch_002.json": "014ce7c2d482937b86878fec9025589cd5a38212c96ce3ba9a782a849fdd19bd",
+      "agregados_9514_batch_003.json": "9941e171f4af3e5e9c31fe3b4537e41826af6474364f277bfcb2c525fd8d6c42",
+      "agregados_9514_batch_004.json": "ba87d8c53bbbae6a8cdfad33429d82dcd7a3645e49c623c4b19e982e6d2f2310",
+      "agregados_9514_batch_005.json": "9886a8feba3fc87a8c1f6c48891b6d955b33ab3c5270207c2d4719d9503a5292",
+      "agregados_9514_batch_006.json": "752a0a48768e0317af981f833c462d81457753fd95215514b87c26fb20fc6524",
+      "agregados_9514_batch_007.json": "14425b726a7df1f1a04f9831894ef82583969b407db3b1b30e128923c9e0b846",
+      "agregados_9514_batch_008.json": "6199ffe83c9d29adccf753505538b3230dc2531a22514d793ec9c1100e91a48c",
+      "agregados_9514_batch_009.json": "2b5769a58c4b87248723d54e43b647a1655f88c4e711d8d661fda3e36eafb554",
+      "agregados_9514_batch_010.json": "3cfa2ee2d9f26c2c6517bfaf04d51f03a71fa981add2df6119fcdb47b4a426f8"
+    },
+    "cacheDir": "/home/pc/Downloads/pimenta-mapa/pimenta-mapa/dados_tse/cache_ibge",
+    "quinquennialApproximation": null,
+    "notes": [
+      "População residente. O eleitorado pode exceder a população 16+ em municípios com títulos não transferidos.",
+      "population16Plus usa as idades simples 15-19 da C287 para separar 15 anos (não vota) de 16 a 19."
+    ]
   },
-  "municipalities": {}
+  "municipalities": {
+    "4300034": {
+      "populationTotal": 4170,
+      "population16Plus": 3313,
+      "bands": {
+        "a16to17": 107,
+        "a18to24": 386,
+        "a25to39": 867,
+        "a40to59": 1160,
+        "a60plus": 793
+      }
+    },
+    "4300059": {
+      "populationTotal": 3912,
+      "population16Plus": 3116,
+      "bands": {
+        "a16to17": 122,
+        "a18to24": 345,
+        "a25to39": 819,
+        "a40to59": 1006,
+        "a60plus": 824
+      }
+    },
+    "4300109": {
+      "populationTotal": 16041,
+      "population16Plus": 13364,
+      "bands": {
+        "a16to17": 382,
+        "a18to24": 1327,
+        "a25to39": 3338,
+        "a40to59": 4713,
+        "a60plus": 3604
+      }
+    },
+    "4300208": {
+      "populationTotal": 6720,
+      "population16Plus": 5627,
+      "bands": {
+        "a16to17": 176,
+        "a18to24": 513,
+        "a25to39": 1265,
+        "a40to59": 1961,
+        "a60plus": 1712
+      }
+    },
+    "4300307": {
+      "populationTotal": 6123,
+      "population16Plus": 5207,
+      "bands": {
+        "a16to17": 111,
+        "a18to24": 385,
+        "a25to39": 883,
+        "a40to59": 1840,
+        "a60plus": 1988
+      }
+    },
+    "4300406": {
+      "populationTotal": 72409,
+      "population16Plus": 59085,
+      "bands": {
+        "a16to17": 1710,
+        "a18to24": 6739,
+        "a25to39": 15087,
+        "a40to59": 19793,
+        "a60plus": 15756
+      }
+    },
+    "4300455": {
+      "populationTotal": 3651,
+      "population16Plus": 3053,
+      "bands": {
+        "a16to17": 77,
+        "a18to24": 228,
+        "a25to39": 551,
+        "a40to59": 1100,
+        "a60plus": 1097
+      }
+    },
+    "4300471": {
+      "populationTotal": 1969,
+      "population16Plus": 1620,
+      "bands": {
+        "a16to17": 36,
+        "a18to24": 126,
+        "a25to39": 386,
+        "a40to59": 557,
+        "a60plus": 515
+      }
+    },
+    "4300505": {
+      "populationTotal": 7117,
+      "population16Plus": 5938,
+      "bands": {
+        "a16to17": 172,
+        "a18to24": 504,
+        "a25to39": 1214,
+        "a40to59": 2119,
+        "a60plus": 1929
+      }
+    },
+    "4300554": {
+      "populationTotal": 1800,
+      "population16Plus": 1521,
+      "bands": {
+        "a16to17": 33,
+        "a18to24": 147,
+        "a25to39": 320,
+        "a40to59": 522,
+        "a60plus": 499
+      }
+    },
+    "4300570": {
+      "populationTotal": 3072,
+      "population16Plus": 2593,
+      "bands": {
+        "a16to17": 43,
+        "a18to24": 235,
+        "a25to39": 643,
+        "a40to59": 936,
+        "a60plus": 736
+      }
+    },
+    "4300604": {
+      "populationTotal": 187315,
+      "population16Plus": 145938,
+      "bands": {
+        "a16to17": 5477,
+        "a18to24": 20172,
+        "a25to39": 42877,
+        "a40to59": 49457,
+        "a60plus": 27955
+      }
+    },
+    "4300638": {
+      "populationTotal": 5310,
+      "population16Plus": 4287,
+      "bands": {
+        "a16to17": 161,
+        "a18to24": 494,
+        "a25to39": 1028,
+        "a40to59": 1519,
+        "a60plus": 1085
+      }
+    },
+    "4300646": {
+      "populationTotal": 7650,
+      "population16Plus": 6167,
+      "bands": {
+        "a16to17": 247,
+        "a18to24": 801,
+        "a25to39": 1724,
+        "a40to59": 2100,
+        "a60plus": 1295
+      }
+    },
+    "4300661": {
+      "populationTotal": 1135,
+      "population16Plus": 931,
+      "bands": {
+        "a16to17": 19,
+        "a18to24": 101,
+        "a25to39": 234,
+        "a40to59": 293,
+        "a60plus": 284
+      }
+    },
+    "4300703": {
+      "populationTotal": 5957,
+      "population16Plus": 5064,
+      "bands": {
+        "a16to17": 118,
+        "a18to24": 426,
+        "a25to39": 1237,
+        "a40to59": 1626,
+        "a60plus": 1657
+      }
+    },
+    "4300802": {
+      "populationTotal": 13045,
+      "population16Plus": 11023,
+      "bands": {
+        "a16to17": 261,
+        "a18to24": 1071,
+        "a25to39": 2683,
+        "a40to59": 3720,
+        "a60plus": 3288
+      }
+    },
+    "4300851": {
+      "populationTotal": 4112,
+      "population16Plus": 3440,
+      "bands": {
+        "a16to17": 84,
+        "a18to24": 308,
+        "a25to39": 677,
+        "a40to59": 1166,
+        "a60plus": 1205
+      }
+    },
+    "4300877": {
+      "populationTotal": 8525,
+      "population16Plus": 6646,
+      "bands": {
+        "a16to17": 247,
+        "a18to24": 836,
+        "a25to39": 2050,
+        "a40to59": 2326,
+        "a60plus": 1187
+      }
+    },
+    "4300901": {
+      "populationTotal": 6483,
+      "population16Plus": 5520,
+      "bands": {
+        "a16to17": 118,
+        "a18to24": 459,
+        "a25to39": 1138,
+        "a40to59": 1855,
+        "a60plus": 1950
+      }
+    },
+    "4301008": {
+      "populationTotal": 21958,
+      "population16Plus": 17979,
+      "bands": {
+        "a16to17": 423,
+        "a18to24": 1797,
+        "a25to39": 5178,
+        "a40to59": 6124,
+        "a60plus": 4457
+      }
+    },
+    "4301057": {
+      "populationTotal": 11057,
+      "population16Plus": 9027,
+      "bands": {
+        "a16to17": 278,
+        "a18to24": 806,
+        "a25to39": 1913,
+        "a40to59": 2938,
+        "a60plus": 3092
+      }
+    },
+    "4301073": {
+      "populationTotal": 2599,
+      "population16Plus": 2208,
+      "bands": {
+        "a16to17": 66,
+        "a18to24": 224,
+        "a25to39": 569,
+        "a40to59": 732,
+        "a60plus": 617
+      }
+    },
+    "4301107": {
+      "populationTotal": 14601,
+      "population16Plus": 11737,
+      "bands": {
+        "a16to17": 406,
+        "a18to24": 1380,
+        "a25to39": 3195,
+        "a40to59": 3762,
+        "a60plus": 2994
+      }
+    },
+    "4301206": {
+      "populationTotal": 12058,
+      "population16Plus": 9959,
+      "bands": {
+        "a16to17": 323,
+        "a18to24": 1118,
+        "a25to39": 2591,
+        "a40to59": 3392,
+        "a60plus": 2535
+      }
+    },
+    "4301305": {
+      "populationTotal": 17558,
+      "population16Plus": 14342,
+      "bands": {
+        "a16to17": 419,
+        "a18to24": 1683,
+        "a25to39": 3550,
+        "a40to59": 4822,
+        "a60plus": 3868
+      }
+    },
+    "4301404": {
+      "populationTotal": 10322,
+      "population16Plus": 8523,
+      "bands": {
+        "a16to17": 257,
+        "a18to24": 922,
+        "a25to39": 2228,
+        "a40to59": 2786,
+        "a60plus": 2330
+      }
+    },
+    "4301503": {
+      "populationTotal": 7149,
+      "population16Plus": 5982,
+      "bands": {
+        "a16to17": 134,
+        "a18to24": 510,
+        "a25to39": 1324,
+        "a40to59": 2010,
+        "a60plus": 2004
+      }
+    },
+    "4301552": {
+      "populationTotal": 3396,
+      "population16Plus": 2898,
+      "bands": {
+        "a16to17": 70,
+        "a18to24": 287,
+        "a25to39": 621,
+        "a40to59": 995,
+        "a60plus": 925
+      }
+    },
+    "4301602": {
+      "populationTotal": 117938,
+      "population16Plus": 94654,
+      "bands": {
+        "a16to17": 3246,
+        "a18to24": 11964,
+        "a25to39": 25290,
+        "a40to59": 30667,
+        "a60plus": 23487
+      }
+    },
+    "4301636": {
+      "populationTotal": 14955,
+      "population16Plus": 12166,
+      "bands": {
+        "a16to17": 424,
+        "a18to24": 1159,
+        "a25to39": 2322,
+        "a40to59": 3886,
+        "a60plus": 4375
+      }
+    },
+    "4301651": {
+      "populationTotal": 6461,
+      "population16Plus": 5348,
+      "bands": {
+        "a16to17": 130,
+        "a18to24": 547,
+        "a25to39": 1494,
+        "a40to59": 1865,
+        "a60plus": 1312
+      }
+    },
+    "4301701": {
+      "populationTotal": 7144,
+      "population16Plus": 5936,
+      "bands": {
+        "a16to17": 147,
+        "a18to24": 601,
+        "a25to39": 1542,
+        "a40to59": 1893,
+        "a60plus": 1753
+      }
+    },
+    "4301750": {
+      "populationTotal": 5889,
+      "population16Plus": 4897,
+      "bands": {
+        "a16to17": 219,
+        "a18to24": 572,
+        "a25to39": 1111,
+        "a40to59": 1756,
+        "a60plus": 1239
+      }
+    },
+    "4301800": {
+      "populationTotal": 4831,
+      "population16Plus": 3985,
+      "bands": {
+        "a16to17": 130,
+        "a18to24": 357,
+        "a25to39": 942,
+        "a40to59": 1302,
+        "a60plus": 1254
+      }
+    },
+    "4301859": {
+      "populationTotal": 3161,
+      "population16Plus": 2444,
+      "bands": {
+        "a16to17": 82,
+        "a18to24": 280,
+        "a25to39": 665,
+        "a40to59": 812,
+        "a60plus": 605
+      }
+    },
+    "4301875": {
+      "populationTotal": 4241,
+      "population16Plus": 3157,
+      "bands": {
+        "a16to17": 123,
+        "a18to24": 424,
+        "a25to39": 955,
+        "a40to59": 1076,
+        "a60plus": 579
+      }
+    },
+    "4301909": {
+      "populationTotal": 12225,
+      "population16Plus": 9920,
+      "bands": {
+        "a16to17": 323,
+        "a18to24": 1112,
+        "a25to39": 2390,
+        "a40to59": 3314,
+        "a60plus": 2781
+      }
+    },
+    "4301925": {
+      "populationTotal": 1696,
+      "population16Plus": 1468,
+      "bands": {
+        "a16to17": 28,
+        "a18to24": 94,
+        "a25to39": 273,
+        "a40to59": 489,
+        "a60plus": 584
+      }
+    },
+    "4301958": {
+      "populationTotal": 2498,
+      "population16Plus": 2058,
+      "bands": {
+        "a16to17": 57,
+        "a18to24": 199,
+        "a25to39": 492,
+        "a40to59": 706,
+        "a60plus": 604
+      }
+    },
+    "4302006": {
+      "populationTotal": 9296,
+      "population16Plus": 7519,
+      "bands": {
+        "a16to17": 291,
+        "a18to24": 828,
+        "a25to39": 1741,
+        "a40to59": 2605,
+        "a60plus": 2054
+      }
+    },
+    "4302055": {
+      "populationTotal": 2082,
+      "population16Plus": 1603,
+      "bands": {
+        "a16to17": 49,
+        "a18to24": 225,
+        "a25to39": 418,
+        "a40to59": 504,
+        "a60plus": 407
+      }
+    },
+    "4302105": {
+      "populationTotal": 123151,
+      "population16Plus": 101287,
+      "bands": {
+        "a16to17": 2626,
+        "a18to24": 11110,
+        "a25to39": 31508,
+        "a40to59": 33834,
+        "a60plus": 22209
+      }
+    },
+    "4302154": {
+      "populationTotal": 1933,
+      "population16Plus": 1563,
+      "bands": {
+        "a16to17": 47,
+        "a18to24": 169,
+        "a25to39": 386,
+        "a40to59": 525,
+        "a60plus": 436
+      }
+    },
+    "4302204": {
+      "populationTotal": 6966,
+      "population16Plus": 5760,
+      "bands": {
+        "a16to17": 123,
+        "a18to24": 527,
+        "a25to39": 1479,
+        "a40to59": 1921,
+        "a60plus": 1710
+      }
+    },
+    "4302220": {
+      "populationTotal": 2229,
+      "population16Plus": 1872,
+      "bands": {
+        "a16to17": 49,
+        "a18to24": 181,
+        "a25to39": 428,
+        "a40to59": 648,
+        "a60plus": 566
+      }
+    },
+    "4302238": {
+      "populationTotal": 2271,
+      "population16Plus": 1825,
+      "bands": {
+        "a16to17": 57,
+        "a18to24": 195,
+        "a25to39": 431,
+        "a40to59": 658,
+        "a60plus": 484
+      }
+    },
+    "4302253": {
+      "populationTotal": 2779,
+      "population16Plus": 2403,
+      "bands": {
+        "a16to17": 57,
+        "a18to24": 201,
+        "a25to39": 463,
+        "a40to59": 848,
+        "a60plus": 834
+      }
+    },
+    "4302303": {
+      "populationTotal": 11202,
+      "population16Plus": 8696,
+      "bands": {
+        "a16to17": 324,
+        "a18to24": 1113,
+        "a25to39": 2267,
+        "a40to59": 2837,
+        "a60plus": 2155
+      }
+    },
+    "4302352": {
+      "populationTotal": 13142,
+      "population16Plus": 10721,
+      "bands": {
+        "a16to17": 308,
+        "a18to24": 1144,
+        "a25to39": 3164,
+        "a40to59": 3693,
+        "a60plus": 2412
+      }
+    },
+    "4302378": {
+      "populationTotal": 2096,
+      "population16Plus": 1713,
+      "bands": {
+        "a16to17": 55,
+        "a18to24": 145,
+        "a25to39": 415,
+        "a40to59": 559,
+        "a60plus": 539
+      }
+    },
+    "4302402": {
+      "populationTotal": 12294,
+      "population16Plus": 9885,
+      "bands": {
+        "a16to17": 317,
+        "a18to24": 1124,
+        "a25to39": 2704,
+        "a40to59": 3307,
+        "a60plus": 2433
+      }
+    },
+    "4302451": {
+      "populationTotal": 6247,
+      "population16Plus": 5081,
+      "bands": {
+        "a16to17": 179,
+        "a18to24": 524,
+        "a25to39": 1314,
+        "a40to59": 1789,
+        "a60plus": 1275
+      }
+    },
+    "4302501": {
+      "populationTotal": 5890,
+      "population16Plus": 4841,
+      "bands": {
+        "a16to17": 150,
+        "a18to24": 494,
+        "a25to39": 1028,
+        "a40to59": 1667,
+        "a60plus": 1502
+      }
+    },
+    "4302584": {
+      "populationTotal": 2151,
+      "population16Plus": 1796,
+      "bands": {
+        "a16to17": 44,
+        "a18to24": 157,
+        "a25to39": 369,
+        "a40to59": 607,
+        "a60plus": 619
+      }
+    },
+    "4302600": {
+      "populationTotal": 3268,
+      "population16Plus": 2620,
+      "bands": {
+        "a16to17": 94,
+        "a18to24": 292,
+        "a25to39": 564,
+        "a40to59": 905,
+        "a60plus": 765
+      }
+    },
+    "4302659": {
+      "populationTotal": 4966,
+      "population16Plus": 4172,
+      "bands": {
+        "a16to17": 104,
+        "a18to24": 430,
+        "a25to39": 977,
+        "a40to59": 1388,
+        "a60plus": 1273
+      }
+    },
+    "4302709": {
+      "populationTotal": 19084,
+      "population16Plus": 15242,
+      "bands": {
+        "a16to17": 542,
+        "a18to24": 1782,
+        "a25to39": 3993,
+        "a40to59": 5026,
+        "a60plus": 3899
+      }
+    },
+    "4302808": {
+      "populationTotal": 32515,
+      "population16Plus": 26780,
+      "bands": {
+        "a16to17": 787,
+        "a18to24": 2738,
+        "a25to39": 6450,
+        "a40to59": 8786,
+        "a60plus": 8019
+      }
+    },
+    "4302907": {
+      "populationTotal": 11157,
+      "population16Plus": 9058,
+      "bands": {
+        "a16to17": 306,
+        "a18to24": 933,
+        "a25to39": 2063,
+        "a40to59": 3058,
+        "a60plus": 2698
+      }
+    },
+    "4303004": {
+      "populationTotal": 80070,
+      "population16Plus": 65476,
+      "bands": {
+        "a16to17": 2001,
+        "a18to24": 7318,
+        "a25to39": 15979,
+        "a40to59": 21315,
+        "a60plus": 18863
+      }
+    },
+    "4303103": {
+      "populationTotal": 136258,
+      "population16Plus": 108765,
+      "bands": {
+        "a16to17": 3397,
+        "a18to24": 13330,
+        "a25to39": 33636,
+        "a40to59": 36637,
+        "a60plus": 21765
+      }
+    },
+    "4303202": {
+      "populationTotal": 4603,
+      "population16Plus": 3757,
+      "bands": {
+        "a16to17": 129,
+        "a18to24": 400,
+        "a25to39": 863,
+        "a40to59": 1236,
+        "a60plus": 1129
+      }
+    },
+    "4303301": {
+      "populationTotal": 4704,
+      "population16Plus": 3923,
+      "bands": {
+        "a16to17": 116,
+        "a18to24": 333,
+        "a25to39": 883,
+        "a40to59": 1369,
+        "a60plus": 1222
+      }
+    },
+    "4303400": {
+      "populationTotal": 4836,
+      "population16Plus": 4047,
+      "bands": {
+        "a16to17": 113,
+        "a18to24": 427,
+        "a25to39": 896,
+        "a40to59": 1322,
+        "a60plus": 1289
+      }
+    },
+    "4303509": {
+      "populationTotal": 62200,
+      "population16Plus": 50434,
+      "bands": {
+        "a16to17": 1642,
+        "a18to24": 5976,
+        "a25to39": 13209,
+        "a40to59": 17305,
+        "a60plus": 12302
+      }
+    },
+    "4303558": {
+      "populationTotal": 2981,
+      "population16Plus": 2434,
+      "bands": {
+        "a16to17": 73,
+        "a18to24": 245,
+        "a25to39": 638,
+        "a40to59": 796,
+        "a60plus": 682
+      }
+    },
+    "4303608": {
+      "populationTotal": 6361,
+      "population16Plus": 5052,
+      "bands": {
+        "a16to17": 180,
+        "a18to24": 612,
+        "a25to39": 1410,
+        "a40to59": 1678,
+        "a60plus": 1172
+      }
+    },
+    "4303673": {
+      "populationTotal": 3242,
+      "population16Plus": 2729,
+      "bands": {
+        "a16to17": 77,
+        "a18to24": 274,
+        "a25to39": 553,
+        "a40to59": 975,
+        "a60plus": 850
+      }
+    },
+    "4303707": {
+      "populationTotal": 5882,
+      "population16Plus": 5002,
+      "bands": {
+        "a16to17": 110,
+        "a18to24": 440,
+        "a25to39": 1025,
+        "a40to59": 1699,
+        "a60plus": 1728
+      }
+    },
+    "4303806": {
+      "populationTotal": 5284,
+      "population16Plus": 4443,
+      "bands": {
+        "a16to17": 122,
+        "a18to24": 390,
+        "a25to39": 1019,
+        "a40to59": 1432,
+        "a60plus": 1480
+      }
+    },
+    "4303905": {
+      "populationTotal": 62886,
+      "population16Plus": 50971,
+      "bands": {
+        "a16to17": 1509,
+        "a18to24": 5833,
+        "a25to39": 14646,
+        "a40to59": 18276,
+        "a60plus": 10707
+      }
+    },
+    "4304002": {
+      "populationTotal": 4975,
+      "population16Plus": 3981,
+      "bands": {
+        "a16to17": 114,
+        "a18to24": 453,
+        "a25to39": 980,
+        "a40to59": 1343,
+        "a60plus": 1091
+      }
+    },
+    "4304101": {
+      "populationTotal": 3613,
+      "population16Plus": 2965,
+      "bands": {
+        "a16to17": 96,
+        "a18to24": 266,
+        "a25to39": 697,
+        "a40to59": 993,
+        "a60plus": 913
+      }
+    },
+    "4304200": {
+      "populationTotal": 28906,
+      "population16Plus": 23862,
+      "bands": {
+        "a16to17": 754,
+        "a18to24": 2692,
+        "a25to39": 5971,
+        "a40to59": 8156,
+        "a60plus": 6289
+      }
+    },
+    "4304309": {
+      "populationTotal": 6294,
+      "population16Plus": 5312,
+      "bands": {
+        "a16to17": 143,
+        "a18to24": 480,
+        "a25to39": 1141,
+        "a40to59": 1839,
+        "a60plus": 1709
+      }
+    },
+    "4304358": {
+      "populationTotal": 10710,
+      "population16Plus": 8305,
+      "bands": {
+        "a16to17": 339,
+        "a18to24": 1165,
+        "a25to39": 2457,
+        "a40to59": 2848,
+        "a60plus": 1496
+      }
+    },
+    "4304408": {
+      "populationTotal": 48946,
+      "population16Plus": 38574,
+      "bands": {
+        "a16to17": 1323,
+        "a18to24": 5174,
+        "a25to39": 11882,
+        "a40to59": 13133,
+        "a60plus": 7062
+      }
+    },
+    "4304507": {
+      "populationTotal": 49680,
+      "population16Plus": 41303,
+      "bands": {
+        "a16to17": 1297,
+        "a18to24": 4568,
+        "a25to39": 9978,
+        "a40to59": 14017,
+        "a60plus": 11443
+      }
+    },
+    "4304606": {
+      "populationTotal": 347657,
+      "population16Plus": 280153,
+      "bands": {
+        "a16to17": 9051,
+        "a18to24": 34615,
+        "a25to39": 82668,
+        "a40to59": 93457,
+        "a60plus": 60362
+      }
+    },
+    "4304614": {
+      "populationTotal": 1656,
+      "population16Plus": 1437,
+      "bands": {
+        "a16to17": 30,
+        "a18to24": 108,
+        "a25to39": 282,
+        "a40to59": 518,
+        "a60plus": 499
+      }
+    },
+    "4304622": {
+      "populationTotal": 1733,
+      "population16Plus": 1410,
+      "bands": {
+        "a16to17": 45,
+        "a18to24": 139,
+        "a25to39": 337,
+        "a40to59": 479,
+        "a60plus": 410
+      }
+    },
+    "4304630": {
+      "populationTotal": 63594,
+      "population16Plus": 49485,
+      "bands": {
+        "a16to17": 1726,
+        "a18to24": 6321,
+        "a25to39": 14274,
+        "a40to59": 16149,
+        "a60plus": 11015
+      }
+    },
+    "4304655": {
+      "populationTotal": 3119,
+      "population16Plus": 2537,
+      "bands": {
+        "a16to17": 86,
+        "a18to24": 273,
+        "a25to39": 639,
+        "a40to59": 898,
+        "a60plus": 641
+      }
+    },
+    "4304663": {
+      "populationTotal": 26487,
+      "population16Plus": 20614,
+      "bands": {
+        "a16to17": 788,
+        "a18to24": 2670,
+        "a25to39": 5840,
+        "a40to59": 6775,
+        "a60plus": 4541
+      }
+    },
+    "4304671": {
+      "populationTotal": 3991,
+      "population16Plus": 3200,
+      "bands": {
+        "a16to17": 108,
+        "a18to24": 422,
+        "a25to39": 856,
+        "a40to59": 1078,
+        "a60plus": 736
+      }
+    },
+    "4304689": {
+      "populationTotal": 11159,
+      "population16Plus": 8843,
+      "bands": {
+        "a16to17": 333,
+        "a18to24": 1036,
+        "a25to39": 2353,
+        "a40to59": 3067,
+        "a60plus": 2054
+      }
+    },
+    "4304697": {
+      "populationTotal": 2921,
+      "population16Plus": 2349,
+      "bands": {
+        "a16to17": 78,
+        "a18to24": 256,
+        "a25to39": 597,
+        "a40to59": 724,
+        "a60plus": 694
+      }
+    },
+    "4304705": {
+      "populationTotal": 61804,
+      "population16Plus": 49563,
+      "bands": {
+        "a16to17": 1552,
+        "a18to24": 5707,
+        "a25to39": 13678,
+        "a40to59": 16331,
+        "a60plus": 12295
+      }
+    },
+    "4304713": {
+      "populationTotal": 7394,
+      "population16Plus": 6137,
+      "bands": {
+        "a16to17": 167,
+        "a18to24": 601,
+        "a25to39": 1228,
+        "a40to59": 2129,
+        "a60plus": 2012
+      }
+    },
+    "4304804": {
+      "populationTotal": 30420,
+      "population16Plus": 25202,
+      "bands": {
+        "a16to17": 697,
+        "a18to24": 2721,
+        "a25to39": 7480,
+        "a40to59": 8624,
+        "a60plus": 5680
+      }
+    },
+    "4304853": {
+      "populationTotal": 1368,
+      "population16Plus": 1173,
+      "bands": {
+        "a16to17": 37,
+        "a18to24": 107,
+        "a25to39": 242,
+        "a40to59": 421,
+        "a60plus": 366
+      }
+    },
+    "4304903": {
+      "populationTotal": 9465,
+      "population16Plus": 7921,
+      "bands": {
+        "a16to17": 176,
+        "a18to24": 819,
+        "a25to39": 2132,
+        "a40to59": 2532,
+        "a60plus": 2262
+      }
+    },
+    "4304952": {
+      "populationTotal": 3000,
+      "population16Plus": 2419,
+      "bands": {
+        "a16to17": 71,
+        "a18to24": 273,
+        "a25to39": 563,
+        "a40to59": 830,
+        "a60plus": 682
+      }
+    },
+    "4305009": {
+      "populationTotal": 8674,
+      "population16Plus": 7209,
+      "bands": {
+        "a16to17": 199,
+        "a18to24": 686,
+        "a25to39": 1496,
+        "a40to59": 2468,
+        "a60plus": 2360
+      }
+    },
+    "4305108": {
+      "populationTotal": 463501,
+      "population16Plus": 378532,
+      "bands": {
+        "a16to17": 11217,
+        "a18to24": 43422,
+        "a25to39": 111473,
+        "a40to59": 129206,
+        "a60plus": 83214
+      }
+    },
+    "4305116": {
+      "populationTotal": 2721,
+      "population16Plus": 2308,
+      "bands": {
+        "a16to17": 61,
+        "a18to24": 192,
+        "a25to39": 443,
+        "a40to59": 827,
+        "a60plus": 785
+      }
+    },
+    "4305124": {
+      "populationTotal": 5808,
+      "population16Plus": 4854,
+      "bands": {
+        "a16to17": 149,
+        "a18to24": 493,
+        "a25to39": 987,
+        "a40to59": 1660,
+        "a60plus": 1565
+      }
+    },
+    "4305132": {
+      "populationTotal": 3802,
+      "population16Plus": 3300,
+      "bands": {
+        "a16to17": 92,
+        "a18to24": 270,
+        "a25to39": 652,
+        "a40to59": 1173,
+        "a60plus": 1113
+      }
+    },
+    "4305157": {
+      "populationTotal": 2379,
+      "population16Plus": 1930,
+      "bands": {
+        "a16to17": 69,
+        "a18to24": 193,
+        "a25to39": 433,
+        "a40to59": 641,
+        "a60plus": 594
+      }
+    },
+    "4305173": {
+      "populationTotal": 9178,
+      "population16Plus": 7357,
+      "bands": {
+        "a16to17": 318,
+        "a18to24": 948,
+        "a25to39": 1936,
+        "a40to59": 2539,
+        "a60plus": 1616
+      }
+    },
+    "4305207": {
+      "populationTotal": 13705,
+      "population16Plus": 11400,
+      "bands": {
+        "a16to17": 325,
+        "a18to24": 1278,
+        "a25to39": 2941,
+        "a40to59": 3718,
+        "a60plus": 3138
+      }
+    },
+    "4305306": {
+      "populationTotal": 9540,
+      "population16Plus": 7947,
+      "bands": {
+        "a16to17": 213,
+        "a18to24": 760,
+        "a25to39": 1942,
+        "a40to59": 2657,
+        "a60plus": 2375
+      }
+    },
+    "4305355": {
+      "populationTotal": 35012,
+      "population16Plus": 28988,
+      "bands": {
+        "a16to17": 932,
+        "a18to24": 3509,
+        "a25to39": 9049,
+        "a40to59": 9404,
+        "a60plus": 6094
+      }
+    },
+    "4305371": {
+      "populationTotal": 2768,
+      "population16Plus": 2285,
+      "bands": {
+        "a16to17": 95,
+        "a18to24": 337,
+        "a25to39": 517,
+        "a40to59": 698,
+        "a60plus": 638
+      }
+    },
+    "4305405": {
+      "populationTotal": 3913,
+      "population16Plus": 3159,
+      "bands": {
+        "a16to17": 98,
+        "a18to24": 311,
+        "a25to39": 744,
+        "a40to59": 1108,
+        "a60plus": 898
+      }
+    },
+    "4305439": {
+      "populationTotal": 6262,
+      "population16Plus": 4960,
+      "bands": {
+        "a16to17": 185,
+        "a18to24": 658,
+        "a25to39": 1283,
+        "a40to59": 1758,
+        "a60plus": 1076
+      }
+    },
+    "4305447": {
+      "populationTotal": 4597,
+      "population16Plus": 3717,
+      "bands": {
+        "a16to17": 149,
+        "a18to24": 452,
+        "a25to39": 966,
+        "a40to59": 1335,
+        "a60plus": 815
+      }
+    },
+    "4305454": {
+      "populationTotal": 17071,
+      "population16Plus": 13759,
+      "bands": {
+        "a16to17": 444,
+        "a18to24": 1258,
+        "a25to39": 2655,
+        "a40to59": 4397,
+        "a60plus": 5005
+      }
+    },
+    "4305504": {
+      "populationTotal": 4149,
+      "population16Plus": 3478,
+      "bands": {
+        "a16to17": 97,
+        "a18to24": 334,
+        "a25to39": 805,
+        "a40to59": 1115,
+        "a60plus": 1127
+      }
+    },
+    "4305587": {
+      "populationTotal": 2423,
+      "population16Plus": 2037,
+      "bands": {
+        "a16to17": 50,
+        "a18to24": 149,
+        "a25to39": 461,
+        "a40to59": 644,
+        "a60plus": 733
+      }
+    },
+    "4305603": {
+      "populationTotal": 3258,
+      "population16Plus": 2765,
+      "bands": {
+        "a16to17": 66,
+        "a18to24": 221,
+        "a25to39": 623,
+        "a40to59": 907,
+        "a60plus": 948
+      }
+    },
+    "4305702": {
+      "populationTotal": 6406,
+      "population16Plus": 5172,
+      "bands": {
+        "a16to17": 167,
+        "a18to24": 586,
+        "a25to39": 1360,
+        "a40to59": 1755,
+        "a60plus": 1304
+      }
+    },
+    "4305801": {
+      "populationTotal": 10385,
+      "population16Plus": 8400,
+      "bands": {
+        "a16to17": 236,
+        "a18to24": 942,
+        "a25to39": 2286,
+        "a40to59": 2678,
+        "a60plus": 2258
+      }
+    },
+    "4305835": {
+      "populationTotal": 1290,
+      "population16Plus": 1142,
+      "bands": {
+        "a16to17": 23,
+        "a18to24": 75,
+        "a25to39": 176,
+        "a40to59": 366,
+        "a60plus": 502
+      }
+    },
+    "4305850": {
+      "populationTotal": 2211,
+      "population16Plus": 1869,
+      "bands": {
+        "a16to17": 49,
+        "a18to24": 174,
+        "a25to39": 349,
+        "a40to59": 663,
+        "a60plus": 634
+      }
+    },
+    "4305871": {
+      "populationTotal": 2822,
+      "population16Plus": 2358,
+      "bands": {
+        "a16to17": 66,
+        "a18to24": 226,
+        "a25to39": 499,
+        "a40to59": 836,
+        "a60plus": 731
+      }
+    },
+    "4305900": {
+      "populationTotal": 6144,
+      "population16Plus": 4862,
+      "bands": {
+        "a16to17": 154,
+        "a18to24": 544,
+        "a25to39": 1086,
+        "a40to59": 1679,
+        "a60plus": 1399
+      }
+    },
+    "4305934": {
+      "populationTotal": 1607,
+      "population16Plus": 1417,
+      "bands": {
+        "a16to17": 39,
+        "a18to24": 112,
+        "a25to39": 251,
+        "a40to59": 456,
+        "a60plus": 559
+      }
+    },
+    "4305959": {
+      "populationTotal": 3846,
+      "population16Plus": 3333,
+      "bands": {
+        "a16to17": 50,
+        "a18to24": 278,
+        "a25to39": 756,
+        "a40to59": 1089,
+        "a60plus": 1160
+      }
+    },
+    "4305975": {
+      "populationTotal": 2667,
+      "population16Plus": 2141,
+      "bands": {
+        "a16to17": 68,
+        "a18to24": 222,
+        "a25to39": 564,
+        "a40to59": 747,
+        "a60plus": 540
+      }
+    },
+    "4306007": {
+      "populationTotal": 12886,
+      "population16Plus": 10803,
+      "bands": {
+        "a16to17": 311,
+        "a18to24": 1067,
+        "a25to39": 2382,
+        "a40to59": 3668,
+        "a60plus": 3375
+      }
+    },
+    "4306056": {
+      "populationTotal": 7299,
+      "population16Plus": 5833,
+      "bands": {
+        "a16to17": 194,
+        "a18to24": 691,
+        "a25to39": 1489,
+        "a40to59": 1976,
+        "a60plus": 1483
+      }
+    },
+    "4306072": {
+      "populationTotal": 2692,
+      "population16Plus": 2179,
+      "bands": {
+        "a16to17": 59,
+        "a18to24": 249,
+        "a25to39": 464,
+        "a40to59": 801,
+        "a60plus": 606
+      }
+    },
+    "4306106": {
+      "populationTotal": 58913,
+      "population16Plus": 46907,
+      "bands": {
+        "a16to17": 1419,
+        "a18to24": 5551,
+        "a25to39": 12729,
+        "a40to59": 15195,
+        "a60plus": 12013
+      }
+    },
+    "4306130": {
+      "populationTotal": 1635,
+      "population16Plus": 1394,
+      "bands": {
+        "a16to17": 25,
+        "a18to24": 113,
+        "a25to39": 275,
+        "a40to59": 500,
+        "a60plus": 481
+      }
+    },
+    "4306205": {
+      "populationTotal": 11600,
+      "population16Plus": 9669,
+      "bands": {
+        "a16to17": 276,
+        "a18to24": 969,
+        "a25to39": 2303,
+        "a40to59": 3311,
+        "a60plus": 2810
+      }
+    },
+    "4306304": {
+      "populationTotal": 4321,
+      "population16Plus": 3628,
+      "bands": {
+        "a16to17": 110,
+        "a18to24": 336,
+        "a25to39": 813,
+        "a40to59": 1258,
+        "a60plus": 1111
+      }
+    },
+    "4306320": {
+      "populationTotal": 2751,
+      "population16Plus": 2249,
+      "bands": {
+        "a16to17": 70,
+        "a18to24": 230,
+        "a25to39": 475,
+        "a40to59": 809,
+        "a60plus": 665
+      }
+    },
+    "4306353": {
+      "populationTotal": 2507,
+      "population16Plus": 2139,
+      "bands": {
+        "a16to17": 54,
+        "a18to24": 209,
+        "a25to39": 371,
+        "a40to59": 741,
+        "a60plus": 764
+      }
+    },
+    "4306379": {
+      "populationTotal": 2806,
+      "population16Plus": 2318,
+      "bands": {
+        "a16to17": 69,
+        "a18to24": 141,
+        "a25to39": 475,
+        "a40to59": 833,
+        "a60plus": 800
+      }
+    },
+    "4306403": {
+      "populationTotal": 30709,
+      "population16Plus": 25183,
+      "bands": {
+        "a16to17": 716,
+        "a18to24": 2809,
+        "a25to39": 7224,
+        "a40to59": 9303,
+        "a60plus": 5131
+      }
+    },
+    "4306429": {
+      "populationTotal": 2090,
+      "population16Plus": 1646,
+      "bands": {
+        "a16to17": 70,
+        "a18to24": 151,
+        "a25to39": 429,
+        "a40to59": 533,
+        "a60plus": 463
+      }
+    },
+    "4306452": {
+      "populationTotal": 3097,
+      "population16Plus": 2625,
+      "bands": {
+        "a16to17": 58,
+        "a18to24": 185,
+        "a25to39": 580,
+        "a40to59": 916,
+        "a60plus": 886
+      }
+    },
+    "4306502": {
+      "populationTotal": 13051,
+      "population16Plus": 10613,
+      "bands": {
+        "a16to17": 392,
+        "a18to24": 1290,
+        "a25to39": 2583,
+        "a40to59": 3831,
+        "a60plus": 2517
+      }
+    },
+    "4306551": {
+      "populationTotal": 2562,
+      "population16Plus": 2139,
+      "bands": {
+        "a16to17": 51,
+        "a18to24": 197,
+        "a25to39": 518,
+        "a40to59": 726,
+        "a60plus": 647
+      }
+    },
+    "4306601": {
+      "populationTotal": 36981,
+      "population16Plus": 30196,
+      "bands": {
+        "a16to17": 964,
+        "a18to24": 3613,
+        "a25to39": 7572,
+        "a40to59": 10125,
+        "a60plus": 7922
+      }
+    },
+    "4306700": {
+      "populationTotal": 3079,
+      "population16Plus": 2553,
+      "bands": {
+        "a16to17": 69,
+        "a18to24": 227,
+        "a25to39": 603,
+        "a40to59": 883,
+        "a60plus": 771
+      }
+    },
+    "4306734": {
+      "populationTotal": 4470,
+      "population16Plus": 3803,
+      "bands": {
+        "a16to17": 77,
+        "a18to24": 329,
+        "a25to39": 768,
+        "a40to59": 1271,
+        "a60plus": 1358
+      }
+    },
+    "4306759": {
+      "populationTotal": 1888,
+      "population16Plus": 1627,
+      "bands": {
+        "a16to17": 34,
+        "a18to24": 148,
+        "a25to39": 343,
+        "a40to59": 525,
+        "a60plus": 577
+      }
+    },
+    "4306767": {
+      "populationTotal": 39559,
+      "population16Plus": 30501,
+      "bands": {
+        "a16to17": 1136,
+        "a18to24": 3925,
+        "a25to39": 8784,
+        "a40to59": 10445,
+        "a60plus": 6211
+      }
+    },
+    "4306809": {
+      "populationTotal": 22962,
+      "population16Plus": 18914,
+      "bands": {
+        "a16to17": 499,
+        "a18to24": 1919,
+        "a25to39": 5089,
+        "a40to59": 6333,
+        "a60plus": 5074
+      }
+    },
+    "4306908": {
+      "populationTotal": 23819,
+      "population16Plus": 19410,
+      "bands": {
+        "a16to17": 702,
+        "a18to24": 2382,
+        "a25to39": 4681,
+        "a40to59": 6449,
+        "a60plus": 5196
+      }
+    },
+    "4306924": {
+      "populationTotal": 1296,
+      "population16Plus": 992,
+      "bands": {
+        "a16to17": 35,
+        "a18to24": 109,
+        "a25to39": 246,
+        "a40to59": 316,
+        "a60plus": 286
+      }
+    },
+    "4306932": {
+      "populationTotal": 9158,
+      "population16Plus": 7507,
+      "bands": {
+        "a16to17": 219,
+        "a18to24": 711,
+        "a25to39": 1795,
+        "a40to59": 2491,
+        "a60plus": 2291
+      }
+    },
+    "4306957": {
+      "populationTotal": 2685,
+      "population16Plus": 2199,
+      "bands": {
+        "a16to17": 56,
+        "a18to24": 190,
+        "a25to39": 431,
+        "a40to59": 763,
+        "a60plus": 759
+      }
+    },
+    "4306973": {
+      "populationTotal": 3054,
+      "population16Plus": 2400,
+      "bands": {
+        "a16to17": 79,
+        "a18to24": 314,
+        "a25to39": 658,
+        "a40to59": 752,
+        "a60plus": 597
+      }
+    },
+    "4307005": {
+      "populationTotal": 105705,
+      "population16Plus": 86519,
+      "bands": {
+        "a16to17": 2475,
+        "a18to24": 9833,
+        "a25to39": 25325,
+        "a40to59": 29208,
+        "a60plus": 19678
+      }
+    },
+    "4307054": {
+      "populationTotal": 3034,
+      "population16Plus": 2499,
+      "bands": {
+        "a16to17": 73,
+        "a18to24": 258,
+        "a25to39": 553,
+        "a40to59": 845,
+        "a60plus": 770
+      }
+    },
+    "4307104": {
+      "populationTotal": 6191,
+      "population16Plus": 4997,
+      "bands": {
+        "a16to17": 168,
+        "a18to24": 543,
+        "a25to39": 1209,
+        "a40to59": 1596,
+        "a60plus": 1481
+      }
+    },
+    "4307203": {
+      "populationTotal": 4930,
+      "population16Plus": 4068,
+      "bands": {
+        "a16to17": 133,
+        "a18to24": 365,
+        "a25to39": 980,
+        "a40to59": 1304,
+        "a60plus": 1286
+      }
+    },
+    "4307302": {
+      "populationTotal": 6787,
+      "population16Plus": 5464,
+      "bands": {
+        "a16to17": 185,
+        "a18to24": 579,
+        "a25to39": 1259,
+        "a40to59": 1793,
+        "a60plus": 1648
+      }
+    },
+    "4307401": {
+      "populationTotal": 3195,
+      "population16Plus": 2572,
+      "bands": {
+        "a16to17": 76,
+        "a18to24": 282,
+        "a25to39": 633,
+        "a40to59": 837,
+        "a60plus": 744
+      }
+    },
+    "4307450": {
+      "populationTotal": 3226,
+      "population16Plus": 2636,
+      "bands": {
+        "a16to17": 64,
+        "a18to24": 232,
+        "a25to39": 529,
+        "a40to59": 864,
+        "a60plus": 947
+      }
+    },
+    "4307500": {
+      "populationTotal": 15173,
+      "population16Plus": 12430,
+      "bands": {
+        "a16to17": 380,
+        "a18to24": 1344,
+        "a25to39": 3191,
+        "a40to59": 4107,
+        "a60plus": 3408
+      }
+    },
+    "4307559": {
+      "populationTotal": 5582,
+      "population16Plus": 4682,
+      "bands": {
+        "a16to17": 148,
+        "a18to24": 438,
+        "a25to39": 1112,
+        "a40to59": 1634,
+        "a60plus": 1350
+      }
+    },
+    "4307609": {
+      "populationTotal": 47924,
+      "population16Plus": 38552,
+      "bands": {
+        "a16to17": 1228,
+        "a18to24": 4392,
+        "a25to39": 11366,
+        "a40to59": 14008,
+        "a60plus": 7558
+      }
+    },
+    "4307708": {
+      "populationTotal": 76137,
+      "population16Plus": 61737,
+      "bands": {
+        "a16to17": 2032,
+        "a18to24": 7275,
+        "a25to39": 16730,
+        "a40to59": 20516,
+        "a60plus": 15184
+      }
+    },
+    "4307807": {
+      "populationTotal": 32183,
+      "population16Plus": 25979,
+      "bands": {
+        "a16to17": 732,
+        "a18to24": 2770,
+        "a25to39": 7038,
+        "a40to59": 8701,
+        "a60plus": 6738
+      }
+    },
+    "4307815": {
+      "populationTotal": 3070,
+      "population16Plus": 2503,
+      "bands": {
+        "a16to17": 79,
+        "a18to24": 252,
+        "a25to39": 617,
+        "a40to59": 890,
+        "a60plus": 665
+      }
+    },
+    "4307831": {
+      "populationTotal": 2633,
+      "population16Plus": 2208,
+      "bands": {
+        "a16to17": 58,
+        "a18to24": 214,
+        "a25to39": 447,
+        "a40to59": 736,
+        "a60plus": 753
+      }
+    },
+    "4307864": {
+      "populationTotal": 2566,
+      "population16Plus": 2191,
+      "bands": {
+        "a16to17": 54,
+        "a18to24": 202,
+        "a25to39": 470,
+        "a40to59": 719,
+        "a60plus": 746
+      }
+    },
+    "4307906": {
+      "populationTotal": 70286,
+      "population16Plus": 57652,
+      "bands": {
+        "a16to17": 1640,
+        "a18to24": 6567,
+        "a25to39": 16787,
+        "a40to59": 20024,
+        "a60plus": 12634
+      }
+    },
+    "4308003": {
+      "populationTotal": 6702,
+      "population16Plus": 5617,
+      "bands": {
+        "a16to17": 154,
+        "a18to24": 577,
+        "a25to39": 1358,
+        "a40to59": 1801,
+        "a60plus": 1727
+      }
+    },
+    "4308052": {
+      "populationTotal": 2520,
+      "population16Plus": 2083,
+      "bands": {
+        "a16to17": 57,
+        "a18to24": 228,
+        "a25to39": 479,
+        "a40to59": 688,
+        "a60plus": 631
+      }
+    },
+    "4308078": {
+      "populationTotal": 4291,
+      "population16Plus": 3365,
+      "bands": {
+        "a16to17": 128,
+        "a18to24": 413,
+        "a25to39": 888,
+        "a40to59": 1151,
+        "a60plus": 785
+      }
+    },
+    "4308102": {
+      "populationTotal": 13764,
+      "population16Plus": 11470,
+      "bands": {
+        "a16to17": 270,
+        "a18to24": 1189,
+        "a25to39": 3196,
+        "a40to59": 3925,
+        "a60plus": 2890
+      }
+    },
+    "4308201": {
+      "populationTotal": 30892,
+      "population16Plus": 25465,
+      "bands": {
+        "a16to17": 667,
+        "a18to24": 2794,
+        "a25to39": 7027,
+        "a40to59": 8745,
+        "a60plus": 6232
+      }
+    },
+    "4308250": {
+      "populationTotal": 1668,
+      "population16Plus": 1475,
+      "bands": {
+        "a16to17": 28,
+        "a18to24": 99,
+        "a25to39": 274,
+        "a40to59": 503,
+        "a60plus": 571
+      }
+    },
+    "4308300": {
+      "populationTotal": 9550,
+      "population16Plus": 7772,
+      "bands": {
+        "a16to17": 283,
+        "a18to24": 847,
+        "a25to39": 1858,
+        "a40to59": 2744,
+        "a60plus": 2040
+      }
+    },
+    "4308409": {
+      "populationTotal": 6413,
+      "population16Plus": 5341,
+      "bands": {
+        "a16to17": 151,
+        "a18to24": 461,
+        "a25to39": 1105,
+        "a40to59": 1730,
+        "a60plus": 1894
+      }
+    },
+    "4308433": {
+      "populationTotal": 2393,
+      "population16Plus": 2066,
+      "bands": {
+        "a16to17": 33,
+        "a18to24": 161,
+        "a25to39": 401,
+        "a40to59": 680,
+        "a60plus": 791
+      }
+    },
+    "4308458": {
+      "populationTotal": 4477,
+      "population16Plus": 3643,
+      "bands": {
+        "a16to17": 116,
+        "a18to24": 363,
+        "a25to39": 895,
+        "a40to59": 1324,
+        "a60plus": 945
+      }
+    },
+    "4308508": {
+      "populationTotal": 32627,
+      "population16Plus": 26470,
+      "bands": {
+        "a16to17": 748,
+        "a18to24": 3294,
+        "a25to39": 8011,
+        "a40to59": 8342,
+        "a60plus": 6075
+      }
+    },
+    "4308607": {
+      "populationTotal": 34335,
+      "population16Plus": 28752,
+      "bands": {
+        "a16to17": 733,
+        "a18to24": 2946,
+        "a25to39": 8341,
+        "a40to59": 9675,
+        "a60plus": 7057
+      }
+    },
+    "4308656": {
+      "populationTotal": 2688,
+      "population16Plus": 2215,
+      "bands": {
+        "a16to17": 77,
+        "a18to24": 190,
+        "a25to39": 472,
+        "a40to59": 814,
+        "a60plus": 662
+      }
+    },
+    "4308706": {
+      "populationTotal": 5665,
+      "population16Plus": 4844,
+      "bands": {
+        "a16to17": 121,
+        "a18to24": 435,
+        "a25to39": 1102,
+        "a40to59": 1591,
+        "a60plus": 1595
+      }
+    },
+    "4308805": {
+      "populationTotal": 7612,
+      "population16Plus": 6220,
+      "bands": {
+        "a16to17": 168,
+        "a18to24": 613,
+        "a25to39": 1350,
+        "a40to59": 2060,
+        "a60plus": 2029
+      }
+    },
+    "4308854": {
+      "populationTotal": 1744,
+      "population16Plus": 1384,
+      "bands": {
+        "a16to17": 36,
+        "a18to24": 166,
+        "a25to39": 349,
+        "a40to59": 452,
+        "a60plus": 381
+      }
+    },
+    "4308904": {
+      "populationTotal": 16602,
+      "population16Plus": 13797,
+      "bands": {
+        "a16to17": 396,
+        "a18to24": 1375,
+        "a25to39": 3625,
+        "a40to59": 4514,
+        "a60plus": 3887
+      }
+    },
+    "4309001": {
+      "populationTotal": 16013,
+      "population16Plus": 13068,
+      "bands": {
+        "a16to17": 385,
+        "a18to24": 1385,
+        "a25to39": 3146,
+        "a40to59": 4278,
+        "a60plus": 3874
+      }
+    },
+    "4309050": {
+      "populationTotal": 7658,
+      "population16Plus": 6162,
+      "bands": {
+        "a16to17": 174,
+        "a18to24": 647,
+        "a25to39": 1577,
+        "a40to59": 2032,
+        "a60plus": 1732
+      }
+    },
+    "4309100": {
+      "populationTotal": 40134,
+      "population16Plus": 32496,
+      "bands": {
+        "a16to17": 965,
+        "a18to24": 3828,
+        "a25to39": 9831,
+        "a40to59": 11194,
+        "a60plus": 6678
+      }
+    },
+    "4309126": {
+      "populationTotal": 2014,
+      "population16Plus": 1663,
+      "bands": {
+        "a16to17": 60,
+        "a18to24": 182,
+        "a25to39": 375,
+        "a40to59": 557,
+        "a60plus": 489
+      }
+    },
+    "4309159": {
+      "populationTotal": 3304,
+      "population16Plus": 2625,
+      "bands": {
+        "a16to17": 110,
+        "a18to24": 316,
+        "a25to39": 645,
+        "a40to59": 951,
+        "a60plus": 603
+      }
+    },
+    "4309209": {
+      "populationTotal": 265074,
+      "population16Plus": 212687,
+      "bands": {
+        "a16to17": 7007,
+        "a18to24": 26197,
+        "a25to39": 61163,
+        "a40to59": 71636,
+        "a60plus": 46684
+      }
+    },
+    "4309258": {
+      "populationTotal": 1417,
+      "population16Plus": 1227,
+      "bands": {
+        "a16to17": 18,
+        "a18to24": 85,
+        "a25to39": 254,
+        "a40to59": 358,
+        "a60plus": 512
+      }
+    },
+    "4309308": {
+      "populationTotal": 92924,
+      "population16Plus": 74799,
+      "bands": {
+        "a16to17": 2455,
+        "a18to24": 9148,
+        "a25to39": 20674,
+        "a40to59": 25267,
+        "a60plus": 17255
+      }
+    },
+    "4309407": {
+      "populationTotal": 25268,
+      "population16Plus": 20713,
+      "bands": {
+        "a16to17": 583,
+        "a18to24": 2256,
+        "a25to39": 5897,
+        "a40to59": 6945,
+        "a60plus": 5032
+      }
+    },
+    "4309506": {
+      "populationTotal": 7415,
+      "population16Plus": 6269,
+      "bands": {
+        "a16to17": 173,
+        "a18to24": 591,
+        "a25to39": 1299,
+        "a40to59": 2175,
+        "a60plus": 2031
+      }
+    },
+    "4309555": {
+      "populationTotal": 5378,
+      "population16Plus": 4436,
+      "bands": {
+        "a16to17": 123,
+        "a18to24": 510,
+        "a25to39": 1255,
+        "a40to59": 1543,
+        "a60plus": 1005
+      }
+    },
+    "4309571": {
+      "populationTotal": 2565,
+      "population16Plus": 2038,
+      "bands": {
+        "a16to17": 82,
+        "a18to24": 197,
+        "a25to39": 564,
+        "a40to59": 692,
+        "a60plus": 503
+      }
+    },
+    "4309605": {
+      "populationTotal": 18851,
+      "population16Plus": 15452,
+      "bands": {
+        "a16to17": 433,
+        "a18to24": 1551,
+        "a25to39": 4123,
+        "a40to59": 5229,
+        "a60plus": 4116
+      }
+    },
+    "4309654": {
+      "populationTotal": 5976,
+      "population16Plus": 4653,
+      "bands": {
+        "a16to17": 179,
+        "a18to24": 576,
+        "a25to39": 1212,
+        "a40to59": 1594,
+        "a60plus": 1092
+      }
+    },
+    "4309704": {
+      "populationTotal": 4681,
+      "population16Plus": 3920,
+      "bands": {
+        "a16to17": 105,
+        "a18to24": 328,
+        "a25to39": 822,
+        "a40to59": 1323,
+        "a60plus": 1342
+      }
+    },
+    "4309753": {
+      "populationTotal": 3732,
+      "population16Plus": 3121,
+      "bands": {
+        "a16to17": 104,
+        "a18to24": 330,
+        "a25to39": 720,
+        "a40to59": 1091,
+        "a60plus": 876
+      }
+    },
+    "4309803": {
+      "populationTotal": 4527,
+      "population16Plus": 3865,
+      "bands": {
+        "a16to17": 93,
+        "a18to24": 353,
+        "a25to39": 840,
+        "a40to59": 1297,
+        "a60plus": 1282
+      }
+    },
+    "4309902": {
+      "populationTotal": 6776,
+      "population16Plus": 5624,
+      "bands": {
+        "a16to17": 165,
+        "a18to24": 658,
+        "a25to39": 1372,
+        "a40to59": 1853,
+        "a60plus": 1576
+      }
+    },
+    "4309951": {
+      "populationTotal": 3723,
+      "population16Plus": 3047,
+      "bands": {
+        "a16to17": 94,
+        "a18to24": 352,
+        "a25to39": 763,
+        "a40to59": 958,
+        "a60plus": 880
+      }
+    },
+    "4310009": {
+      "populationTotal": 21583,
+      "population16Plus": 17641,
+      "bands": {
+        "a16to17": 505,
+        "a18to24": 1931,
+        "a25to39": 5099,
+        "a40to59": 5691,
+        "a60plus": 4415
+      }
+    },
+    "4310108": {
+      "populationTotal": 32808,
+      "population16Plus": 26171,
+      "bands": {
+        "a16to17": 849,
+        "a18to24": 3111,
+        "a25to39": 7642,
+        "a40to59": 9423,
+        "a60plus": 5146
+      }
+    },
+    "4310207": {
+      "populationTotal": 84780,
+      "population16Plus": 68988,
+      "bands": {
+        "a16to17": 2044,
+        "a18to24": 7761,
+        "a25to39": 19225,
+        "a40to59": 22821,
+        "a60plus": 17137
+      }
+    },
+    "4310306": {
+      "populationTotal": 4157,
+      "population16Plus": 3493,
+      "bands": {
+        "a16to17": 102,
+        "a18to24": 317,
+        "a25to39": 863,
+        "a40to59": 1093,
+        "a60plus": 1118
+      }
+    },
+    "4310330": {
+      "populationTotal": 26824,
+      "population16Plus": 21585,
+      "bands": {
+        "a16to17": 677,
+        "a18to24": 2251,
+        "a25to39": 4977,
+        "a40to59": 7052,
+        "a60plus": 6628
+      }
+    },
+    "4310363": {
+      "populationTotal": 3080,
+      "population16Plus": 2606,
+      "bands": {
+        "a16to17": 56,
+        "a18to24": 247,
+        "a25to39": 587,
+        "a40to59": 859,
+        "a60plus": 857
+      }
+    },
+    "4310405": {
+      "populationTotal": 6427,
+      "population16Plus": 5280,
+      "bands": {
+        "a16to17": 164,
+        "a18to24": 514,
+        "a25to39": 1170,
+        "a40to59": 1730,
+        "a60plus": 1702
+      }
+    },
+    "4310413": {
+      "populationTotal": 2014,
+      "population16Plus": 1647,
+      "bands": {
+        "a16to17": 51,
+        "a18to24": 168,
+        "a25to39": 360,
+        "a40to59": 584,
+        "a60plus": 484
+      }
+    },
+    "4310439": {
+      "populationTotal": 5399,
+      "population16Plus": 4562,
+      "bands": {
+        "a16to17": 118,
+        "a18to24": 387,
+        "a25to39": 1021,
+        "a40to59": 1546,
+        "a60plus": 1490
+      }
+    },
+    "4310462": {
+      "populationTotal": 1720,
+      "population16Plus": 1466,
+      "bands": {
+        "a16to17": 34,
+        "a18to24": 95,
+        "a25to39": 282,
+        "a40to59": 514,
+        "a60plus": 541
+      }
+    },
+    "4310504": {
+      "populationTotal": 7482,
+      "population16Plus": 6014,
+      "bands": {
+        "a16to17": 177,
+        "a18to24": 618,
+        "a25to39": 1398,
+        "a40to59": 1995,
+        "a60plus": 1826
+      }
+    },
+    "4310538": {
+      "populationTotal": 5572,
+      "population16Plus": 4572,
+      "bands": {
+        "a16to17": 154,
+        "a18to24": 463,
+        "a25to39": 1103,
+        "a40to59": 1536,
+        "a60plus": 1316
+      }
+    },
+    "4310553": {
+      "populationTotal": 2995,
+      "population16Plus": 2443,
+      "bands": {
+        "a16to17": 75,
+        "a18to24": 223,
+        "a25to39": 539,
+        "a40to59": 843,
+        "a60plus": 763
+      }
+    },
+    "4310579": {
+      "populationTotal": 1937,
+      "population16Plus": 1606,
+      "bands": {
+        "a16to17": 47,
+        "a18to24": 168,
+        "a25to39": 372,
+        "a40to59": 567,
+        "a60plus": 452
+      }
+    },
+    "4310603": {
+      "populationTotal": 35768,
+      "population16Plus": 27960,
+      "bands": {
+        "a16to17": 986,
+        "a18to24": 3735,
+        "a25to39": 7573,
+        "a40to59": 9393,
+        "a60plus": 6273
+      }
+    },
+    "4310652": {
+      "populationTotal": 2638,
+      "population16Plus": 2156,
+      "bands": {
+        "a16to17": 65,
+        "a18to24": 204,
+        "a25to39": 521,
+        "a40to59": 723,
+        "a60plus": 643
+      }
+    },
+    "4310702": {
+      "populationTotal": 3208,
+      "population16Plus": 2707,
+      "bands": {
+        "a16to17": 71,
+        "a18to24": 198,
+        "a25to39": 542,
+        "a40to59": 943,
+        "a60plus": 953
+      }
+    },
+    "4310751": {
+      "populationTotal": 1929,
+      "population16Plus": 1675,
+      "bands": {
+        "a16to17": 44,
+        "a18to24": 154,
+        "a25to39": 298,
+        "a40to59": 526,
+        "a60plus": 653
+      }
+    },
+    "4310801": {
+      "populationTotal": 22983,
+      "population16Plus": 18802,
+      "bands": {
+        "a16to17": 559,
+        "a18to24": 1886,
+        "a25to39": 5250,
+        "a40to59": 7116,
+        "a60plus": 3991
+      }
+    },
+    "4310850": {
+      "populationTotal": 3779,
+      "population16Plus": 3124,
+      "bands": {
+        "a16to17": 101,
+        "a18to24": 346,
+        "a25to39": 672,
+        "a40to59": 1059,
+        "a60plus": 946
+      }
+    },
+    "4310876": {
+      "populationTotal": 2040,
+      "population16Plus": 1668,
+      "bands": {
+        "a16to17": 70,
+        "a18to24": 152,
+        "a25to39": 401,
+        "a40to59": 572,
+        "a60plus": 473
+      }
+    },
+    "4310900": {
+      "populationTotal": 3338,
+      "population16Plus": 2822,
+      "bands": {
+        "a16to17": 65,
+        "a18to24": 212,
+        "a25to39": 660,
+        "a40to59": 864,
+        "a60plus": 1021
+      }
+    },
+    "4311007": {
+      "populationTotal": 26603,
+      "population16Plus": 21805,
+      "bands": {
+        "a16to17": 710,
+        "a18to24": 2547,
+        "a25to39": 5357,
+        "a40to59": 7211,
+        "a60plus": 5980
+      }
+    },
+    "4311106": {
+      "populationTotal": 10579,
+      "population16Plus": 9062,
+      "bands": {
+        "a16to17": 212,
+        "a18to24": 756,
+        "a25to39": 2057,
+        "a40to59": 3010,
+        "a60plus": 3027
+      }
+    },
+    "4311122": {
+      "populationTotal": 3690,
+      "population16Plus": 2927,
+      "bands": {
+        "a16to17": 126,
+        "a18to24": 340,
+        "a25to39": 650,
+        "a40to59": 1006,
+        "a60plus": 805
+      }
+    },
+    "4311130": {
+      "populationTotal": 3349,
+      "population16Plus": 2753,
+      "bands": {
+        "a16to17": 82,
+        "a18to24": 228,
+        "a25to39": 629,
+        "a40to59": 981,
+        "a60plus": 833
+      }
+    },
+    "4311155": {
+      "populationTotal": 7184,
+      "population16Plus": 5866,
+      "bands": {
+        "a16to17": 197,
+        "a18to24": 585,
+        "a25to39": 1264,
+        "a40to59": 2078,
+        "a60plus": 1742
+      }
+    },
+    "4311205": {
+      "populationTotal": 18226,
+      "population16Plus": 14738,
+      "bands": {
+        "a16to17": 522,
+        "a18to24": 1570,
+        "a25to39": 3744,
+        "a40to59": 4879,
+        "a60plus": 4023
+      }
+    },
+    "4311239": {
+      "populationTotal": 2251,
+      "population16Plus": 1881,
+      "bands": {
+        "a16to17": 71,
+        "a18to24": 180,
+        "a25to39": 438,
+        "a40to59": 682,
+        "a60plus": 510
+      }
+    },
+    "4311254": {
+      "populationTotal": 5341,
+      "population16Plus": 4276,
+      "bands": {
+        "a16to17": 147,
+        "a18to24": 461,
+        "a25to39": 1024,
+        "a40to59": 1555,
+        "a60plus": 1089
+      }
+    },
+    "4311270": {
+      "populationTotal": 1738,
+      "population16Plus": 1420,
+      "bands": {
+        "a16to17": 31,
+        "a18to24": 122,
+        "a25to39": 340,
+        "a40to59": 463,
+        "a60plus": 464
+      }
+    },
+    "4311304": {
+      "populationTotal": 27659,
+      "population16Plus": 22238,
+      "bands": {
+        "a16to17": 751,
+        "a18to24": 2604,
+        "a25to39": 5960,
+        "a40to59": 7349,
+        "a60plus": 5574
+      }
+    },
+    "4311403": {
+      "populationTotal": 93646,
+      "population16Plus": 75608,
+      "bands": {
+        "a16to17": 2076,
+        "a18to24": 9070,
+        "a25to39": 25006,
+        "a40to59": 24729,
+        "a60plus": 14727
+      }
+    },
+    "4311429": {
+      "populationTotal": 2601,
+      "population16Plus": 2014,
+      "bands": {
+        "a16to17": 90,
+        "a18to24": 252,
+        "a25to39": 523,
+        "a40to59": 683,
+        "a60plus": 466
+      }
+    },
+    "4311502": {
+      "populationTotal": 7157,
+      "population16Plus": 5850,
+      "bands": {
+        "a16to17": 192,
+        "a18to24": 601,
+        "a25to39": 1362,
+        "a40to59": 2095,
+        "a60plus": 1600
+      }
+    },
+    "4311601": {
+      "populationTotal": 4781,
+      "population16Plus": 3936,
+      "bands": {
+        "a16to17": 116,
+        "a18to24": 348,
+        "a25to39": 890,
+        "a40to59": 1381,
+        "a60plus": 1201
+      }
+    },
+    "4311627": {
+      "populationTotal": 6248,
+      "population16Plus": 4892,
+      "bands": {
+        "a16to17": 177,
+        "a18to24": 663,
+        "a25to39": 1488,
+        "a40to59": 1775,
+        "a60plus": 789
+      }
+    },
+    "4311643": {
+      "populationTotal": 1683,
+      "population16Plus": 1455,
+      "bands": {
+        "a16to17": 49,
+        "a18to24": 109,
+        "a25to39": 317,
+        "a40to59": 504,
+        "a60plus": 476
+      }
+    },
+    "4311700": {
+      "populationTotal": 5735,
+      "population16Plus": 4658,
+      "bands": {
+        "a16to17": 153,
+        "a18to24": 504,
+        "a25to39": 1102,
+        "a40to59": 1522,
+        "a60plus": 1377
+      }
+    },
+    "4311718": {
+      "populationTotal": 4425,
+      "population16Plus": 3534,
+      "bands": {
+        "a16to17": 126,
+        "a18to24": 378,
+        "a25to39": 880,
+        "a40to59": 1285,
+        "a60plus": 865
+      }
+    },
+    "4311734": {
+      "populationTotal": 3131,
+      "population16Plus": 2505,
+      "bands": {
+        "a16to17": 75,
+        "a18to24": 228,
+        "a25to39": 690,
+        "a40to59": 869,
+        "a60plus": 643
+      }
+    },
+    "4311759": {
+      "populationTotal": 6801,
+      "population16Plus": 5600,
+      "bands": {
+        "a16to17": 165,
+        "a18to24": 603,
+        "a25to39": 1334,
+        "a40to59": 1952,
+        "a60plus": 1546
+      }
+    },
+    "4311775": {
+      "populationTotal": 7418,
+      "population16Plus": 6061,
+      "bands": {
+        "a16to17": 167,
+        "a18to24": 681,
+        "a25to39": 1415,
+        "a40to59": 2031,
+        "a60plus": 1767
+      }
+    },
+    "4311791": {
+      "populationTotal": 2470,
+      "population16Plus": 2106,
+      "bands": {
+        "a16to17": 42,
+        "a18to24": 189,
+        "a25to39": 480,
+        "a40to59": 743,
+        "a60plus": 652
+      }
+    },
+    "4311809": {
+      "populationTotal": 45124,
+      "population16Plus": 36429,
+      "bands": {
+        "a16to17": 1100,
+        "a18to24": 4515,
+        "a25to39": 11261,
+        "a40to59": 12197,
+        "a60plus": 7356
+      }
+    },
+    "4311908": {
+      "populationTotal": 4320,
+      "population16Plus": 3667,
+      "bands": {
+        "a16to17": 104,
+        "a18to24": 292,
+        "a25to39": 743,
+        "a40to59": 1228,
+        "a60plus": 1300
+      }
+    },
+    "4311981": {
+      "populationTotal": 3916,
+      "population16Plus": 3282,
+      "bands": {
+        "a16to17": 117,
+        "a18to24": 305,
+        "a25to39": 713,
+        "a40to59": 1044,
+        "a60plus": 1103
+      }
+    },
+    "4312005": {
+      "populationTotal": 1858,
+      "population16Plus": 1596,
+      "bands": {
+        "a16to17": 44,
+        "a18to24": 131,
+        "a25to39": 286,
+        "a40to59": 591,
+        "a60plus": 544
+      }
+    },
+    "4312054": {
+      "populationTotal": 3969,
+      "population16Plus": 3365,
+      "bands": {
+        "a16to17": 84,
+        "a18to24": 291,
+        "a25to39": 716,
+        "a40to59": 1040,
+        "a60plus": 1234
+      }
+    },
+    "4312104": {
+      "populationTotal": 4698,
+      "population16Plus": 3936,
+      "bands": {
+        "a16to17": 105,
+        "a18to24": 360,
+        "a25to39": 822,
+        "a40to59": 1388,
+        "a60plus": 1261
+      }
+    },
+    "4312138": {
+      "populationTotal": 2553,
+      "population16Plus": 2029,
+      "bands": {
+        "a16to17": 58,
+        "a18to24": 199,
+        "a25to39": 503,
+        "a40to59": 687,
+        "a60plus": 582
+      }
+    },
+    "4312153": {
+      "populationTotal": 4859,
+      "population16Plus": 3992,
+      "bands": {
+        "a16to17": 126,
+        "a18to24": 402,
+        "a25to39": 1009,
+        "a40to59": 1411,
+        "a60plus": 1044
+      }
+    },
+    "4312179": {
+      "populationTotal": 1795,
+      "population16Plus": 1489,
+      "bands": {
+        "a16to17": 42,
+        "a18to24": 141,
+        "a25to39": 314,
+        "a40to59": 508,
+        "a60plus": 484
+      }
+    },
+    "4312203": {
+      "populationTotal": 4191,
+      "population16Plus": 3522,
+      "bands": {
+        "a16to17": 103,
+        "a18to24": 342,
+        "a25to39": 739,
+        "a40to59": 1213,
+        "a60plus": 1125
+      }
+    },
+    "4312252": {
+      "populationTotal": 7505,
+      "population16Plus": 5985,
+      "bands": {
+        "a16to17": 229,
+        "a18to24": 772,
+        "a25to39": 1573,
+        "a40to59": 1981,
+        "a60plus": 1430
+      }
+    },
+    "4312302": {
+      "populationTotal": 4427,
+      "population16Plus": 3569,
+      "bands": {
+        "a16to17": 102,
+        "a18to24": 364,
+        "a25to39": 797,
+        "a40to59": 1251,
+        "a60plus": 1055
+      }
+    },
+    "4312351": {
+      "populationTotal": 1499,
+      "population16Plus": 1301,
+      "bands": {
+        "a16to17": 32,
+        "a18to24": 103,
+        "a25to39": 294,
+        "a40to59": 410,
+        "a60plus": 462
+      }
+    },
+    "4312377": {
+      "populationTotal": 3180,
+      "population16Plus": 2532,
+      "bands": {
+        "a16to17": 77,
+        "a18to24": 292,
+        "a25to39": 606,
+        "a40to59": 842,
+        "a60plus": 715
+      }
+    },
+    "4312385": {
+      "populationTotal": 2557,
+      "population16Plus": 2221,
+      "bands": {
+        "a16to17": 37,
+        "a18to24": 138,
+        "a25to39": 480,
+        "a40to59": 693,
+        "a60plus": 873
+      }
+    },
+    "4312401": {
+      "populationTotal": 64322,
+      "population16Plus": 51617,
+      "bands": {
+        "a16to17": 1579,
+        "a18to24": 6073,
+        "a25to39": 15444,
+        "a40to59": 17100,
+        "a60plus": 11421
+      }
+    },
+    "4312427": {
+      "populationTotal": 2756,
+      "population16Plus": 2264,
+      "bands": {
+        "a16to17": 80,
+        "a18to24": 245,
+        "a25to39": 496,
+        "a40to59": 770,
+        "a60plus": 673
+      }
+    },
+    "4312443": {
+      "populationTotal": 3071,
+      "population16Plus": 2581,
+      "bands": {
+        "a16to17": 63,
+        "a18to24": 197,
+        "a25to39": 580,
+        "a40to59": 947,
+        "a60plus": 794
+      }
+    },
+    "4312450": {
+      "populationTotal": 6046,
+      "population16Plus": 5055,
+      "bands": {
+        "a16to17": 142,
+        "a18to24": 421,
+        "a25to39": 1087,
+        "a40to59": 1715,
+        "a60plus": 1690
+      }
+    },
+    "4312476": {
+      "populationTotal": 6029,
+      "population16Plus": 5088,
+      "bands": {
+        "a16to17": 127,
+        "a18to24": 492,
+        "a25to39": 1269,
+        "a40to59": 1857,
+        "a60plus": 1343
+      }
+    },
+    "4312500": {
+      "populationTotal": 12090,
+      "population16Plus": 9648,
+      "bands": {
+        "a16to17": 317,
+        "a18to24": 1135,
+        "a25to39": 2351,
+        "a40to59": 3191,
+        "a60plus": 2654
+      }
+    },
+    "4312609": {
+      "populationTotal": 4601,
+      "population16Plus": 3849,
+      "bands": {
+        "a16to17": 96,
+        "a18to24": 337,
+        "a25to39": 825,
+        "a40to59": 1273,
+        "a60plus": 1318
+      }
+    },
+    "4312617": {
+      "populationTotal": 2879,
+      "population16Plus": 2258,
+      "bands": {
+        "a16to17": 72,
+        "a18to24": 251,
+        "a25to39": 577,
+        "a40to59": 803,
+        "a60plus": 555
+      }
+    },
+    "4312625": {
+      "populationTotal": 1721,
+      "population16Plus": 1398,
+      "bands": {
+        "a16to17": 43,
+        "a18to24": 163,
+        "a25to39": 331,
+        "a40to59": 450,
+        "a60plus": 411
+      }
+    },
+    "4312658": {
+      "populationTotal": 17898,
+      "population16Plus": 14483,
+      "bands": {
+        "a16to17": 394,
+        "a18to24": 1614,
+        "a25to39": 4359,
+        "a40to59": 4775,
+        "a60plus": 3341
+      }
+    },
+    "4312674": {
+      "populationTotal": 1932,
+      "population16Plus": 1576,
+      "bands": {
+        "a16to17": 45,
+        "a18to24": 157,
+        "a25to39": 363,
+        "a40to59": 531,
+        "a60plus": 480
+      }
+    },
+    "4312708": {
+      "populationTotal": 13719,
+      "population16Plus": 10755,
+      "bands": {
+        "a16to17": 345,
+        "a18to24": 1341,
+        "a25to39": 3006,
+        "a40to59": 3402,
+        "a60plus": 2661
+      }
+    },
+    "4312757": {
+      "populationTotal": 3163,
+      "population16Plus": 2608,
+      "bands": {
+        "a16to17": 77,
+        "a18to24": 308,
+        "a25to39": 653,
+        "a40to59": 879,
+        "a60plus": 691
+      }
+    },
+    "4312807": {
+      "populationTotal": 4954,
+      "population16Plus": 4120,
+      "bands": {
+        "a16to17": 88,
+        "a18to24": 603,
+        "a25to39": 1207,
+        "a40to59": 1250,
+        "a60plus": 972
+      }
+    },
+    "4312906": {
+      "populationTotal": 9649,
+      "population16Plus": 8081,
+      "bands": {
+        "a16to17": 198,
+        "a18to24": 897,
+        "a25to39": 2171,
+        "a40to59": 2606,
+        "a60plus": 2209
+      }
+    },
+    "4312955": {
+      "populationTotal": 2042,
+      "population16Plus": 1737,
+      "bands": {
+        "a16to17": 24,
+        "a18to24": 162,
+        "a25to39": 387,
+        "a40to59": 549,
+        "a60plus": 615
+      }
+    },
+    "4313003": {
+      "populationTotal": 3044,
+      "population16Plus": 2623,
+      "bands": {
+        "a16to17": 54,
+        "a18to24": 225,
+        "a25to39": 562,
+        "a40to59": 807,
+        "a60plus": 975
+      }
+    },
+    "4313011": {
+      "populationTotal": 3061,
+      "population16Plus": 2541,
+      "bands": {
+        "a16to17": 63,
+        "a18to24": 205,
+        "a25to39": 698,
+        "a40to59": 811,
+        "a60plus": 764
+      }
+    },
+    "4313037": {
+      "populationTotal": 4865,
+      "population16Plus": 4055,
+      "bands": {
+        "a16to17": 124,
+        "a18to24": 416,
+        "a25to39": 1074,
+        "a40to59": 1423,
+        "a60plus": 1018
+      }
+    },
+    "4313060": {
+      "populationTotal": 20088,
+      "population16Plus": 15802,
+      "bands": {
+        "a16to17": 607,
+        "a18to24": 2009,
+        "a25to39": 4553,
+        "a40to59": 5700,
+        "a60plus": 2933
+      }
+    },
+    "4313086": {
+      "populationTotal": 2343,
+      "population16Plus": 2018,
+      "bands": {
+        "a16to17": 46,
+        "a18to24": 150,
+        "a25to39": 463,
+        "a40to59": 642,
+        "a60plus": 717
+      }
+    },
+    "4313102": {
+      "populationTotal": 5586,
+      "population16Plus": 4735,
+      "bands": {
+        "a16to17": 108,
+        "a18to24": 518,
+        "a25to39": 1153,
+        "a40to59": 1487,
+        "a60plus": 1469
+      }
+    },
+    "4313201": {
+      "populationTotal": 23300,
+      "population16Plus": 19149,
+      "bands": {
+        "a16to17": 509,
+        "a18to24": 1762,
+        "a25to39": 5001,
+        "a40to59": 6810,
+        "a60plus": 5067
+      }
+    },
+    "4313300": {
+      "populationTotal": 25692,
+      "population16Plus": 21092,
+      "bands": {
+        "a16to17": 546,
+        "a18to24": 2257,
+        "a25to39": 6072,
+        "a40to59": 7127,
+        "a60plus": 5090
+      }
+    },
+    "4313334": {
+      "populationTotal": 2163,
+      "population16Plus": 1822,
+      "bands": {
+        "a16to17": 54,
+        "a18to24": 153,
+        "a25to39": 347,
+        "a40to59": 673,
+        "a60plus": 595
+      }
+    },
+    "4313359": {
+      "populationTotal": 3466,
+      "population16Plus": 2981,
+      "bands": {
+        "a16to17": 82,
+        "a18to24": 303,
+        "a25to39": 651,
+        "a40to59": 1027,
+        "a60plus": 918
+      }
+    },
+    "4313375": {
+      "populationTotal": 29024,
+      "population16Plus": 22316,
+      "bands": {
+        "a16to17": 843,
+        "a18to24": 2958,
+        "a25to39": 6681,
+        "a40to59": 7612,
+        "a60plus": 4222
+      }
+    },
+    "4313391": {
+      "populationTotal": 3568,
+      "population16Plus": 2976,
+      "bands": {
+        "a16to17": 84,
+        "a18to24": 248,
+        "a25to39": 685,
+        "a40to59": 1031,
+        "a60plus": 928
+      }
+    },
+    "4313409": {
+      "populationTotal": 227646,
+      "population16Plus": 185775,
+      "bands": {
+        "a16to17": 5652,
+        "a18to24": 22096,
+        "a25to39": 51255,
+        "a40to59": 64150,
+        "a60plus": 42622
+      }
+    },
+    "4313425": {
+      "populationTotal": 3198,
+      "population16Plus": 2729,
+      "bands": {
+        "a16to17": 68,
+        "a18to24": 210,
+        "a25to39": 513,
+        "a40to59": 940,
+        "a60plus": 998
+      }
+    },
+    "4313441": {
+      "populationTotal": 2146,
+      "population16Plus": 1761,
+      "bands": {
+        "a16to17": 46,
+        "a18to24": 165,
+        "a25to39": 413,
+        "a40to59": 577,
+        "a60plus": 560
+      }
+    },
+    "4313466": {
+      "populationTotal": 1646,
+      "population16Plus": 1372,
+      "bands": {
+        "a16to17": 35,
+        "a18to24": 111,
+        "a25to39": 308,
+        "a40to59": 454,
+        "a60plus": 464
+      }
+    },
+    "4313490": {
+      "populationTotal": 4272,
+      "population16Plus": 3472,
+      "bands": {
+        "a16to17": 105,
+        "a18to24": 351,
+        "a25to39": 807,
+        "a40to59": 1172,
+        "a60plus": 1037
+      }
+    },
+    "4313508": {
+      "populationTotal": 47396,
+      "population16Plus": 38206,
+      "bands": {
+        "a16to17": 1197,
+        "a18to24": 4630,
+        "a25to39": 10679,
+        "a40to59": 12589,
+        "a60plus": 9111
+      }
+    },
+    "4313607": {
+      "populationTotal": 3629,
+      "population16Plus": 3125,
+      "bands": {
+        "a16to17": 92,
+        "a18to24": 277,
+        "a25to39": 625,
+        "a40to59": 1044,
+        "a60plus": 1087
+      }
+    },
+    "4313656": {
+      "populationTotal": 12844,
+      "population16Plus": 10479,
+      "bands": {
+        "a16to17": 303,
+        "a18to24": 967,
+        "a25to39": 2223,
+        "a40to59": 3351,
+        "a60plus": 3635
+      }
+    },
+    "4313706": {
+      "populationTotal": 33216,
+      "population16Plus": 26443,
+      "bands": {
+        "a16to17": 910,
+        "a18to24": 3054,
+        "a25to39": 7200,
+        "a40to59": 8824,
+        "a60plus": 6455
+      }
+    },
+    "4313805": {
+      "populationTotal": 7839,
+      "population16Plus": 6328,
+      "bands": {
+        "a16to17": 204,
+        "a18to24": 704,
+        "a25to39": 1640,
+        "a40to59": 2139,
+        "a60plus": 1641
+      }
+    },
+    "4313904": {
+      "populationTotal": 43515,
+      "population16Plus": 34740,
+      "bands": {
+        "a16to17": 1058,
+        "a18to24": 4130,
+        "a25to39": 10506,
+        "a40to59": 11624,
+        "a60plus": 7422
+      }
+    },
+    "4313953": {
+      "populationTotal": 10212,
+      "population16Plus": 8167,
+      "bands": {
+        "a16to17": 312,
+        "a18to24": 963,
+        "a25to39": 2065,
+        "a40to59": 2720,
+        "a60plus": 2107
+      }
+    },
+    "4314001": {
+      "populationTotal": 7194,
+      "population16Plus": 5967,
+      "bands": {
+        "a16to17": 146,
+        "a18to24": 578,
+        "a25to39": 1580,
+        "a40to59": 1960,
+        "a60plus": 1703
+      }
+    },
+    "4314027": {
+      "populationTotal": 6519,
+      "population16Plus": 5492,
+      "bands": {
+        "a16to17": 170,
+        "a18to24": 501,
+        "a25to39": 1189,
+        "a40to59": 1916,
+        "a60plus": 1716
+      }
+    },
+    "4314035": {
+      "populationTotal": 4319,
+      "population16Plus": 3541,
+      "bands": {
+        "a16to17": 111,
+        "a18to24": 322,
+        "a25to39": 993,
+        "a40to59": 1224,
+        "a60plus": 891
+      }
+    },
+    "4314050": {
+      "populationTotal": 52058,
+      "population16Plus": 40942,
+      "bands": {
+        "a16to17": 1536,
+        "a18to24": 5134,
+        "a25to39": 12065,
+        "a40to59": 14766,
+        "a60plus": 7441
+      }
+    },
+    "4314068": {
+      "populationTotal": 3983,
+      "population16Plus": 3303,
+      "bands": {
+        "a16to17": 123,
+        "a18to24": 326,
+        "a25to39": 771,
+        "a40to59": 1198,
+        "a60plus": 885
+      }
+    },
+    "4314076": {
+      "populationTotal": 6025,
+      "population16Plus": 4975,
+      "bands": {
+        "a16to17": 141,
+        "a18to24": 463,
+        "a25to39": 1216,
+        "a40to59": 1731,
+        "a60plus": 1424
+      }
+    },
+    "4314100": {
+      "populationTotal": 206215,
+      "population16Plus": 165598,
+      "bands": {
+        "a16to17": 5000,
+        "a18to24": 21620,
+        "a25to39": 50474,
+        "a40to59": 53121,
+        "a60plus": 35383
+      }
+    },
+    "4314134": {
+      "populationTotal": 2144,
+      "population16Plus": 1821,
+      "bands": {
+        "a16to17": 35,
+        "a18to24": 164,
+        "a25to39": 393,
+        "a40to59": 606,
+        "a60plus": 623
+      }
+    },
+    "4314159": {
+      "populationTotal": 7978,
+      "population16Plus": 6475,
+      "bands": {
+        "a16to17": 210,
+        "a18to24": 630,
+        "a25to39": 1558,
+        "a40to59": 2226,
+        "a60plus": 1851
+      }
+    },
+    "4314175": {
+      "populationTotal": 2061,
+      "population16Plus": 1675,
+      "bands": {
+        "a16to17": 40,
+        "a18to24": 173,
+        "a25to39": 433,
+        "a40to59": 592,
+        "a60plus": 437
+      }
+    },
+    "4314209": {
+      "populationTotal": 7484,
+      "population16Plus": 6084,
+      "bands": {
+        "a16to17": 181,
+        "a18to24": 687,
+        "a25to39": 1309,
+        "a40to59": 2047,
+        "a60plus": 1860
+      }
+    },
+    "4314308": {
+      "populationTotal": 3745,
+      "population16Plus": 3095,
+      "bands": {
+        "a16to17": 101,
+        "a18to24": 313,
+        "a25to39": 783,
+        "a40to59": 1008,
+        "a60plus": 890
+      }
+    },
+    "4314407": {
+      "populationTotal": 325685,
+      "population16Plus": 266423,
+      "bands": {
+        "a16to17": 7884,
+        "a18to24": 33186,
+        "a25to39": 71765,
+        "a40to59": 86108,
+        "a60plus": 67480
+      }
+    },
+    "4314423": {
+      "populationTotal": 5351,
+      "population16Plus": 4465,
+      "bands": {
+        "a16to17": 106,
+        "a18to24": 437,
+        "a25to39": 1103,
+        "a40to59": 1689,
+        "a60plus": 1130
+      }
+    },
+    "4314456": {
+      "populationTotal": 2959,
+      "population16Plus": 2352,
+      "bands": {
+        "a16to17": 65,
+        "a18to24": 274,
+        "a25to39": 650,
+        "a40to59": 752,
+        "a60plus": 611
+      }
+    },
+    "4314464": {
+      "populationTotal": 2248,
+      "population16Plus": 1844,
+      "bands": {
+        "a16to17": 44,
+        "a18to24": 173,
+        "a25to39": 453,
+        "a40to59": 587,
+        "a60plus": 587
+      }
+    },
+    "4314472": {
+      "populationTotal": 3805,
+      "population16Plus": 3202,
+      "bands": {
+        "a16to17": 92,
+        "a18to24": 315,
+        "a25to39": 683,
+        "a40to59": 1126,
+        "a60plus": 986
+      }
+    },
+    "4314498": {
+      "populationTotal": 4540,
+      "population16Plus": 3603,
+      "bands": {
+        "a16to17": 120,
+        "a18to24": 396,
+        "a25to39": 951,
+        "a40to59": 1190,
+        "a60plus": 946
+      }
+    },
+    "4314506": {
+      "populationTotal": 11214,
+      "population16Plus": 9308,
+      "bands": {
+        "a16to17": 264,
+        "a18to24": 892,
+        "a25to39": 2226,
+        "a40to59": 3219,
+        "a60plus": 2707
+      }
+    },
+    "4314548": {
+      "populationTotal": 2723,
+      "population16Plus": 2296,
+      "bands": {
+        "a16to17": 46,
+        "a18to24": 191,
+        "a25to39": 551,
+        "a40to59": 715,
+        "a60plus": 793
+      }
+    },
+    "4314555": {
+      "populationTotal": 2260,
+      "population16Plus": 1936,
+      "bands": {
+        "a16to17": 50,
+        "a18to24": 130,
+        "a25to39": 362,
+        "a40to59": 704,
+        "a60plus": 690
+      }
+    },
+    "4314605": {
+      "populationTotal": 17504,
+      "population16Plus": 14588,
+      "bands": {
+        "a16to17": 461,
+        "a18to24": 1487,
+        "a25to39": 3092,
+        "a40to59": 5036,
+        "a60plus": 4512
+      }
+    },
+    "4314704": {
+      "populationTotal": 10406,
+      "population16Plus": 8374,
+      "bands": {
+        "a16to17": 248,
+        "a18to24": 928,
+        "a25to39": 2058,
+        "a40to59": 2772,
+        "a60plus": 2368
+      }
+    },
+    "4314753": {
+      "populationTotal": 2171,
+      "population16Plus": 1809,
+      "bands": {
+        "a16to17": 42,
+        "a18to24": 173,
+        "a25to39": 427,
+        "a40to59": 584,
+        "a60plus": 583
+      }
+    },
+    "4314779": {
+      "populationTotal": 3296,
+      "population16Plus": 2674,
+      "bands": {
+        "a16to17": 68,
+        "a18to24": 268,
+        "a25to39": 689,
+        "a40to59": 921,
+        "a60plus": 728
+      }
+    },
+    "4314787": {
+      "populationTotal": 1575,
+      "population16Plus": 1329,
+      "bands": {
+        "a16to17": 29,
+        "a18to24": 93,
+        "a25to39": 271,
+        "a40to59": 442,
+        "a60plus": 494
+      }
+    },
+    "4314803": {
+      "populationTotal": 34071,
+      "population16Plus": 27144,
+      "bands": {
+        "a16to17": 892,
+        "a18to24": 3257,
+        "a25to39": 7841,
+        "a40to59": 9420,
+        "a60plus": 5734
+      }
+    },
+    "4314902": {
+      "populationTotal": 1332845,
+      "population16Plus": 1104944,
+      "bands": {
+        "a16to17": 29760,
+        "a18to24": 124947,
+        "a25to39": 298195,
+        "a40to59": 359782,
+        "a60plus": 292260
+      }
+    },
+    "4315008": {
+      "populationTotal": 4360,
+      "population16Plus": 3771,
+      "bands": {
+        "a16to17": 90,
+        "a18to24": 260,
+        "a25to39": 646,
+        "a40to59": 1278,
+        "a60plus": 1497
+      }
+    },
+    "4315057": {
+      "populationTotal": 2142,
+      "population16Plus": 1826,
+      "bands": {
+        "a16to17": 45,
+        "a18to24": 129,
+        "a25to39": 339,
+        "a40to59": 605,
+        "a60plus": 708
+      }
+    },
+    "4315073": {
+      "populationTotal": 1560,
+      "population16Plus": 1330,
+      "bands": {
+        "a16to17": 28,
+        "a18to24": 92,
+        "a25to39": 236,
+        "a40to59": 482,
+        "a60plus": 492
+      }
+    },
+    "4315107": {
+      "populationTotal": 9938,
+      "population16Plus": 8079,
+      "bands": {
+        "a16to17": 251,
+        "a18to24": 871,
+        "a25to39": 1865,
+        "a40to59": 2885,
+        "a60plus": 2207
+      }
+    },
+    "4315131": {
+      "populationTotal": 1739,
+      "population16Plus": 1449,
+      "bands": {
+        "a16to17": 35,
+        "a18to24": 110,
+        "a25to39": 333,
+        "a40to59": 458,
+        "a60plus": 513
+      }
+    },
+    "4315149": {
+      "populationTotal": 3077,
+      "population16Plus": 2508,
+      "bands": {
+        "a16to17": 59,
+        "a18to24": 240,
+        "a25to39": 752,
+        "a40to59": 873,
+        "a60plus": 584
+      }
+    },
+    "4315156": {
+      "populationTotal": 5340,
+      "population16Plus": 4498,
+      "bands": {
+        "a16to17": 117,
+        "a18to24": 394,
+        "a25to39": 957,
+        "a40to59": 1674,
+        "a60plus": 1356
+      }
+    },
+    "4315172": {
+      "populationTotal": 2025,
+      "population16Plus": 1700,
+      "bands": {
+        "a16to17": 27,
+        "a18to24": 140,
+        "a25to39": 381,
+        "a40to59": 601,
+        "a60plus": 551
+      }
+    },
+    "4315206": {
+      "populationTotal": 3747,
+      "population16Plus": 3206,
+      "bands": {
+        "a16to17": 86,
+        "a18to24": 263,
+        "a25to39": 729,
+        "a40to59": 974,
+        "a60plus": 1154
+      }
+    },
+    "4315305": {
+      "populationTotal": 23500,
+      "population16Plus": 18476,
+      "bands": {
+        "a16to17": 636,
+        "a18to24": 2318,
+        "a25to39": 4881,
+        "a40to59": 5978,
+        "a60plus": 4663
+      }
+    },
+    "4315313": {
+      "populationTotal": 1552,
+      "population16Plus": 1253,
+      "bands": {
+        "a16to17": 32,
+        "a18to24": 139,
+        "a25to39": 295,
+        "a40to59": 446,
+        "a60plus": 341
+      }
+    },
+    "4315321": {
+      "populationTotal": 2507,
+      "population16Plus": 2080,
+      "bands": {
+        "a16to17": 55,
+        "a18to24": 211,
+        "a25to39": 469,
+        "a40to59": 763,
+        "a60plus": 582
+      }
+    },
+    "4315354": {
+      "populationTotal": 3910,
+      "population16Plus": 3218,
+      "bands": {
+        "a16to17": 106,
+        "a18to24": 279,
+        "a25to39": 792,
+        "a40to59": 1091,
+        "a60plus": 950
+      }
+    },
+    "4315404": {
+      "populationTotal": 9738,
+      "population16Plus": 7067,
+      "bands": {
+        "a16to17": 362,
+        "a18to24": 1411,
+        "a25to39": 1967,
+        "a40to59": 1984,
+        "a60plus": 1343
+      }
+    },
+    "4315453": {
+      "populationTotal": 1796,
+      "population16Plus": 1564,
+      "bands": {
+        "a16to17": 31,
+        "a18to24": 124,
+        "a25to39": 282,
+        "a40to59": 483,
+        "a60plus": 644
+      }
+    },
+    "4315503": {
+      "populationTotal": 14939,
+      "population16Plus": 12413,
+      "bands": {
+        "a16to17": 387,
+        "a18to24": 1413,
+        "a25to39": 2880,
+        "a40to59": 3927,
+        "a60plus": 3806
+      }
+    },
+    "4315552": {
+      "populationTotal": 2835,
+      "population16Plus": 2337,
+      "bands": {
+        "a16to17": 59,
+        "a18to24": 192,
+        "a25to39": 491,
+        "a40to59": 803,
+        "a60plus": 792
+      }
+    },
+    "4315602": {
+      "populationTotal": 191900,
+      "population16Plus": 154548,
+      "bands": {
+        "a16to17": 4999,
+        "a18to24": 19117,
+        "a25to39": 42352,
+        "a40to59": 50131,
+        "a60plus": 37949
+      }
+    },
+    "4315701": {
+      "populationTotal": 34654,
+      "population16Plus": 28309,
+      "bands": {
+        "a16to17": 897,
+        "a18to24": 3193,
+        "a25to39": 6858,
+        "a40to59": 9325,
+        "a60plus": 8036
+      }
+    },
+    "4315750": {
+      "populationTotal": 4473,
+      "population16Plus": 3658,
+      "bands": {
+        "a16to17": 112,
+        "a18to24": 391,
+        "a25to39": 888,
+        "a40to59": 1297,
+        "a60plus": 970
+      }
+    },
+    "4315800": {
+      "populationTotal": 10418,
+      "population16Plus": 8575,
+      "bands": {
+        "a16to17": 253,
+        "a18to24": 860,
+        "a25to39": 2153,
+        "a40to59": 2801,
+        "a60plus": 2508
+      }
+    },
+    "4315909": {
+      "populationTotal": 6654,
+      "population16Plus": 5343,
+      "bands": {
+        "a16to17": 190,
+        "a18to24": 596,
+        "a25to39": 1461,
+        "a40to59": 1749,
+        "a60plus": 1347
+      }
+    },
+    "4315958": {
+      "populationTotal": 2291,
+      "population16Plus": 1933,
+      "bands": {
+        "a16to17": 59,
+        "a18to24": 145,
+        "a25to39": 379,
+        "a40to59": 634,
+        "a60plus": 716
+      }
+    },
+    "4316006": {
+      "populationTotal": 21253,
+      "population16Plus": 17225,
+      "bands": {
+        "a16to17": 528,
+        "a18to24": 1958,
+        "a25to39": 4772,
+        "a40to59": 5991,
+        "a60plus": 3976
+      }
+    },
+    "4316105": {
+      "populationTotal": 9777,
+      "population16Plus": 7955,
+      "bands": {
+        "a16to17": 217,
+        "a18to24": 971,
+        "a25to39": 1950,
+        "a40to59": 2560,
+        "a60plus": 2257
+      }
+    },
+    "4316204": {
+      "populationTotal": 4991,
+      "population16Plus": 4237,
+      "bands": {
+        "a16to17": 96,
+        "a18to24": 381,
+        "a25to39": 792,
+        "a40to59": 1513,
+        "a60plus": 1455
+      }
+    },
+    "4316303": {
+      "populationTotal": 6576,
+      "population16Plus": 5488,
+      "bands": {
+        "a16to17": 159,
+        "a18to24": 497,
+        "a25to39": 1159,
+        "a40to59": 1913,
+        "a60plus": 1760
+      }
+    },
+    "4316402": {
+      "populationTotal": 36630,
+      "population16Plus": 29887,
+      "bands": {
+        "a16to17": 1023,
+        "a18to24": 3575,
+        "a25to39": 7350,
+        "a40to59": 9790,
+        "a60plus": 8149
+      }
+    },
+    "4316428": {
+      "populationTotal": 2480,
+      "population16Plus": 2026,
+      "bands": {
+        "a16to17": 70,
+        "a18to24": 194,
+        "a25to39": 456,
+        "a40to59": 729,
+        "a60plus": 577
+      }
+    },
+    "4316436": {
+      "populationTotal": 2575,
+      "population16Plus": 2152,
+      "bands": {
+        "a16to17": 39,
+        "a18to24": 168,
+        "a25to39": 467,
+        "a40to59": 768,
+        "a60plus": 710
+      }
+    },
+    "4316451": {
+      "populationTotal": 10203,
+      "population16Plus": 8218,
+      "bands": {
+        "a16to17": 299,
+        "a18to24": 938,
+        "a25to39": 1980,
+        "a40to59": 2986,
+        "a60plus": 2015
+      }
+    },
+    "4316477": {
+      "populationTotal": 2877,
+      "population16Plus": 2441,
+      "bands": {
+        "a16to17": 47,
+        "a18to24": 227,
+        "a25to39": 568,
+        "a40to59": 822,
+        "a60plus": 777
+      }
+    },
+    "4316501": {
+      "populationTotal": 6879,
+      "population16Plus": 5697,
+      "bands": {
+        "a16to17": 151,
+        "a18to24": 664,
+        "a25to39": 1594,
+        "a40to59": 1911,
+        "a60plus": 1377
+      }
+    },
+    "4316600": {
+      "populationTotal": 16399,
+      "population16Plus": 13737,
+      "bands": {
+        "a16to17": 361,
+        "a18to24": 1329,
+        "a25to39": 3475,
+        "a40to59": 4399,
+        "a60plus": 4173
+      }
+    },
+    "4316709": {
+      "populationTotal": 8122,
+      "population16Plus": 6642,
+      "bands": {
+        "a16to17": 198,
+        "a18to24": 677,
+        "a25to39": 1663,
+        "a40to59": 2335,
+        "a60plus": 1769
+      }
+    },
+    "4316733": {
+      "populationTotal": 1674,
+      "population16Plus": 1362,
+      "bands": {
+        "a16to17": 35,
+        "a18to24": 161,
+        "a25to39": 288,
+        "a40to59": 457,
+        "a60plus": 421
+      }
+    },
+    "4316758": {
+      "populationTotal": 6887,
+      "population16Plus": 5621,
+      "bands": {
+        "a16to17": 156,
+        "a18to24": 553,
+        "a25to39": 1486,
+        "a40to59": 1938,
+        "a60plus": 1488
+      }
+    },
+    "4316808": {
+      "populationTotal": 133230,
+      "population16Plus": 109818,
+      "bands": {
+        "a16to17": 3022,
+        "a18to24": 12737,
+        "a25to39": 31309,
+        "a40to59": 36970,
+        "a60plus": 25780
+      }
+    },
+    "4316907": {
+      "populationTotal": 271735,
+      "population16Plus": 223409,
+      "bands": {
+        "a16to17": 6547,
+        "a18to24": 30448,
+        "a25to39": 62492,
+        "a40to59": 70635,
+        "a60plus": 53287
+      }
+    },
+    "4316956": {
+      "populationTotal": 6340,
+      "population16Plus": 5408,
+      "bands": {
+        "a16to17": 132,
+        "a18to24": 462,
+        "a25to39": 1296,
+        "a40to59": 2047,
+        "a60plus": 1471
+      }
+    },
+    "4316972": {
+      "populationTotal": 2596,
+      "population16Plus": 2127,
+      "bands": {
+        "a16to17": 61,
+        "a18to24": 197,
+        "a25to39": 440,
+        "a40to59": 780,
+        "a60plus": 649
+      }
+    },
+    "4317004": {
+      "populationTotal": 7024,
+      "population16Plus": 5888,
+      "bands": {
+        "a16to17": 182,
+        "a18to24": 584,
+        "a25to39": 1164,
+        "a40to59": 2022,
+        "a60plus": 1936
+      }
+    },
+    "4317103": {
+      "populationTotal": 84421,
+      "population16Plus": 67051,
+      "bands": {
+        "a16to17": 2176,
+        "a18to24": 8097,
+        "a25to39": 17320,
+        "a40to59": 21888,
+        "a60plus": 17570
+      }
+    },
+    "4317202": {
+      "populationTotal": 76963,
+      "population16Plus": 62366,
+      "bands": {
+        "a16to17": 1818,
+        "a18to24": 7109,
+        "a25to39": 18326,
+        "a40to59": 21320,
+        "a60plus": 13793
+      }
+    },
+    "4317251": {
+      "populationTotal": 1505,
+      "population16Plus": 1339,
+      "bands": {
+        "a16to17": 32,
+        "a18to24": 91,
+        "a25to39": 229,
+        "a40to59": 434,
+        "a60plus": 553
+      }
+    },
+    "4317301": {
+      "populationTotal": 30983,
+      "population16Plus": 25052,
+      "bands": {
+        "a16to17": 871,
+        "a18to24": 2746,
+        "a25to39": 6422,
+        "a40to59": 8427,
+        "a60plus": 6586
+      }
+    },
+    "4317400": {
+      "populationTotal": 48938,
+      "population16Plus": 40551,
+      "bands": {
+        "a16to17": 1129,
+        "a18to24": 4647,
+        "a25to39": 10225,
+        "a40to59": 13313,
+        "a60plus": 11237
+      }
+    },
+    "4317509": {
+      "populationTotal": 76917,
+      "population16Plus": 62236,
+      "bands": {
+        "a16to17": 1988,
+        "a18to24": 7532,
+        "a25to39": 16660,
+        "a40to59": 20900,
+        "a60plus": 15156
+      }
+    },
+    "4317558": {
+      "populationTotal": 2091,
+      "population16Plus": 1696,
+      "bands": {
+        "a16to17": 27,
+        "a18to24": 164,
+        "a25to39": 406,
+        "a40to59": 588,
+        "a60plus": 511
+      }
+    },
+    "4317608": {
+      "populationTotal": 42947,
+      "population16Plus": 35114,
+      "bands": {
+        "a16to17": 1079,
+        "a18to24": 4091,
+        "a25to39": 8968,
+        "a40to59": 11648,
+        "a60plus": 9328
+      }
+    },
+    "4317707": {
+      "populationTotal": 10300,
+      "population16Plus": 8396,
+      "bands": {
+        "a16to17": 307,
+        "a18to24": 803,
+        "a25to39": 1904,
+        "a40to59": 2770,
+        "a60plus": 2612
+      }
+    },
+    "4317756": {
+      "populationTotal": 2089,
+      "population16Plus": 1698,
+      "bands": {
+        "a16to17": 57,
+        "a18to24": 158,
+        "a25to39": 395,
+        "a40to59": 565,
+        "a60plus": 523
+      }
+    },
+    "4317806": {
+      "populationTotal": 13902,
+      "population16Plus": 11280,
+      "bands": {
+        "a16to17": 335,
+        "a18to24": 1145,
+        "a25to39": 2724,
+        "a40to59": 3970,
+        "a60plus": 3106
+      }
+    },
+    "4317905": {
+      "populationTotal": 15320,
+      "population16Plus": 12775,
+      "bands": {
+        "a16to17": 306,
+        "a18to24": 1217,
+        "a25to39": 3169,
+        "a40to59": 4386,
+        "a60plus": 3697
+      }
+    },
+    "4317954": {
+      "populationTotal": 2349,
+      "population16Plus": 1967,
+      "bands": {
+        "a16to17": 58,
+        "a18to24": 148,
+        "a25to39": 417,
+        "a40to59": 628,
+        "a60plus": 716
+      }
+    },
+    "4318002": {
+      "populationTotal": 59676,
+      "population16Plus": 48469,
+      "bands": {
+        "a16to17": 1453,
+        "a18to24": 5886,
+        "a25to39": 12722,
+        "a40to59": 16164,
+        "a60plus": 12244
+      }
+    },
+    "4318051": {
+      "populationTotal": 2754,
+      "population16Plus": 2352,
+      "bands": {
+        "a16to17": 65,
+        "a18to24": 194,
+        "a25to39": 541,
+        "a40to59": 741,
+        "a60plus": 811
+      }
+    },
+    "4318101": {
+      "populationTotal": 17618,
+      "population16Plus": 14688,
+      "bands": {
+        "a16to17": 426,
+        "a18to24": 1378,
+        "a25to39": 3390,
+        "a40to59": 4892,
+        "a60plus": 4602
+      }
+    },
+    "4318200": {
+      "populationTotal": 21893,
+      "population16Plus": 17463,
+      "bands": {
+        "a16to17": 665,
+        "a18to24": 2169,
+        "a25to39": 4809,
+        "a40to59": 5676,
+        "a60plus": 4144
+      }
+    },
+    "4318309": {
+      "populationTotal": 58487,
+      "population16Plus": 46999,
+      "bands": {
+        "a16to17": 1521,
+        "a18to24": 5582,
+        "a25to39": 11982,
+        "a40to59": 15613,
+        "a60plus": 12301
+      }
+    },
+    "4318408": {
+      "populationTotal": 21028,
+      "population16Plus": 17024,
+      "bands": {
+        "a16to17": 570,
+        "a18to24": 1893,
+        "a25to39": 4311,
+        "a40to59": 5861,
+        "a60plus": 4389
+      }
+    },
+    "4318424": {
+      "populationTotal": 4461,
+      "population16Plus": 3824,
+      "bands": {
+        "a16to17": 88,
+        "a18to24": 269,
+        "a25to39": 835,
+        "a40to59": 1279,
+        "a60plus": 1353
+      }
+    },
+    "4318432": {
+      "populationTotal": 2649,
+      "population16Plus": 2234,
+      "bands": {
+        "a16to17": 54,
+        "a18to24": 176,
+        "a25to39": 527,
+        "a40to59": 646,
+        "a60plus": 831
+      }
+    },
+    "4318440": {
+      "populationTotal": 2912,
+      "population16Plus": 2474,
+      "bands": {
+        "a16to17": 60,
+        "a18to24": 221,
+        "a25to39": 556,
+        "a40to59": 781,
+        "a60plus": 856
+      }
+    },
+    "4318457": {
+      "populationTotal": 2362,
+      "population16Plus": 1955,
+      "bands": {
+        "a16to17": 74,
+        "a18to24": 182,
+        "a25to39": 380,
+        "a40to59": 701,
+        "a60plus": 618
+      }
+    },
+    "4318465": {
+      "populationTotal": 1902,
+      "population16Plus": 1570,
+      "bands": {
+        "a16to17": 50,
+        "a18to24": 145,
+        "a25to39": 344,
+        "a40to59": 560,
+        "a60plus": 471
+      }
+    },
+    "4318481": {
+      "populationTotal": 4447,
+      "population16Plus": 3718,
+      "bands": {
+        "a16to17": 102,
+        "a18to24": 332,
+        "a25to39": 982,
+        "a40to59": 1316,
+        "a60plus": 986
+      }
+    },
+    "4318499": {
+      "populationTotal": 2406,
+      "population16Plus": 2032,
+      "bands": {
+        "a16to17": 48,
+        "a18to24": 140,
+        "a25to39": 470,
+        "a40to59": 651,
+        "a60plus": 723
+      }
+    },
+    "4318507": {
+      "populationTotal": 25443,
+      "population16Plus": 20818,
+      "bands": {
+        "a16to17": 641,
+        "a18to24": 2364,
+        "a25to39": 5371,
+        "a40to59": 7074,
+        "a60plus": 5368
+      }
+    },
+    "4318606": {
+      "populationTotal": 6834,
+      "population16Plus": 5762,
+      "bands": {
+        "a16to17": 153,
+        "a18to24": 568,
+        "a25to39": 1342,
+        "a40to59": 1958,
+        "a60plus": 1741
+      }
+    },
+    "4318614": {
+      "populationTotal": 2380,
+      "population16Plus": 1976,
+      "bands": {
+        "a16to17": 61,
+        "a18to24": 160,
+        "a25to39": 478,
+        "a40to59": 646,
+        "a60plus": 631
+      }
+    },
+    "4318622": {
+      "populationTotal": 4172,
+      "population16Plus": 3149,
+      "bands": {
+        "a16to17": 114,
+        "a18to24": 427,
+        "a25to39": 989,
+        "a40to59": 1019,
+        "a60plus": 600
+      }
+    },
+    "4318705": {
+      "populationTotal": 217409,
+      "population16Plus": 173573,
+      "bands": {
+        "a16to17": 5755,
+        "a18to24": 21793,
+        "a25to39": 50407,
+        "a40to59": 58953,
+        "a60plus": 36665
+      }
+    },
+    "4318804": {
+      "populationTotal": 41989,
+      "population16Plus": 35054,
+      "bands": {
+        "a16to17": 1001,
+        "a18to24": 3500,
+        "a25to39": 8664,
+        "a40to59": 11911,
+        "a60plus": 9978
+      }
+    },
+    "4318903": {
+      "populationTotal": 34752,
+      "population16Plus": 27953,
+      "bands": {
+        "a16to17": 874,
+        "a18to24": 3307,
+        "a25to39": 7698,
+        "a40to59": 8914,
+        "a60plus": 7160
+      }
+    },
+    "4319000": {
+      "populationTotal": 21084,
+      "population16Plus": 17677,
+      "bands": {
+        "a16to17": 490,
+        "a18to24": 1912,
+        "a25to39": 4672,
+        "a40to59": 6140,
+        "a60plus": 4463
+      }
+    },
+    "4319109": {
+      "populationTotal": 5481,
+      "population16Plus": 4598,
+      "bands": {
+        "a16to17": 140,
+        "a18to24": 396,
+        "a25to39": 1006,
+        "a40to59": 1492,
+        "a60plus": 1564
+      }
+    },
+    "4319125": {
+      "populationTotal": 2860,
+      "population16Plus": 2378,
+      "bands": {
+        "a16to17": 68,
+        "a18to24": 214,
+        "a25to39": 466,
+        "a40to59": 812,
+        "a60plus": 818
+      }
+    },
+    "4319158": {
+      "populationTotal": 7056,
+      "population16Plus": 5748,
+      "bands": {
+        "a16to17": 200,
+        "a18to24": 596,
+        "a25to39": 1440,
+        "a40to59": 1949,
+        "a60plus": 1563
+      }
+    },
+    "4319208": {
+      "populationTotal": 5118,
+      "population16Plus": 4131,
+      "bands": {
+        "a16to17": 160,
+        "a18to24": 421,
+        "a25to39": 891,
+        "a40to59": 1353,
+        "a60plus": 1306
+      }
+    },
+    "4319307": {
+      "populationTotal": 5846,
+      "population16Plus": 4961,
+      "bands": {
+        "a16to17": 128,
+        "a18to24": 435,
+        "a25to39": 1034,
+        "a40to59": 1656,
+        "a60plus": 1708
+      }
+    },
+    "4319356": {
+      "populationTotal": 3548,
+      "population16Plus": 2903,
+      "bands": {
+        "a16to17": 74,
+        "a18to24": 325,
+        "a25to39": 850,
+        "a40to59": 1023,
+        "a60plus": 631
+      }
+    },
+    "4319364": {
+      "populationTotal": 1757,
+      "population16Plus": 1408,
+      "bands": {
+        "a16to17": 37,
+        "a18to24": 134,
+        "a25to39": 314,
+        "a40to59": 502,
+        "a60plus": 421
+      }
+    },
+    "4319372": {
+      "populationTotal": 3070,
+      "population16Plus": 2570,
+      "bands": {
+        "a16to17": 77,
+        "a18to24": 235,
+        "a25to39": 621,
+        "a40to59": 831,
+        "a60plus": 806
+      }
+    },
+    "4319406": {
+      "populationTotal": 15577,
+      "population16Plus": 12951,
+      "bands": {
+        "a16to17": 371,
+        "a18to24": 1255,
+        "a25to39": 2898,
+        "a40to59": 4296,
+        "a60plus": 4131
+      }
+    },
+    "4319505": {
+      "populationTotal": 24428,
+      "population16Plus": 19672,
+      "bands": {
+        "a16to17": 650,
+        "a18to24": 2152,
+        "a25to39": 5320,
+        "a40to59": 6752,
+        "a60plus": 4798
+      }
+    },
+    "4319604": {
+      "populationTotal": 21219,
+      "population16Plus": 17560,
+      "bands": {
+        "a16to17": 525,
+        "a18to24": 1750,
+        "a25to39": 4034,
+        "a40to59": 5709,
+        "a60plus": 5542
+      }
+    },
+    "4319703": {
+      "populationTotal": 3264,
+      "population16Plus": 2760,
+      "bands": {
+        "a16to17": 64,
+        "a18to24": 229,
+        "a25to39": 584,
+        "a40to59": 872,
+        "a60plus": 1011
+      }
+    },
+    "4319711": {
+      "populationTotal": 2207,
+      "population16Plus": 1882,
+      "bands": {
+        "a16to17": 49,
+        "a18to24": 140,
+        "a25to39": 379,
+        "a40to59": 616,
+        "a60plus": 698
+      }
+    },
+    "4319737": {
+      "populationTotal": 2543,
+      "population16Plus": 1953,
+      "bands": {
+        "a16to17": 85,
+        "a18to24": 323,
+        "a25to39": 535,
+        "a40to59": 589,
+        "a60plus": 421
+      }
+    },
+    "4319752": {
+      "populationTotal": 2251,
+      "population16Plus": 1868,
+      "bands": {
+        "a16to17": 55,
+        "a18to24": 186,
+        "a25to39": 519,
+        "a40to59": 678,
+        "a60plus": 430
+      }
+    },
+    "4319802": {
+      "populationTotal": 8097,
+      "population16Plus": 6621,
+      "bands": {
+        "a16to17": 197,
+        "a18to24": 742,
+        "a25to39": 1641,
+        "a40to59": 2253,
+        "a60plus": 1788
+      }
+    },
+    "4319901": {
+      "populationTotal": 75648,
+      "population16Plus": 60140,
+      "bands": {
+        "a16to17": 2082,
+        "a18to24": 7795,
+        "a25to39": 17163,
+        "a40to59": 21587,
+        "a60plus": 11513
+      }
+    },
+    "4320008": {
+      "populationTotal": 132107,
+      "population16Plus": 105707,
+      "bands": {
+        "a16to17": 3717,
+        "a18to24": 13679,
+        "a25to39": 30055,
+        "a40to59": 35913,
+        "a60plus": 22343
+      }
+    },
+    "4320107": {
+      "populationTotal": 22851,
+      "population16Plus": 18310,
+      "bands": {
+        "a16to17": 523,
+        "a18to24": 2080,
+        "a25to39": 5381,
+        "a40to59": 6068,
+        "a60plus": 4258
+      }
+    },
+    "4320206": {
+      "populationTotal": 11950,
+      "population16Plus": 9566,
+      "bands": {
+        "a16to17": 289,
+        "a18to24": 1147,
+        "a25to39": 2500,
+        "a40to59": 3057,
+        "a60plus": 2573
+      }
+    },
+    "4320230": {
+      "populationTotal": 2704,
+      "population16Plus": 2224,
+      "bands": {
+        "a16to17": 75,
+        "a18to24": 210,
+        "a25to39": 475,
+        "a40to59": 781,
+        "a60plus": 683
+      }
+    },
+    "4320263": {
+      "populationTotal": 6009,
+      "population16Plus": 4909,
+      "bands": {
+        "a16to17": 167,
+        "a18to24": 449,
+        "a25to39": 1197,
+        "a40to59": 1775,
+        "a60plus": 1321
+      }
+    },
+    "4320305": {
+      "populationTotal": 5107,
+      "population16Plus": 4248,
+      "bands": {
+        "a16to17": 121,
+        "a18to24": 421,
+        "a25to39": 1084,
+        "a40to59": 1416,
+        "a60plus": 1206
+      }
+    },
+    "4320321": {
+      "populationTotal": 2673,
+      "population16Plus": 2238,
+      "bands": {
+        "a16to17": 69,
+        "a18to24": 190,
+        "a25to39": 511,
+        "a40to59": 771,
+        "a60plus": 697
+      }
+    },
+    "4320354": {
+      "populationTotal": 5306,
+      "population16Plus": 4431,
+      "bands": {
+        "a16to17": 148,
+        "a18to24": 487,
+        "a25to39": 1016,
+        "a40to59": 1505,
+        "a60plus": 1275
+      }
+    },
+    "4320404": {
+      "populationTotal": 16961,
+      "population16Plus": 13854,
+      "bands": {
+        "a16to17": 389,
+        "a18to24": 1688,
+        "a25to39": 4153,
+        "a40to59": 4464,
+        "a60plus": 3160
+      }
+    },
+    "4320453": {
+      "populationTotal": 1941,
+      "population16Plus": 1662,
+      "bands": {
+        "a16to17": 33,
+        "a18to24": 119,
+        "a25to39": 352,
+        "a40to59": 604,
+        "a60plus": 554
+      }
+    },
+    "4320503": {
+      "populationTotal": 5541,
+      "population16Plus": 4672,
+      "bands": {
+        "a16to17": 119,
+        "a18to24": 430,
+        "a25to39": 1044,
+        "a40to59": 1582,
+        "a60plus": 1497
+      }
+    },
+    "4320552": {
+      "populationTotal": 5863,
+      "population16Plus": 4940,
+      "bands": {
+        "a16to17": 156,
+        "a18to24": 531,
+        "a25to39": 1194,
+        "a40to59": 1639,
+        "a60plus": 1420
+      }
+    },
+    "4320578": {
+      "populationTotal": 1830,
+      "population16Plus": 1568,
+      "bands": {
+        "a16to17": 49,
+        "a18to24": 124,
+        "a25to39": 291,
+        "a40to59": 563,
+        "a60plus": 541
+      }
+    },
+    "4320602": {
+      "populationTotal": 3406,
+      "population16Plus": 2884,
+      "bands": {
+        "a16to17": 70,
+        "a18to24": 223,
+        "a25to39": 586,
+        "a40to59": 1022,
+        "a60plus": 983
+      }
+    },
+    "4320651": {
+      "populationTotal": 2028,
+      "population16Plus": 1728,
+      "bands": {
+        "a16to17": 48,
+        "a18to24": 133,
+        "a25to39": 340,
+        "a40to59": 591,
+        "a60plus": 616
+      }
+    },
+    "4320677": {
+      "populationTotal": 8578,
+      "population16Plus": 7244,
+      "bands": {
+        "a16to17": 237,
+        "a18to24": 647,
+        "a25to39": 1654,
+        "a40to59": 2585,
+        "a60plus": 2121
+      }
+    },
+    "4320701": {
+      "populationTotal": 14226,
+      "population16Plus": 11576,
+      "bands": {
+        "a16to17": 335,
+        "a18to24": 1287,
+        "a25to39": 3207,
+        "a40to59": 3834,
+        "a60plus": 2913
+      }
+    },
+    "4320800": {
+      "populationTotal": 29991,
+      "population16Plus": 24160,
+      "bands": {
+        "a16to17": 833,
+        "a18to24": 3023,
+        "a25to39": 6658,
+        "a40to59": 7914,
+        "a60plus": 5732
+      }
+    },
+    "4320859": {
+      "populationTotal": 4461,
+      "population16Plus": 3516,
+      "bands": {
+        "a16to17": 102,
+        "a18to24": 387,
+        "a25to39": 878,
+        "a40to59": 1239,
+        "a60plus": 910
+      }
+    },
+    "4320909": {
+      "populationTotal": 24557,
+      "population16Plus": 19670,
+      "bands": {
+        "a16to17": 524,
+        "a18to24": 2397,
+        "a25to39": 6428,
+        "a40to59": 6220,
+        "a60plus": 4101
+      }
+    },
+    "4321006": {
+      "populationTotal": 10592,
+      "population16Plus": 8613,
+      "bands": {
+        "a16to17": 286,
+        "a18to24": 983,
+        "a25to39": 2193,
+        "a40to59": 2928,
+        "a60plus": 2223
+      }
+    },
+    "4321105": {
+      "populationTotal": 14695,
+      "population16Plus": 12050,
+      "bands": {
+        "a16to17": 425,
+        "a18to24": 1383,
+        "a25to39": 2701,
+        "a40to59": 4010,
+        "a60plus": 3531
+      }
+    },
+    "4321204": {
+      "populationTotal": 53242,
+      "population16Plus": 42892,
+      "bands": {
+        "a16to17": 1428,
+        "a18to24": 4900,
+        "a25to39": 11082,
+        "a40to59": 14898,
+        "a60plus": 10584
+      }
+    },
+    "4321303": {
+      "populationTotal": 25198,
+      "population16Plus": 20272,
+      "bands": {
+        "a16to17": 634,
+        "a18to24": 2257,
+        "a25to39": 5127,
+        "a40to59": 6876,
+        "a60plus": 5378
+      }
+    },
+    "4321329": {
+      "populationTotal": 3119,
+      "population16Plus": 2540,
+      "bands": {
+        "a16to17": 63,
+        "a18to24": 258,
+        "a25to39": 610,
+        "a40to59": 839,
+        "a60plus": 770
+      }
+    },
+    "4321352": {
+      "populationTotal": 5212,
+      "population16Plus": 4320,
+      "bands": {
+        "a16to17": 136,
+        "a18to24": 462,
+        "a25to39": 950,
+        "a40to59": 1378,
+        "a60plus": 1394
+      }
+    },
+    "4321402": {
+      "populationTotal": 14497,
+      "population16Plus": 11365,
+      "bands": {
+        "a16to17": 424,
+        "a18to24": 1494,
+        "a25to39": 3072,
+        "a40to59": 3421,
+        "a60plus": 2954
+      }
+    },
+    "4321436": {
+      "populationTotal": 10334,
+      "population16Plus": 8207,
+      "bands": {
+        "a16to17": 275,
+        "a18to24": 975,
+        "a25to39": 2071,
+        "a40to59": 2719,
+        "a60plus": 2167
+      }
+    },
+    "4321451": {
+      "populationTotal": 32797,
+      "population16Plus": 26509,
+      "bands": {
+        "a16to17": 807,
+        "a18to24": 3007,
+        "a25to39": 7595,
+        "a40to59": 9130,
+        "a60plus": 5970
+      }
+    },
+    "4321469": {
+      "populationTotal": 3267,
+      "population16Plus": 2596,
+      "bands": {
+        "a16to17": 67,
+        "a18to24": 287,
+        "a25to39": 730,
+        "a40to59": 867,
+        "a60plus": 645
+      }
+    },
+    "4321477": {
+      "populationTotal": 5129,
+      "population16Plus": 4237,
+      "bands": {
+        "a16to17": 118,
+        "a18to24": 362,
+        "a25to39": 842,
+        "a40to59": 1409,
+        "a60plus": 1506
+      }
+    },
+    "4321493": {
+      "populationTotal": 2554,
+      "population16Plus": 2183,
+      "bands": {
+        "a16to17": 54,
+        "a18to24": 190,
+        "a25to39": 396,
+        "a40to59": 785,
+        "a60plus": 758
+      }
+    },
+    "4321501": {
+      "populationTotal": 41751,
+      "population16Plus": 33989,
+      "bands": {
+        "a16to17": 999,
+        "a18to24": 3710,
+        "a25to39": 8685,
+        "a40to59": 11608,
+        "a60plus": 8987
+      }
+    },
+    "4321600": {
+      "populationTotal": 54387,
+      "population16Plus": 42889,
+      "bands": {
+        "a16to17": 1429,
+        "a18to24": 5013,
+        "a25to39": 10968,
+        "a40to59": 14033,
+        "a60plus": 11446
+      }
+    },
+    "4321626": {
+      "populationTotal": 2152,
+      "population16Plus": 1870,
+      "bands": {
+        "a16to17": 36,
+        "a18to24": 182,
+        "a25to39": 311,
+        "a40to59": 641,
+        "a60plus": 700
+      }
+    },
+    "4321634": {
+      "populationTotal": 2591,
+      "population16Plus": 2305,
+      "bands": {
+        "a16to17": 57,
+        "a18to24": 133,
+        "a25to39": 413,
+        "a40to59": 829,
+        "a60plus": 873
+      }
+    },
+    "4321667": {
+      "populationTotal": 10962,
+      "population16Plus": 8899,
+      "bands": {
+        "a16to17": 260,
+        "a18to24": 986,
+        "a25to39": 2353,
+        "a40to59": 3023,
+        "a60plus": 2277
+      }
+    },
+    "4321709": {
+      "populationTotal": 24425,
+      "population16Plus": 19574,
+      "bands": {
+        "a16to17": 645,
+        "a18to24": 2246,
+        "a25to39": 5510,
+        "a40to59": 7083,
+        "a60plus": 4090
+      }
+    },
+    "4321808": {
+      "populationTotal": 24916,
+      "population16Plus": 20444,
+      "bands": {
+        "a16to17": 523,
+        "a18to24": 2087,
+        "a25to39": 5449,
+        "a40to59": 6766,
+        "a60plus": 5619
+      }
+    },
+    "4321832": {
+      "populationTotal": 2760,
+      "population16Plus": 2255,
+      "bands": {
+        "a16to17": 73,
+        "a18to24": 220,
+        "a25to39": 498,
+        "a40to59": 825,
+        "a60plus": 639
+      }
+    },
+    "4321857": {
+      "populationTotal": 4716,
+      "population16Plus": 3676,
+      "bands": {
+        "a16to17": 132,
+        "a18to24": 361,
+        "a25to39": 981,
+        "a40to59": 1200,
+        "a60plus": 1002
+      }
+    },
+    "4321907": {
+      "populationTotal": 25436,
+      "population16Plus": 20842,
+      "bands": {
+        "a16to17": 578,
+        "a18to24": 2165,
+        "a25to39": 5413,
+        "a40to59": 6936,
+        "a60plus": 5750
+      }
+    },
+    "4321956": {
+      "populationTotal": 7556,
+      "population16Plus": 5947,
+      "bands": {
+        "a16to17": 190,
+        "a18to24": 783,
+        "a25to39": 1617,
+        "a40to59": 1891,
+        "a60plus": 1466
+      }
+    },
+    "4322004": {
+      "populationTotal": 27498,
+      "population16Plus": 21735,
+      "bands": {
+        "a16to17": 740,
+        "a18to24": 2602,
+        "a25to39": 5993,
+        "a40to59": 7101,
+        "a60plus": 5299
+      }
+    },
+    "4322103": {
+      "populationTotal": 5542,
+      "population16Plus": 4713,
+      "bands": {
+        "a16to17": 102,
+        "a18to24": 389,
+        "a25to39": 1021,
+        "a40to59": 1542,
+        "a60plus": 1659
+      }
+    },
+    "4322152": {
+      "populationTotal": 3681,
+      "population16Plus": 2979,
+      "bands": {
+        "a16to17": 101,
+        "a18to24": 320,
+        "a25to39": 754,
+        "a40to59": 1051,
+        "a60plus": 753
+      }
+    },
+    "4322186": {
+      "populationTotal": 1374,
+      "population16Plus": 1163,
+      "bands": {
+        "a16to17": 30,
+        "a18to24": 106,
+        "a25to39": 244,
+        "a40to59": 416,
+        "a60plus": 367
+      }
+    },
+    "4322202": {
+      "populationTotal": 20005,
+      "population16Plus": 16000,
+      "bands": {
+        "a16to17": 623,
+        "a18to24": 1827,
+        "a25to39": 4029,
+        "a40to59": 5403,
+        "a60plus": 4118
+      }
+    },
+    "4322251": {
+      "populationTotal": 5029,
+      "population16Plus": 4032,
+      "bands": {
+        "a16to17": 111,
+        "a18to24": 500,
+        "a25to39": 1241,
+        "a40to59": 1387,
+        "a60plus": 793
+      }
+    },
+    "4322301": {
+      "populationTotal": 8363,
+      "population16Plus": 7131,
+      "bands": {
+        "a16to17": 165,
+        "a18to24": 562,
+        "a25to39": 1577,
+        "a40to59": 2422,
+        "a60plus": 2405
+      }
+    },
+    "4322327": {
+      "populationTotal": 3419,
+      "population16Plus": 2830,
+      "bands": {
+        "a16to17": 106,
+        "a18to24": 295,
+        "a25to39": 702,
+        "a40to59": 966,
+        "a60plus": 761
+      }
+    },
+    "4322343": {
+      "populationTotal": 1994,
+      "population16Plus": 1714,
+      "bands": {
+        "a16to17": 45,
+        "a18to24": 157,
+        "a25to39": 334,
+        "a40to59": 638,
+        "a60plus": 540
+      }
+    },
+    "4322350": {
+      "populationTotal": 1170,
+      "population16Plus": 1026,
+      "bands": {
+        "a16to17": 26,
+        "a18to24": 58,
+        "a25to39": 166,
+        "a40to59": 330,
+        "a60plus": 446
+      }
+    },
+    "4322376": {
+      "populationTotal": 1995,
+      "population16Plus": 1662,
+      "bands": {
+        "a16to17": 47,
+        "a18to24": 128,
+        "a25to39": 346,
+        "a40to59": 590,
+        "a60plus": 551
+      }
+    },
+    "4322400": {
+      "populationTotal": 117210,
+      "population16Plus": 91425,
+      "bands": {
+        "a16to17": 3547,
+        "a18to24": 12491,
+        "a25to39": 24369,
+        "a40to59": 30797,
+        "a60plus": 20221
+      }
+    },
+    "4322509": {
+      "populationTotal": 64197,
+      "population16Plus": 50404,
+      "bands": {
+        "a16to17": 1837,
+        "a18to24": 6488,
+        "a25to39": 14121,
+        "a40to59": 16607,
+        "a60plus": 11351
+      }
+    },
+    "4322525": {
+      "populationTotal": 3150,
+      "population16Plus": 2610,
+      "bands": {
+        "a16to17": 82,
+        "a18to24": 251,
+        "a25to39": 577,
+        "a40to59": 922,
+        "a60plus": 778
+      }
+    },
+    "4322533": {
+      "populationTotal": 9897,
+      "population16Plus": 8376,
+      "bands": {
+        "a16to17": 229,
+        "a18to24": 886,
+        "a25to39": 2026,
+        "a40to59": 3013,
+        "a60plus": 2222
+      }
+    },
+    "4322541": {
+      "populationTotal": 6058,
+      "population16Plus": 4910,
+      "bands": {
+        "a16to17": 138,
+        "a18to24": 542,
+        "a25to39": 1439,
+        "a40to59": 1777,
+        "a60plus": 1014
+      }
+    },
+    "4322558": {
+      "populationTotal": 2004,
+      "population16Plus": 1699,
+      "bands": {
+        "a16to17": 45,
+        "a18to24": 157,
+        "a25to39": 361,
+        "a40to59": 589,
+        "a60plus": 547
+      }
+    },
+    "4322608": {
+      "populationTotal": 68763,
+      "population16Plus": 56919,
+      "bands": {
+        "a16to17": 1566,
+        "a18to24": 6270,
+        "a25to39": 15425,
+        "a40to59": 19391,
+        "a60plus": 14267
+      }
+    },
+    "4322707": {
+      "populationTotal": 26710,
+      "population16Plus": 21894,
+      "bands": {
+        "a16to17": 647,
+        "a18to24": 2461,
+        "a25to39": 6150,
+        "a40to59": 7600,
+        "a60plus": 5036
+      }
+    },
+    "4322806": {
+      "populationTotal": 24021,
+      "population16Plus": 20307,
+      "bands": {
+        "a16to17": 472,
+        "a18to24": 1985,
+        "a25to39": 5301,
+        "a40to59": 7055,
+        "a60plus": 5494
+      }
+    },
+    "4322855": {
+      "populationTotal": 1818,
+      "population16Plus": 1568,
+      "bands": {
+        "a16to17": 39,
+        "a18to24": 127,
+        "a25to39": 311,
+        "a40to59": 516,
+        "a60plus": 575
+      }
+    },
+    "4322905": {
+      "populationTotal": 4769,
+      "population16Plus": 4094,
+      "bands": {
+        "a16to17": 97,
+        "a18to24": 319,
+        "a25to39": 863,
+        "a40to59": 1351,
+        "a60plus": 1464
+      }
+    },
+    "4323002": {
+      "populationTotal": 224112,
+      "population16Plus": 177631,
+      "bands": {
+        "a16to17": 6338,
+        "a18to24": 22770,
+        "a25to39": 46601,
+        "a40to59": 60660,
+        "a60plus": 41262
+      }
+    },
+    "4323101": {
+      "populationTotal": 4665,
+      "population16Plus": 3699,
+      "bands": {
+        "a16to17": 126,
+        "a18to24": 395,
+        "a25to39": 847,
+        "a40to59": 1304,
+        "a60plus": 1027
+      }
+    },
+    "4323200": {
+      "populationTotal": 2780,
+      "population16Plus": 2300,
+      "bands": {
+        "a16to17": 71,
+        "a18to24": 222,
+        "a25to39": 513,
+        "a40to59": 818,
+        "a60plus": 676
+      }
+    },
+    "4323309": {
+      "populationTotal": 3646,
+      "population16Plus": 3033,
+      "bands": {
+        "a16to17": 71,
+        "a18to24": 262,
+        "a25to39": 786,
+        "a40to59": 991,
+        "a60plus": 923
+      }
+    },
+    "4323358": {
+      "populationTotal": 2079,
+      "population16Plus": 1759,
+      "bands": {
+        "a16to17": 53,
+        "a18to24": 181,
+        "a25to39": 363,
+        "a40to59": 618,
+        "a60plus": 544
+      }
+    },
+    "4323408": {
+      "populationTotal": 4413,
+      "population16Plus": 3708,
+      "bands": {
+        "a16to17": 96,
+        "a18to24": 356,
+        "a25to39": 963,
+        "a40to59": 1170,
+        "a60plus": 1123
+      }
+    },
+    "4323457": {
+      "populationTotal": 3863,
+      "population16Plus": 3213,
+      "bands": {
+        "a16to17": 107,
+        "a18to24": 292,
+        "a25to39": 634,
+        "a40to59": 1133,
+        "a60plus": 1047
+      }
+    },
+    "4323507": {
+      "populationTotal": 2660,
+      "population16Plus": 2210,
+      "bands": {
+        "a16to17": 63,
+        "a18to24": 247,
+        "a25to39": 497,
+        "a40to59": 733,
+        "a60plus": 670
+      }
+    },
+    "4323606": {
+      "populationTotal": 1590,
+      "population16Plus": 1333,
+      "bands": {
+        "a16to17": 28,
+        "a18to24": 116,
+        "a25to39": 249,
+        "a40to59": 471,
+        "a60plus": 469
+      }
+    },
+    "4323705": {
+      "populationTotal": 2783,
+      "population16Plus": 2294,
+      "bands": {
+        "a16to17": 47,
+        "a18to24": 218,
+        "a25to39": 530,
+        "a40to59": 814,
+        "a60plus": 685
+      }
+    },
+    "4323754": {
+      "populationTotal": 3260,
+      "population16Plus": 2745,
+      "bands": {
+        "a16to17": 76,
+        "a18to24": 211,
+        "a25to39": 516,
+        "a40to59": 977,
+        "a60plus": 965
+      }
+    },
+    "4323770": {
+      "populationTotal": 3098,
+      "population16Plus": 2548,
+      "bands": {
+        "a16to17": 71,
+        "a18to24": 244,
+        "a25to39": 681,
+        "a40to59": 883,
+        "a60plus": 669
+      }
+    },
+    "4323804": {
+      "populationTotal": 16463,
+      "population16Plus": 12848,
+      "bands": {
+        "a16to17": 436,
+        "a18to24": 1576,
+        "a25to39": 3422,
+        "a40to59": 4291,
+        "a60plus": 3123
+      }
+    }
+  }
 }

@@ -1,8 +1,2531 @@
 {
   "metadata": {
     "schemaVersion": 1,
-    "status": "pendente",
-    "municipalityCount": 0
+    "state": "RS",
+    "source": "IBGE — Censo Demográfico 2022",
+    "dataset": "Pessoas de 15 anos ou mais de idade, total e as alfabetizadas (Tabela 9542, variável 950, classificação C59)",
+    "aggregate": "9542",
+    "variable": "950",
+    "classification": "59",
+    "apiVariant": "agregados",
+    "sourceUrls": [
+      "https://sidra.ibge.gov.br/tabela/9542",
+      "https://servicodados.ibge.gov.br/api/docs/agregados?versao=3",
+      "https://apisidra.ibge.gov.br/desctabapi.aspx?c=9542"
+    ],
+    "referenceYear": 2022,
+    "retrievedAtUtc": "2026-08-26T13:40:27+00:00",
+    "processedAtUtc": "2026-08-26T13:40:27+00:00",
+    "municipalityCount": 497,
+    "stateTotals": {
+      "literate15Plus": 8697640,
+      "population15Plus": 8976455,
+      "literacyRate": 96.9
+    },
+    "rawResponseSha256": {
+      "agregados_9542_state.json": "972ade1f9067f770eae8b53620c95ef6b3fa4f2e2afe0076eee3b957e82fa9b7",
+      "agregados_9542_batch_001.json": "f5c747796296fb991fb3cc82f57cc5621ffaf478756d8e69be8a5c2748eddf78",
+      "agregados_9542_batch_002.json": "d1c44fc62b60ab923e762f0867d6fe7e7402ca7a8628428d30a37b85f749706e",
+      "agregados_9542_batch_003.json": "8e9493047cc50590bd0e2456322b585f95da4c33e15446f62c30a01b588c8949",
+      "agregados_9542_batch_004.json": "31c81a9a0b5fe881b1abbb0cf827c92712ccd9a2e08590d129b799d854b880b4",
+      "agregados_9542_batch_005.json": "0f82662f0dd3fcdf7e0e7287227e040cb97933d049af4e6f57d3d67893ca6f46",
+      "agregados_9542_batch_006.json": "ec21c9812dbaa6e4aca1df6898c4cfc6bf60b12958583ff6a53d8524aa5768e0",
+      "agregados_9542_batch_007.json": "dde0304dc68f720e1f5aff99825282bd5e946c1bb11ddeaf64f0e77fe54367f3",
+      "agregados_9542_batch_008.json": "def4f44edf24befe988902967dc6a5e7081fa45b279c64c3eb06e85b9b99eeb5",
+      "agregados_9542_batch_009.json": "368105913059c31f4f32ae53c63e40f8b6816633c7a692ae536dcb2c598adb5e",
+      "agregados_9542_batch_010.json": "15ab4ab5c8a021bdc7f86a041da11bbcff60ec82389efbafe6d97262dbc05c35"
+    },
+    "cacheDir": "/home/pc/Downloads/pimenta-mapa/pimenta-mapa/dados_tse/cache_ibge_alfabetizacao",
+    "notes": [
+      "literacyRate é alfabetizadas / população 15+ em %, com 1 casa decimal, calculada dos valores absolutos da tabela 9542.",
+      "Para agregar recortes territoriais some literate15Plus e population15Plus separadamente e divida — nunca faça média das taxas municipais."
+    ]
   },
-  "municipalities": {}
+  "municipalities": {
+    "4300034": {
+      "literate15Plus": 3245,
+      "population15Plus": 3366,
+      "literacyRate": 96.4
+    },
+    "4300059": {
+      "literate15Plus": 3035,
+      "population15Plus": 3160,
+      "literacyRate": 96.0
+    },
+    "4300109": {
+      "literate15Plus": 12914,
+      "population15Plus": 13526,
+      "literacyRate": 95.5
+    },
+    "4300208": {
+      "literate15Plus": 5514,
+      "population15Plus": 5689,
+      "literacyRate": 96.9
+    },
+    "4300307": {
+      "literate15Plus": 4970,
+      "population15Plus": 5272,
+      "literacyRate": 94.3
+    },
+    "4300406": {
+      "literate15Plus": 57410,
+      "population15Plus": 59936,
+      "literacyRate": 95.8
+    },
+    "4300455": {
+      "literate15Plus": 2905,
+      "population15Plus": 3097,
+      "literacyRate": 93.8
+    },
+    "4300471": {
+      "literate15Plus": 1597,
+      "population15Plus": 1644,
+      "literacyRate": 97.1
+    },
+    "4300505": {
+      "literate15Plus": 5504,
+      "population15Plus": 6020,
+      "literacyRate": 91.4
+    },
+    "4300554": {
+      "literate15Plus": 1462,
+      "population15Plus": 1538,
+      "literacyRate": 95.1
+    },
+    "4300570": {
+      "literate15Plus": 2581,
+      "population15Plus": 2622,
+      "literacyRate": 98.4
+    },
+    "4300604": {
+      "literate15Plus": 144717,
+      "population15Plus": 148610,
+      "literacyRate": 97.4
+    },
+    "4300638": {
+      "literate15Plus": 4071,
+      "population15Plus": 4376,
+      "literacyRate": 93.0
+    },
+    "4300646": {
+      "literate15Plus": 5823,
+      "population15Plus": 6288,
+      "literacyRate": 92.6
+    },
+    "4300661": {
+      "literate15Plus": 905,
+      "population15Plus": 946,
+      "literacyRate": 95.7
+    },
+    "4300703": {
+      "literate15Plus": 4962,
+      "population15Plus": 5113,
+      "literacyRate": 97.0
+    },
+    "4300802": {
+      "literate15Plus": 10771,
+      "population15Plus": 11116,
+      "literacyRate": 96.9
+    },
+    "4300851": {
+      "literate15Plus": 3291,
+      "population15Plus": 3480,
+      "literacyRate": 94.6
+    },
+    "4300877": {
+      "literate15Plus": 6558,
+      "population15Plus": 6763,
+      "literacyRate": 97.0
+    },
+    "4300901": {
+      "literate15Plus": 5404,
+      "population15Plus": 5579,
+      "literacyRate": 96.9
+    },
+    "4301008": {
+      "literate15Plus": 17904,
+      "population15Plus": 18204,
+      "literacyRate": 98.4
+    },
+    "4301057": {
+      "literate15Plus": 8951,
+      "population15Plus": 9156,
+      "literacyRate": 97.8
+    },
+    "4301073": {
+      "literate15Plus": 2163,
+      "population15Plus": 2238,
+      "literacyRate": 96.6
+    },
+    "4301107": {
+      "literate15Plus": 11397,
+      "population15Plus": 11924,
+      "literacyRate": 95.6
+    },
+    "4301206": {
+      "literate15Plus": 9503,
+      "population15Plus": 10088,
+      "literacyRate": 94.2
+    },
+    "4301305": {
+      "literate15Plus": 13732,
+      "population15Plus": 14564,
+      "literacyRate": 94.3
+    },
+    "4301404": {
+      "literate15Plus": 8235,
+      "population15Plus": 8640,
+      "literacyRate": 95.3
+    },
+    "4301503": {
+      "literate15Plus": 5893,
+      "population15Plus": 6055,
+      "literacyRate": 97.3
+    },
+    "4301552": {
+      "literate15Plus": 2853,
+      "population15Plus": 2934,
+      "literacyRate": 97.2
+    },
+    "4301602": {
+      "literate15Plus": 92779,
+      "population15Plus": 96106,
+      "literacyRate": 96.5
+    },
+    "4301636": {
+      "literate15Plus": 11837,
+      "population15Plus": 12353,
+      "literacyRate": 95.8
+    },
+    "4301651": {
+      "literate15Plus": 5265,
+      "population15Plus": 5405,
+      "literacyRate": 97.4
+    },
+    "4301701": {
+      "literate15Plus": 5822,
+      "population15Plus": 6007,
+      "literacyRate": 96.9
+    },
+    "4301750": {
+      "literate15Plus": 4576,
+      "population15Plus": 4964,
+      "literacyRate": 92.2
+    },
+    "4301800": {
+      "literate15Plus": 3791,
+      "population15Plus": 4046,
+      "literacyRate": 93.7
+    },
+    "4301859": {
+      "literate15Plus": 2328,
+      "population15Plus": 2481,
+      "literacyRate": 93.8
+    },
+    "4301875": {
+      "literate15Plus": 3088,
+      "population15Plus": 3225,
+      "literacyRate": 95.8
+    },
+    "4301909": {
+      "literate15Plus": 9564,
+      "population15Plus": 10073,
+      "literacyRate": 94.9
+    },
+    "4301925": {
+      "literate15Plus": 1423,
+      "population15Plus": 1488,
+      "literacyRate": 95.6
+    },
+    "4301958": {
+      "literate15Plus": 2016,
+      "population15Plus": 2086,
+      "literacyRate": 96.6
+    },
+    "4302006": {
+      "literate15Plus": 6787,
+      "population15Plus": 7675,
+      "literacyRate": 88.4
+    },
+    "4302055": {
+      "literate15Plus": 1435,
+      "population15Plus": 1628,
+      "literacyRate": 88.1
+    },
+    "4302105": {
+      "literate15Plus": 100846,
+      "population15Plus": 102498,
+      "literacyRate": 98.4
+    },
+    "4302154": {
+      "literate15Plus": 1513,
+      "population15Plus": 1586,
+      "literacyRate": 95.4
+    },
+    "4302204": {
+      "literate15Plus": 5726,
+      "population15Plus": 5832,
+      "literacyRate": 98.2
+    },
+    "4302220": {
+      "literate15Plus": 1833,
+      "population15Plus": 1907,
+      "literacyRate": 96.1
+    },
+    "4302238": {
+      "literate15Plus": 1789,
+      "population15Plus": 1844,
+      "literacyRate": 97.0
+    },
+    "4302253": {
+      "literate15Plus": 2315,
+      "population15Plus": 2421,
+      "literacyRate": 95.6
+    },
+    "4302303": {
+      "literate15Plus": 8289,
+      "population15Plus": 8852,
+      "literacyRate": 93.6
+    },
+    "4302352": {
+      "literate15Plus": 10717,
+      "population15Plus": 10856,
+      "literacyRate": 98.7
+    },
+    "4302378": {
+      "literate15Plus": 1588,
+      "population15Plus": 1732,
+      "literacyRate": 91.7
+    },
+    "4302402": {
+      "literate15Plus": 9723,
+      "population15Plus": 10020,
+      "literacyRate": 97.0
+    },
+    "4302451": {
+      "literate15Plus": 4767,
+      "population15Plus": 5166,
+      "literacyRate": 92.3
+    },
+    "4302501": {
+      "literate15Plus": 4552,
+      "population15Plus": 4908,
+      "literacyRate": 92.7
+    },
+    "4302584": {
+      "literate15Plus": 1750,
+      "population15Plus": 1817,
+      "literacyRate": 96.3
+    },
+    "4302600": {
+      "literate15Plus": 2435,
+      "population15Plus": 2669,
+      "literacyRate": 91.2
+    },
+    "4302659": {
+      "literate15Plus": 4076,
+      "population15Plus": 4226,
+      "literacyRate": 96.5
+    },
+    "4302709": {
+      "literate15Plus": 14685,
+      "population15Plus": 15513,
+      "literacyRate": 94.7
+    },
+    "4302808": {
+      "literate15Plus": 25607,
+      "population15Plus": 27165,
+      "literacyRate": 94.3
+    },
+    "4302907": {
+      "literate15Plus": 8641,
+      "population15Plus": 9211,
+      "literacyRate": 93.8
+    },
+    "4303004": {
+      "literate15Plus": 63245,
+      "population15Plus": 66425,
+      "literacyRate": 95.2
+    },
+    "4303103": {
+      "literate15Plus": 108459,
+      "population15Plus": 110463,
+      "literacyRate": 98.2
+    },
+    "4303202": {
+      "literate15Plus": 3587,
+      "population15Plus": 3817,
+      "literacyRate": 94.0
+    },
+    "4303301": {
+      "literate15Plus": 3823,
+      "population15Plus": 3986,
+      "literacyRate": 95.9
+    },
+    "4303400": {
+      "literate15Plus": 3913,
+      "population15Plus": 4091,
+      "literacyRate": 95.6
+    },
+    "4303509": {
+      "literate15Plus": 48765,
+      "population15Plus": 51226,
+      "literacyRate": 95.2
+    },
+    "4303558": {
+      "literate15Plus": 2375,
+      "population15Plus": 2467,
+      "literacyRate": 96.3
+    },
+    "4303608": {
+      "literate15Plus": 4936,
+      "population15Plus": 5123,
+      "literacyRate": 96.3
+    },
+    "4303673": {
+      "literate15Plus": 2640,
+      "population15Plus": 2752,
+      "literacyRate": 95.9
+    },
+    "4303707": {
+      "literate15Plus": 4944,
+      "population15Plus": 5051,
+      "literacyRate": 97.9
+    },
+    "4303806": {
+      "literate15Plus": 4300,
+      "population15Plus": 4490,
+      "literacyRate": 95.8
+    },
+    "4303905": {
+      "literate15Plus": 50765,
+      "population15Plus": 51704,
+      "literacyRate": 98.2
+    },
+    "4304002": {
+      "literate15Plus": 3713,
+      "population15Plus": 4044,
+      "literacyRate": 91.8
+    },
+    "4304101": {
+      "literate15Plus": 2816,
+      "population15Plus": 3012,
+      "literacyRate": 93.5
+    },
+    "4304200": {
+      "literate15Plus": 22797,
+      "population15Plus": 24224,
+      "literacyRate": 94.1
+    },
+    "4304309": {
+      "literate15Plus": 5221,
+      "population15Plus": 5375,
+      "literacyRate": 97.1
+    },
+    "4304358": {
+      "literate15Plus": 8061,
+      "population15Plus": 8440,
+      "literacyRate": 95.5
+    },
+    "4304408": {
+      "literate15Plus": 38261,
+      "population15Plus": 39224,
+      "literacyRate": 97.5
+    },
+    "4304507": {
+      "literate15Plus": 39380,
+      "population15Plus": 41916,
+      "literacyRate": 93.9
+    },
+    "4304606": {
+      "literate15Plus": 279296,
+      "population15Plus": 284450,
+      "literacyRate": 98.2
+    },
+    "4304614": {
+      "literate15Plus": 1358,
+      "population15Plus": 1455,
+      "literacyRate": 93.3
+    },
+    "4304622": {
+      "literate15Plus": 1342,
+      "population15Plus": 1435,
+      "literacyRate": 93.5
+    },
+    "4304630": {
+      "literate15Plus": 49199,
+      "population15Plus": 50337,
+      "literacyRate": 97.7
+    },
+    "4304655": {
+      "literate15Plus": 2505,
+      "population15Plus": 2582,
+      "literacyRate": 97.0
+    },
+    "4304663": {
+      "literate15Plus": 19981,
+      "population15Plus": 21011,
+      "literacyRate": 95.1
+    },
+    "4304671": {
+      "literate15Plus": 3122,
+      "population15Plus": 3261,
+      "literacyRate": 95.7
+    },
+    "4304689": {
+      "literate15Plus": 8594,
+      "population15Plus": 8993,
+      "literacyRate": 95.6
+    },
+    "4304697": {
+      "literate15Plus": 2298,
+      "population15Plus": 2391,
+      "literacyRate": 96.1
+    },
+    "4304705": {
+      "literate15Plus": 48851,
+      "population15Plus": 50298,
+      "literacyRate": 97.1
+    },
+    "4304713": {
+      "literate15Plus": 5781,
+      "population15Plus": 6229,
+      "literacyRate": 92.8
+    },
+    "4304804": {
+      "literate15Plus": 25034,
+      "population15Plus": 25516,
+      "literacyRate": 98.1
+    },
+    "4304853": {
+      "literate15Plus": 1160,
+      "population15Plus": 1193,
+      "literacyRate": 97.2
+    },
+    "4304903": {
+      "literate15Plus": 7836,
+      "population15Plus": 8015,
+      "literacyRate": 97.8
+    },
+    "4304952": {
+      "literate15Plus": 2313,
+      "population15Plus": 2454,
+      "literacyRate": 94.3
+    },
+    "4305009": {
+      "literate15Plus": 6984,
+      "population15Plus": 7291,
+      "literacyRate": 95.8
+    },
+    "4305108": {
+      "literate15Plus": 377653,
+      "population15Plus": 383965,
+      "literacyRate": 98.4
+    },
+    "4305116": {
+      "literate15Plus": 2289,
+      "population15Plus": 2340,
+      "literacyRate": 97.8
+    },
+    "4305124": {
+      "literate15Plus": 4554,
+      "population15Plus": 4926,
+      "literacyRate": 92.4
+    },
+    "4305132": {
+      "literate15Plus": 3011,
+      "population15Plus": 3327,
+      "literacyRate": 90.5
+    },
+    "4305157": {
+      "literate15Plus": 1737,
+      "population15Plus": 1958,
+      "literacyRate": 88.7
+    },
+    "4305173": {
+      "literate15Plus": 6964,
+      "population15Plus": 7490,
+      "literacyRate": 93.0
+    },
+    "4305207": {
+      "literate15Plus": 11209,
+      "population15Plus": 11550,
+      "literacyRate": 97.0
+    },
+    "4305306": {
+      "literate15Plus": 7794,
+      "population15Plus": 8057,
+      "literacyRate": 96.7
+    },
+    "4305355": {
+      "literate15Plus": 28510,
+      "population15Plus": 29405,
+      "literacyRate": 97.0
+    },
+    "4305371": {
+      "literate15Plus": 2169,
+      "population15Plus": 2314,
+      "literacyRate": 93.7
+    },
+    "4305405": {
+      "literate15Plus": 3048,
+      "population15Plus": 3195,
+      "literacyRate": 95.4
+    },
+    "4305439": {
+      "literate15Plus": 4963,
+      "population15Plus": 5046,
+      "literacyRate": 98.4
+    },
+    "4305447": {
+      "literate15Plus": 3518,
+      "population15Plus": 3784,
+      "literacyRate": 93.0
+    },
+    "4305454": {
+      "literate15Plus": 13515,
+      "population15Plus": 13964,
+      "literacyRate": 96.8
+    },
+    "4305504": {
+      "literate15Plus": 3382,
+      "population15Plus": 3520,
+      "literacyRate": 96.1
+    },
+    "4305587": {
+      "literate15Plus": 2024,
+      "population15Plus": 2059,
+      "literacyRate": 98.3
+    },
+    "4305603": {
+      "literate15Plus": 2680,
+      "population15Plus": 2794,
+      "literacyRate": 95.9
+    },
+    "4305702": {
+      "literate15Plus": 5031,
+      "population15Plus": 5244,
+      "literacyRate": 95.9
+    },
+    "4305801": {
+      "literate15Plus": 8139,
+      "population15Plus": 8513,
+      "literacyRate": 95.6
+    },
+    "4305835": {
+      "literate15Plus": 1094,
+      "population15Plus": 1150,
+      "literacyRate": 95.1
+    },
+    "4305850": {
+      "literate15Plus": 1813,
+      "population15Plus": 1883,
+      "literacyRate": 96.3
+    },
+    "4305871": {
+      "literate15Plus": 2333,
+      "population15Plus": 2380,
+      "literacyRate": 98.0
+    },
+    "4305900": {
+      "literate15Plus": 4537,
+      "population15Plus": 4960,
+      "literacyRate": 91.5
+    },
+    "4305934": {
+      "literate15Plus": 1389,
+      "population15Plus": 1432,
+      "literacyRate": 97.0
+    },
+    "4305959": {
+      "literate15Plus": 3301,
+      "population15Plus": 3376,
+      "literacyRate": 97.8
+    },
+    "4305975": {
+      "literate15Plus": 2073,
+      "population15Plus": 2160,
+      "literacyRate": 96.0
+    },
+    "4306007": {
+      "literate15Plus": 10564,
+      "population15Plus": 10956,
+      "literacyRate": 96.4
+    },
+    "4306056": {
+      "literate15Plus": 5505,
+      "population15Plus": 5931,
+      "literacyRate": 92.8
+    },
+    "4306072": {
+      "literate15Plus": 2041,
+      "population15Plus": 2223,
+      "literacyRate": 91.8
+    },
+    "4306106": {
+      "literate15Plus": 45988,
+      "population15Plus": 47643,
+      "literacyRate": 96.5
+    },
+    "4306130": {
+      "literate15Plus": 1324,
+      "population15Plus": 1409,
+      "literacyRate": 94.0
+    },
+    "4306205": {
+      "literate15Plus": 9507,
+      "population15Plus": 9803,
+      "literacyRate": 97.0
+    },
+    "4306304": {
+      "literate15Plus": 3517,
+      "population15Plus": 3675,
+      "literacyRate": 95.7
+    },
+    "4306320": {
+      "literate15Plus": 2136,
+      "population15Plus": 2289,
+      "literacyRate": 93.3
+    },
+    "4306353": {
+      "literate15Plus": 1960,
+      "population15Plus": 2159,
+      "literacyRate": 90.8
+    },
+    "4306379": {
+      "literate15Plus": 2129,
+      "population15Plus": 2352,
+      "literacyRate": 90.5
+    },
+    "4306403": {
+      "literate15Plus": 25163,
+      "population15Plus": 25512,
+      "literacyRate": 98.6
+    },
+    "4306429": {
+      "literate15Plus": 1504,
+      "population15Plus": 1675,
+      "literacyRate": 89.8
+    },
+    "4306452": {
+      "literate15Plus": 2565,
+      "population15Plus": 2647,
+      "literacyRate": 96.9
+    },
+    "4306502": {
+      "literate15Plus": 9881,
+      "population15Plus": 10810,
+      "literacyRate": 91.4
+    },
+    "4306551": {
+      "literate15Plus": 2095,
+      "population15Plus": 2159,
+      "literacyRate": 97.0
+    },
+    "4306601": {
+      "literate15Plus": 29296,
+      "population15Plus": 30627,
+      "literacyRate": 95.7
+    },
+    "4306700": {
+      "literate15Plus": 2501,
+      "population15Plus": 2589,
+      "literacyRate": 96.6
+    },
+    "4306734": {
+      "literate15Plus": 3700,
+      "population15Plus": 3844,
+      "literacyRate": 96.3
+    },
+    "4306759": {
+      "literate15Plus": 1610,
+      "population15Plus": 1649,
+      "literacyRate": 97.6
+    },
+    "4306767": {
+      "literate15Plus": 29995,
+      "population15Plus": 31086,
+      "literacyRate": 96.5
+    },
+    "4306809": {
+      "literate15Plus": 18596,
+      "population15Plus": 19162,
+      "literacyRate": 97.0
+    },
+    "4306908": {
+      "literate15Plus": 18285,
+      "population15Plus": 19701,
+      "literacyRate": 92.8
+    },
+    "4306924": {
+      "literate15Plus": 931,
+      "population15Plus": 1007,
+      "literacyRate": 92.5
+    },
+    "4306932": {
+      "literate15Plus": 7286,
+      "population15Plus": 7613,
+      "literacyRate": 95.7
+    },
+    "4306957": {
+      "literate15Plus": 2086,
+      "population15Plus": 2240,
+      "literacyRate": 93.1
+    },
+    "4306973": {
+      "literate15Plus": 2323,
+      "population15Plus": 2442,
+      "literacyRate": 95.1
+    },
+    "4307005": {
+      "literate15Plus": 85718,
+      "population15Plus": 87642,
+      "literacyRate": 97.8
+    },
+    "4307054": {
+      "literate15Plus": 2478,
+      "population15Plus": 2542,
+      "literacyRate": 97.5
+    },
+    "4307104": {
+      "literate15Plus": 4830,
+      "population15Plus": 5084,
+      "literacyRate": 95.0
+    },
+    "4307203": {
+      "literate15Plus": 3750,
+      "population15Plus": 4112,
+      "literacyRate": 91.2
+    },
+    "4307302": {
+      "literate15Plus": 5141,
+      "population15Plus": 5535,
+      "literacyRate": 92.9
+    },
+    "4307401": {
+      "literate15Plus": 2462,
+      "population15Plus": 2618,
+      "literacyRate": 94.0
+    },
+    "4307450": {
+      "literate15Plus": 2505,
+      "population15Plus": 2678,
+      "literacyRate": 93.5
+    },
+    "4307500": {
+      "literate15Plus": 12004,
+      "population15Plus": 12617,
+      "literacyRate": 95.1
+    },
+    "4307559": {
+      "literate15Plus": 4624,
+      "population15Plus": 4736,
+      "literacyRate": 97.6
+    },
+    "4307609": {
+      "literate15Plus": 38475,
+      "population15Plus": 39109,
+      "literacyRate": 98.4
+    },
+    "4307708": {
+      "literate15Plus": 61456,
+      "population15Plus": 62689,
+      "literacyRate": 98.0
+    },
+    "4307807": {
+      "literate15Plus": 25801,
+      "population15Plus": 26331,
+      "literacyRate": 98.0
+    },
+    "4307815": {
+      "literate15Plus": 2418,
+      "population15Plus": 2534,
+      "literacyRate": 95.4
+    },
+    "4307831": {
+      "literate15Plus": 2139,
+      "population15Plus": 2238,
+      "literacyRate": 95.6
+    },
+    "4307864": {
+      "literate15Plus": 2164,
+      "population15Plus": 2218,
+      "literacyRate": 97.6
+    },
+    "4307906": {
+      "literate15Plus": 57316,
+      "population15Plus": 58431,
+      "literacyRate": 98.1
+    },
+    "4308003": {
+      "literate15Plus": 5491,
+      "population15Plus": 5682,
+      "literacyRate": 96.6
+    },
+    "4308052": {
+      "literate15Plus": 1946,
+      "population15Plus": 2114,
+      "literacyRate": 92.1
+    },
+    "4308078": {
+      "literate15Plus": 3281,
+      "population15Plus": 3433,
+      "literacyRate": 95.6
+    },
+    "4308102": {
+      "literate15Plus": 11450,
+      "population15Plus": 11608,
+      "literacyRate": 98.6
+    },
+    "4308201": {
+      "literate15Plus": 25242,
+      "population15Plus": 25787,
+      "literacyRate": 97.9
+    },
+    "4308250": {
+      "literate15Plus": 1424,
+      "population15Plus": 1484,
+      "literacyRate": 96.0
+    },
+    "4308300": {
+      "literate15Plus": 6996,
+      "population15Plus": 7901,
+      "literacyRate": 88.5
+    },
+    "4308409": {
+      "literate15Plus": 4957,
+      "population15Plus": 5399,
+      "literacyRate": 91.8
+    },
+    "4308433": {
+      "literate15Plus": 1974,
+      "population15Plus": 2089,
+      "literacyRate": 94.5
+    },
+    "4308458": {
+      "literate15Plus": 3532,
+      "population15Plus": 3684,
+      "literacyRate": 95.9
+    },
+    "4308508": {
+      "literate15Plus": 25933,
+      "population15Plus": 26846,
+      "literacyRate": 96.6
+    },
+    "4308607": {
+      "literate15Plus": 28521,
+      "population15Plus": 29069,
+      "literacyRate": 98.1
+    },
+    "4308656": {
+      "literate15Plus": 2054,
+      "population15Plus": 2258,
+      "literacyRate": 91.0
+    },
+    "4308706": {
+      "literate15Plus": 4738,
+      "population15Plus": 4899,
+      "literacyRate": 96.7
+    },
+    "4308805": {
+      "literate15Plus": 5953,
+      "population15Plus": 6315,
+      "literacyRate": 94.3
+    },
+    "4308854": {
+      "literate15Plus": 1339,
+      "population15Plus": 1407,
+      "literacyRate": 95.2
+    },
+    "4308904": {
+      "literate15Plus": 13534,
+      "population15Plus": 13955,
+      "literacyRate": 97.0
+    },
+    "4309001": {
+      "literate15Plus": 12637,
+      "population15Plus": 13239,
+      "literacyRate": 95.5
+    },
+    "4309050": {
+      "literate15Plus": 5973,
+      "population15Plus": 6245,
+      "literacyRate": 95.6
+    },
+    "4309100": {
+      "literate15Plus": 32438,
+      "population15Plus": 32926,
+      "literacyRate": 98.5
+    },
+    "4309126": {
+      "literate15Plus": 1467,
+      "population15Plus": 1692,
+      "literacyRate": 86.7
+    },
+    "4309159": {
+      "literate15Plus": 2464,
+      "population15Plus": 2686,
+      "literacyRate": 91.7
+    },
+    "4309209": {
+      "literate15Plus": 210759,
+      "population15Plus": 215974,
+      "literacyRate": 97.6
+    },
+    "4309258": {
+      "literate15Plus": 1193,
+      "population15Plus": 1234,
+      "literacyRate": 96.7
+    },
+    "4309308": {
+      "literate15Plus": 74211,
+      "population15Plus": 75977,
+      "literacyRate": 97.7
+    },
+    "4309407": {
+      "literate15Plus": 20464,
+      "population15Plus": 21001,
+      "literacyRate": 97.4
+    },
+    "4309506": {
+      "literate15Plus": 6062,
+      "population15Plus": 6341,
+      "literacyRate": 95.6
+    },
+    "4309555": {
+      "literate15Plus": 4430,
+      "population15Plus": 4493,
+      "literacyRate": 98.6
+    },
+    "4309571": {
+      "literate15Plus": 1910,
+      "population15Plus": 2074,
+      "literacyRate": 92.1
+    },
+    "4309605": {
+      "literate15Plus": 15289,
+      "population15Plus": 15650,
+      "literacyRate": 97.7
+    },
+    "4309654": {
+      "literate15Plus": 4463,
+      "population15Plus": 4756,
+      "literacyRate": 93.8
+    },
+    "4309704": {
+      "literate15Plus": 3847,
+      "population15Plus": 3968,
+      "literacyRate": 97.0
+    },
+    "4309753": {
+      "literate15Plus": 2961,
+      "population15Plus": 3164,
+      "literacyRate": 93.6
+    },
+    "4309803": {
+      "literate15Plus": 3755,
+      "population15Plus": 3895,
+      "literacyRate": 96.4
+    },
+    "4309902": {
+      "literate15Plus": 5431,
+      "population15Plus": 5688,
+      "literacyRate": 95.5
+    },
+    "4309951": {
+      "literate15Plus": 2872,
+      "population15Plus": 3091,
+      "literacyRate": 92.9
+    },
+    "4310009": {
+      "literate15Plus": 17473,
+      "population15Plus": 17871,
+      "literacyRate": 97.8
+    },
+    "4310108": {
+      "literate15Plus": 25922,
+      "population15Plus": 26558,
+      "literacyRate": 97.6
+    },
+    "4310207": {
+      "literate15Plus": 67848,
+      "population15Plus": 69865,
+      "literacyRate": 97.1
+    },
+    "4310306": {
+      "literate15Plus": 3333,
+      "population15Plus": 3522,
+      "literacyRate": 94.6
+    },
+    "4310330": {
+      "literate15Plus": 21449,
+      "population15Plus": 21919,
+      "literacyRate": 97.9
+    },
+    "4310363": {
+      "literate15Plus": 2591,
+      "population15Plus": 2640,
+      "literacyRate": 98.1
+    },
+    "4310405": {
+      "literate15Plus": 5118,
+      "population15Plus": 5352,
+      "literacyRate": 95.6
+    },
+    "4310413": {
+      "literate15Plus": 1515,
+      "population15Plus": 1670,
+      "literacyRate": 90.7
+    },
+    "4310439": {
+      "literate15Plus": 4409,
+      "population15Plus": 4616,
+      "literacyRate": 95.5
+    },
+    "4310462": {
+      "literate15Plus": 1417,
+      "population15Plus": 1477,
+      "literacyRate": 95.9
+    },
+    "4310504": {
+      "literate15Plus": 5614,
+      "population15Plus": 6102,
+      "literacyRate": 92.0
+    },
+    "4310538": {
+      "literate15Plus": 4466,
+      "population15Plus": 4639,
+      "literacyRate": 96.3
+    },
+    "4310553": {
+      "literate15Plus": 2328,
+      "population15Plus": 2486,
+      "literacyRate": 93.6
+    },
+    "4310579": {
+      "literate15Plus": 1481,
+      "population15Plus": 1621,
+      "literacyRate": 91.4
+    },
+    "4310603": {
+      "literate15Plus": 27134,
+      "population15Plus": 28450,
+      "literacyRate": 95.4
+    },
+    "4310652": {
+      "literate15Plus": 2041,
+      "population15Plus": 2179,
+      "literacyRate": 93.7
+    },
+    "4310702": {
+      "literate15Plus": 2612,
+      "population15Plus": 2743,
+      "literacyRate": 95.2
+    },
+    "4310751": {
+      "literate15Plus": 1602,
+      "population15Plus": 1695,
+      "literacyRate": 94.5
+    },
+    "4310801": {
+      "literate15Plus": 18736,
+      "population15Plus": 19049,
+      "literacyRate": 98.4
+    },
+    "4310850": {
+      "literate15Plus": 2850,
+      "population15Plus": 3168,
+      "literacyRate": 90.0
+    },
+    "4310876": {
+      "literate15Plus": 1522,
+      "population15Plus": 1693,
+      "literacyRate": 89.9
+    },
+    "4310900": {
+      "literate15Plus": 2715,
+      "population15Plus": 2853,
+      "literacyRate": 95.2
+    },
+    "4311007": {
+      "literate15Plus": 21174,
+      "population15Plus": 22111,
+      "literacyRate": 95.8
+    },
+    "4311106": {
+      "literate15Plus": 8791,
+      "population15Plus": 9151,
+      "literacyRate": 96.1
+    },
+    "4311122": {
+      "literate15Plus": 2739,
+      "population15Plus": 2976,
+      "literacyRate": 92.0
+    },
+    "4311130": {
+      "literate15Plus": 2637,
+      "population15Plus": 2784,
+      "literacyRate": 94.7
+    },
+    "4311155": {
+      "literate15Plus": 5641,
+      "population15Plus": 5970,
+      "literacyRate": 94.5
+    },
+    "4311205": {
+      "literate15Plus": 14341,
+      "population15Plus": 14985,
+      "literacyRate": 95.7
+    },
+    "4311239": {
+      "literate15Plus": 1754,
+      "population15Plus": 1915,
+      "literacyRate": 91.6
+    },
+    "4311254": {
+      "literate15Plus": 3640,
+      "population15Plus": 4352,
+      "literacyRate": 83.6
+    },
+    "4311270": {
+      "literate15Plus": 1420,
+      "population15Plus": 1440,
+      "literacyRate": 98.6
+    },
+    "4311304": {
+      "literate15Plus": 21674,
+      "population15Plus": 22557,
+      "literacyRate": 96.1
+    },
+    "4311403": {
+      "literate15Plus": 74929,
+      "population15Plus": 76642,
+      "literacyRate": 97.8
+    },
+    "4311429": {
+      "literate15Plus": 1802,
+      "population15Plus": 2048,
+      "literacyRate": 88.0
+    },
+    "4311502": {
+      "literate15Plus": 5549,
+      "population15Plus": 5931,
+      "literacyRate": 93.6
+    },
+    "4311601": {
+      "literate15Plus": 3617,
+      "population15Plus": 3984,
+      "literacyRate": 90.8
+    },
+    "4311627": {
+      "literate15Plus": 4816,
+      "population15Plus": 4963,
+      "literacyRate": 97.0
+    },
+    "4311643": {
+      "literate15Plus": 1436,
+      "population15Plus": 1470,
+      "literacyRate": 97.7
+    },
+    "4311700": {
+      "literate15Plus": 4412,
+      "population15Plus": 4728,
+      "literacyRate": 93.3
+    },
+    "4311718": {
+      "literate15Plus": 3382,
+      "population15Plus": 3601,
+      "literacyRate": 93.9
+    },
+    "4311734": {
+      "literate15Plus": 2364,
+      "population15Plus": 2554,
+      "literacyRate": 92.6
+    },
+    "4311759": {
+      "literate15Plus": 5344,
+      "population15Plus": 5675,
+      "literacyRate": 94.2
+    },
+    "4311775": {
+      "literate15Plus": 5859,
+      "population15Plus": 6146,
+      "literacyRate": 95.3
+    },
+    "4311791": {
+      "literate15Plus": 2058,
+      "population15Plus": 2129,
+      "literacyRate": 96.7
+    },
+    "4311809": {
+      "literate15Plus": 36196,
+      "population15Plus": 36926,
+      "literacyRate": 98.0
+    },
+    "4311908": {
+      "literate15Plus": 3561,
+      "population15Plus": 3712,
+      "literacyRate": 95.9
+    },
+    "4311981": {
+      "literate15Plus": 3096,
+      "population15Plus": 3313,
+      "literacyRate": 93.5
+    },
+    "4312005": {
+      "literate15Plus": 1518,
+      "population15Plus": 1611,
+      "literacyRate": 94.2
+    },
+    "4312054": {
+      "literate15Plus": 3251,
+      "population15Plus": 3400,
+      "literacyRate": 95.6
+    },
+    "4312104": {
+      "literate15Plus": 3808,
+      "population15Plus": 3988,
+      "literacyRate": 95.5
+    },
+    "4312138": {
+      "literate15Plus": 1948,
+      "population15Plus": 2052,
+      "literacyRate": 94.9
+    },
+    "4312153": {
+      "literate15Plus": 3915,
+      "population15Plus": 4050,
+      "literacyRate": 96.7
+    },
+    "4312179": {
+      "literate15Plus": 1462,
+      "population15Plus": 1509,
+      "literacyRate": 96.9
+    },
+    "4312203": {
+      "literate15Plus": 3397,
+      "population15Plus": 3570,
+      "literacyRate": 95.2
+    },
+    "4312252": {
+      "literate15Plus": 5740,
+      "population15Plus": 6085,
+      "literacyRate": 94.3
+    },
+    "4312302": {
+      "literate15Plus": 3420,
+      "population15Plus": 3631,
+      "literacyRate": 94.2
+    },
+    "4312351": {
+      "literate15Plus": 1234,
+      "population15Plus": 1314,
+      "literacyRate": 93.9
+    },
+    "4312377": {
+      "literate15Plus": 2384,
+      "population15Plus": 2580,
+      "literacyRate": 92.4
+    },
+    "4312385": {
+      "literate15Plus": 2212,
+      "population15Plus": 2243,
+      "literacyRate": 98.6
+    },
+    "4312401": {
+      "literate15Plus": 50922,
+      "population15Plus": 52423,
+      "literacyRate": 97.1
+    },
+    "4312427": {
+      "literate15Plus": 2146,
+      "population15Plus": 2296,
+      "literacyRate": 93.5
+    },
+    "4312443": {
+      "literate15Plus": 2538,
+      "population15Plus": 2612,
+      "literacyRate": 97.2
+    },
+    "4312450": {
+      "literate15Plus": 4812,
+      "population15Plus": 5110,
+      "literacyRate": 94.2
+    },
+    "4312476": {
+      "literate15Plus": 5060,
+      "population15Plus": 5138,
+      "literacyRate": 98.5
+    },
+    "4312500": {
+      "literate15Plus": 9058,
+      "population15Plus": 9795,
+      "literacyRate": 92.5
+    },
+    "4312609": {
+      "literate15Plus": 3748,
+      "population15Plus": 3902,
+      "literacyRate": 96.1
+    },
+    "4312617": {
+      "literate15Plus": 2217,
+      "population15Plus": 2296,
+      "literacyRate": 96.6
+    },
+    "4312625": {
+      "literate15Plus": 1348,
+      "population15Plus": 1428,
+      "literacyRate": 94.4
+    },
+    "4312658": {
+      "literate15Plus": 14317,
+      "population15Plus": 14703,
+      "literacyRate": 97.4
+    },
+    "4312674": {
+      "literate15Plus": 1531,
+      "population15Plus": 1597,
+      "literacyRate": 95.9
+    },
+    "4312708": {
+      "literate15Plus": 10021,
+      "population15Plus": 10938,
+      "literacyRate": 91.6
+    },
+    "4312757": {
+      "literate15Plus": 2505,
+      "population15Plus": 2633,
+      "literacyRate": 95.1
+    },
+    "4312807": {
+      "literate15Plus": 4088,
+      "population15Plus": 4154,
+      "literacyRate": 98.4
+    },
+    "4312906": {
+      "literate15Plus": 8042,
+      "population15Plus": 8172,
+      "literacyRate": 98.4
+    },
+    "4312955": {
+      "literate15Plus": 1728,
+      "population15Plus": 1757,
+      "literacyRate": 98.3
+    },
+    "4313003": {
+      "literate15Plus": 2593,
+      "population15Plus": 2647,
+      "literacyRate": 98.0
+    },
+    "4313011": {
+      "literate15Plus": 2516,
+      "population15Plus": 2570,
+      "literacyRate": 97.9
+    },
+    "4313037": {
+      "literate15Plus": 3961,
+      "population15Plus": 4096,
+      "literacyRate": 96.7
+    },
+    "4313060": {
+      "literate15Plus": 15570,
+      "population15Plus": 16080,
+      "literacyRate": 96.8
+    },
+    "4313086": {
+      "literate15Plus": 1998,
+      "population15Plus": 2042,
+      "literacyRate": 97.8
+    },
+    "4313102": {
+      "literate15Plus": 4688,
+      "population15Plus": 4800,
+      "literacyRate": 97.7
+    },
+    "4313201": {
+      "literate15Plus": 19146,
+      "population15Plus": 19414,
+      "literacyRate": 98.6
+    },
+    "4313300": {
+      "literate15Plus": 20907,
+      "population15Plus": 21344,
+      "literacyRate": 98.0
+    },
+    "4313334": {
+      "literate15Plus": 1778,
+      "population15Plus": 1847,
+      "literacyRate": 96.3
+    },
+    "4313359": {
+      "literate15Plus": 2932,
+      "population15Plus": 3011,
+      "literacyRate": 97.4
+    },
+    "4313375": {
+      "literate15Plus": 22095,
+      "population15Plus": 22772,
+      "literacyRate": 97.0
+    },
+    "4313391": {
+      "literate15Plus": 2857,
+      "population15Plus": 3016,
+      "literacyRate": 94.7
+    },
+    "4313409": {
+      "literate15Plus": 184240,
+      "population15Plus": 188482,
+      "literacyRate": 97.7
+    },
+    "4313425": {
+      "literate15Plus": 2630,
+      "population15Plus": 2767,
+      "literacyRate": 95.0
+    },
+    "4313441": {
+      "literate15Plus": 1649,
+      "population15Plus": 1785,
+      "literacyRate": 92.4
+    },
+    "4313466": {
+      "literate15Plus": 1330,
+      "population15Plus": 1393,
+      "literacyRate": 95.5
+    },
+    "4313490": {
+      "literate15Plus": 3266,
+      "population15Plus": 3517,
+      "literacyRate": 92.9
+    },
+    "4313508": {
+      "literate15Plus": 37683,
+      "population15Plus": 38763,
+      "literacyRate": 97.2
+    },
+    "4313607": {
+      "literate15Plus": 3033,
+      "population15Plus": 3167,
+      "literacyRate": 95.8
+    },
+    "4313656": {
+      "literate15Plus": 10086,
+      "population15Plus": 10633,
+      "literacyRate": 94.9
+    },
+    "4313706": {
+      "literate15Plus": 25185,
+      "population15Plus": 26879,
+      "literacyRate": 93.7
+    },
+    "4313805": {
+      "literate15Plus": 5975,
+      "population15Plus": 6425,
+      "literacyRate": 93.0
+    },
+    "4313904": {
+      "literate15Plus": 34504,
+      "population15Plus": 35242,
+      "literacyRate": 97.9
+    },
+    "4313953": {
+      "literate15Plus": 7700,
+      "population15Plus": 8306,
+      "literacyRate": 92.7
+    },
+    "4314001": {
+      "literate15Plus": 5938,
+      "population15Plus": 6044,
+      "literacyRate": 98.2
+    },
+    "4314027": {
+      "literate15Plus": 5227,
+      "population15Plus": 5553,
+      "literacyRate": 94.1
+    },
+    "4314035": {
+      "literate15Plus": 3514,
+      "population15Plus": 3582,
+      "literacyRate": 98.1
+    },
+    "4314050": {
+      "literate15Plus": 40241,
+      "population15Plus": 41623,
+      "literacyRate": 96.7
+    },
+    "4314068": {
+      "literate15Plus": 3061,
+      "population15Plus": 3357,
+      "literacyRate": 91.2
+    },
+    "4314076": {
+      "literate15Plus": 4829,
+      "population15Plus": 5028,
+      "literacyRate": 96.0
+    },
+    "4314100": {
+      "literate15Plus": 163798,
+      "population15Plus": 167921,
+      "literacyRate": 97.5
+    },
+    "4314134": {
+      "literate15Plus": 1778,
+      "population15Plus": 1838,
+      "literacyRate": 96.7
+    },
+    "4314159": {
+      "literate15Plus": 6321,
+      "population15Plus": 6570,
+      "literacyRate": 96.2
+    },
+    "4314175": {
+      "literate15Plus": 1583,
+      "population15Plus": 1698,
+      "literacyRate": 93.2
+    },
+    "4314209": {
+      "literate15Plus": 5787,
+      "population15Plus": 6183,
+      "literacyRate": 93.6
+    },
+    "4314308": {
+      "literate15Plus": 3037,
+      "population15Plus": 3131,
+      "literacyRate": 97.0
+    },
+    "4314407": {
+      "literate15Plus": 262591,
+      "population15Plus": 270187,
+      "literacyRate": 97.2
+    },
+    "4314423": {
+      "literate15Plus": 4457,
+      "population15Plus": 4522,
+      "literacyRate": 98.6
+    },
+    "4314456": {
+      "literate15Plus": 2208,
+      "population15Plus": 2390,
+      "literacyRate": 92.4
+    },
+    "4314464": {
+      "literate15Plus": 1743,
+      "population15Plus": 1869,
+      "literacyRate": 93.3
+    },
+    "4314472": {
+      "literate15Plus": 3079,
+      "population15Plus": 3246,
+      "literacyRate": 94.9
+    },
+    "4314498": {
+      "literate15Plus": 3351,
+      "population15Plus": 3658,
+      "literacyRate": 91.6
+    },
+    "4314506": {
+      "literate15Plus": 8800,
+      "population15Plus": 9461,
+      "literacyRate": 93.0
+    },
+    "4314548": {
+      "literate15Plus": 2268,
+      "population15Plus": 2323,
+      "literacyRate": 97.6
+    },
+    "4314555": {
+      "literate15Plus": 1771,
+      "population15Plus": 1965,
+      "literacyRate": 90.1
+    },
+    "4314605": {
+      "literate15Plus": 13756,
+      "population15Plus": 14816,
+      "literacyRate": 92.8
+    },
+    "4314704": {
+      "literate15Plus": 7831,
+      "population15Plus": 8496,
+      "literacyRate": 92.2
+    },
+    "4314753": {
+      "literate15Plus": 1791,
+      "population15Plus": 1830,
+      "literacyRate": 97.9
+    },
+    "4314779": {
+      "literate15Plus": 2610,
+      "population15Plus": 2714,
+      "literacyRate": 96.2
+    },
+    "4314787": {
+      "literate15Plus": 1289,
+      "population15Plus": 1343,
+      "literacyRate": 96.0
+    },
+    "4314803": {
+      "literate15Plus": 26764,
+      "population15Plus": 27566,
+      "literacyRate": 97.1
+    },
+    "4314902": {
+      "literate15Plus": 1099799,
+      "population15Plus": 1119272,
+      "literacyRate": 98.3
+    },
+    "4315008": {
+      "literate15Plus": 3534,
+      "population15Plus": 3801,
+      "literacyRate": 93.0
+    },
+    "4315057": {
+      "literate15Plus": 1747,
+      "population15Plus": 1841,
+      "literacyRate": 94.9
+    },
+    "4315073": {
+      "literate15Plus": 1243,
+      "population15Plus": 1344,
+      "literacyRate": 92.5
+    },
+    "4315107": {
+      "literate15Plus": 7667,
+      "population15Plus": 8212,
+      "literacyRate": 93.4
+    },
+    "4315131": {
+      "literate15Plus": 1346,
+      "population15Plus": 1466,
+      "literacyRate": 91.8
+    },
+    "4315149": {
+      "literate15Plus": 2473,
+      "population15Plus": 2529,
+      "literacyRate": 97.8
+    },
+    "4315156": {
+      "literate15Plus": 4219,
+      "population15Plus": 4566,
+      "literacyRate": 92.4
+    },
+    "4315172": {
+      "literate15Plus": 1638,
+      "population15Plus": 1720,
+      "literacyRate": 95.2
+    },
+    "4315206": {
+      "literate15Plus": 3091,
+      "population15Plus": 3243,
+      "literacyRate": 95.3
+    },
+    "4315305": {
+      "literate15Plus": 18082,
+      "population15Plus": 18803,
+      "literacyRate": 96.2
+    },
+    "4315313": {
+      "literate15Plus": 1198,
+      "population15Plus": 1270,
+      "literacyRate": 94.3
+    },
+    "4315321": {
+      "literate15Plus": 1978,
+      "population15Plus": 2113,
+      "literacyRate": 93.6
+    },
+    "4315354": {
+      "literate15Plus": 3184,
+      "population15Plus": 3263,
+      "literacyRate": 97.6
+    },
+    "4315404": {
+      "literate15Plus": 6539,
+      "population15Plus": 7208,
+      "literacyRate": 90.7
+    },
+    "4315453": {
+      "literate15Plus": 1531,
+      "population15Plus": 1586,
+      "literacyRate": 96.5
+    },
+    "4315503": {
+      "literate15Plus": 11905,
+      "population15Plus": 12561,
+      "literacyRate": 94.8
+    },
+    "4315552": {
+      "literate15Plus": 2130,
+      "population15Plus": 2372,
+      "literacyRate": 89.8
+    },
+    "4315602": {
+      "literate15Plus": 151820,
+      "population15Plus": 156944,
+      "literacyRate": 96.7
+    },
+    "4315701": {
+      "literate15Plus": 27120,
+      "population15Plus": 28755,
+      "literacyRate": 94.3
+    },
+    "4315750": {
+      "literate15Plus": 3473,
+      "population15Plus": 3712,
+      "literacyRate": 93.6
+    },
+    "4315800": {
+      "literate15Plus": 8488,
+      "population15Plus": 8697,
+      "literacyRate": 97.6
+    },
+    "4315909": {
+      "literate15Plus": 5111,
+      "population15Plus": 5402,
+      "literacyRate": 94.6
+    },
+    "4315958": {
+      "literate15Plus": 1836,
+      "population15Plus": 1960,
+      "literacyRate": 93.7
+    },
+    "4316006": {
+      "literate15Plus": 16786,
+      "population15Plus": 17495,
+      "literacyRate": 95.9
+    },
+    "4316105": {
+      "literate15Plus": 7614,
+      "population15Plus": 8065,
+      "literacyRate": 94.4
+    },
+    "4316204": {
+      "literate15Plus": 4116,
+      "population15Plus": 4285,
+      "literacyRate": 96.1
+    },
+    "4316303": {
+      "literate15Plus": 5264,
+      "population15Plus": 5566,
+      "literacyRate": 94.6
+    },
+    "4316402": {
+      "literate15Plus": 28861,
+      "population15Plus": 30359,
+      "literacyRate": 95.1
+    },
+    "4316428": {
+      "literate15Plus": 1921,
+      "population15Plus": 2064,
+      "literacyRate": 93.1
+    },
+    "4316436": {
+      "literate15Plus": 2104,
+      "population15Plus": 2181,
+      "literacyRate": 96.5
+    },
+    "4316451": {
+      "literate15Plus": 7797,
+      "population15Plus": 8352,
+      "literacyRate": 93.4
+    },
+    "4316477": {
+      "literate15Plus": 2431,
+      "population15Plus": 2464,
+      "literacyRate": 98.7
+    },
+    "4316501": {
+      "literate15Plus": 5665,
+      "population15Plus": 5784,
+      "literacyRate": 97.9
+    },
+    "4316600": {
+      "literate15Plus": 13455,
+      "population15Plus": 13912,
+      "literacyRate": 96.7
+    },
+    "4316709": {
+      "literate15Plus": 6449,
+      "population15Plus": 6728,
+      "literacyRate": 95.9
+    },
+    "4316733": {
+      "literate15Plus": 1320,
+      "population15Plus": 1380,
+      "literacyRate": 95.7
+    },
+    "4316758": {
+      "literate15Plus": 5604,
+      "population15Plus": 5726,
+      "literacyRate": 97.9
+    },
+    "4316808": {
+      "literate15Plus": 108698,
+      "population15Plus": 111203,
+      "literacyRate": 97.7
+    },
+    "4316907": {
+      "literate15Plus": 221650,
+      "population15Plus": 226415,
+      "literacyRate": 97.9
+    },
+    "4316956": {
+      "literate15Plus": 5356,
+      "population15Plus": 5468,
+      "literacyRate": 98.0
+    },
+    "4316972": {
+      "literate15Plus": 1964,
+      "population15Plus": 2159,
+      "literacyRate": 91.0
+    },
+    "4317004": {
+      "literate15Plus": 5468,
+      "population15Plus": 5967,
+      "literacyRate": 91.6
+    },
+    "4317103": {
+      "literate15Plus": 66186,
+      "population15Plus": 68151,
+      "literacyRate": 97.1
+    },
+    "4317202": {
+      "literate15Plus": 61650,
+      "population15Plus": 63158,
+      "literacyRate": 97.6
+    },
+    "4317251": {
+      "literate15Plus": 1323,
+      "population15Plus": 1352,
+      "literacyRate": 97.9
+    },
+    "4317301": {
+      "literate15Plus": 24401,
+      "population15Plus": 25442,
+      "literacyRate": 95.9
+    },
+    "4317400": {
+      "literate15Plus": 39773,
+      "population15Plus": 41118,
+      "literacyRate": 96.7
+    },
+    "4317509": {
+      "literate15Plus": 61295,
+      "population15Plus": 63145,
+      "literacyRate": 97.1
+    },
+    "4317558": {
+      "literate15Plus": 1667,
+      "population15Plus": 1726,
+      "literacyRate": 96.6
+    },
+    "4317608": {
+      "literate15Plus": 33574,
+      "population15Plus": 35619,
+      "literacyRate": 94.3
+    },
+    "4317707": {
+      "literate15Plus": 7914,
+      "population15Plus": 8518,
+      "literacyRate": 92.9
+    },
+    "4317756": {
+      "literate15Plus": 1662,
+      "population15Plus": 1721,
+      "literacyRate": 96.6
+    },
+    "4317806": {
+      "literate15Plus": 10775,
+      "population15Plus": 11468,
+      "literacyRate": 94.0
+    },
+    "4317905": {
+      "literate15Plus": 12611,
+      "population15Plus": 12929,
+      "literacyRate": 97.5
+    },
+    "4317954": {
+      "literate15Plus": 1849,
+      "population15Plus": 1993,
+      "literacyRate": 92.8
+    },
+    "4318002": {
+      "literate15Plus": 46635,
+      "population15Plus": 49153,
+      "literacyRate": 94.9
+    },
+    "4318051": {
+      "literate15Plus": 2319,
+      "population15Plus": 2380,
+      "literacyRate": 97.4
+    },
+    "4318101": {
+      "literate15Plus": 13918,
+      "population15Plus": 14905,
+      "literacyRate": 93.4
+    },
+    "4318200": {
+      "literate15Plus": 16897,
+      "population15Plus": 17742,
+      "literacyRate": 95.2
+    },
+    "4318309": {
+      "literate15Plus": 45028,
+      "population15Plus": 47784,
+      "literacyRate": 94.2
+    },
+    "4318408": {
+      "literate15Plus": 16342,
+      "population15Plus": 17318,
+      "literacyRate": 94.4
+    },
+    "4318424": {
+      "literate15Plus": 3632,
+      "population15Plus": 3866,
+      "literacyRate": 93.9
+    },
+    "4318432": {
+      "literate15Plus": 2214,
+      "population15Plus": 2268,
+      "literacyRate": 97.6
+    },
+    "4318440": {
+      "literate15Plus": 2450,
+      "population15Plus": 2510,
+      "literacyRate": 97.6
+    },
+    "4318457": {
+      "literate15Plus": 1823,
+      "population15Plus": 1977,
+      "literacyRate": 92.2
+    },
+    "4318465": {
+      "literate15Plus": 1431,
+      "population15Plus": 1594,
+      "literacyRate": 89.8
+    },
+    "4318481": {
+      "literate15Plus": 3695,
+      "population15Plus": 3760,
+      "literacyRate": 98.3
+    },
+    "4318499": {
+      "literate15Plus": 2005,
+      "population15Plus": 2062,
+      "literacyRate": 97.2
+    },
+    "4318507": {
+      "literate15Plus": 18654,
+      "population15Plus": 21135,
+      "literacyRate": 88.3
+    },
+    "4318606": {
+      "literate15Plus": 5521,
+      "population15Plus": 5821,
+      "literacyRate": 94.8
+    },
+    "4318614": {
+      "literate15Plus": 1962,
+      "population15Plus": 1998,
+      "literacyRate": 98.2
+    },
+    "4318622": {
+      "literate15Plus": 3070,
+      "population15Plus": 3194,
+      "literacyRate": 96.1
+    },
+    "4318705": {
+      "literate15Plus": 172122,
+      "population15Plus": 176321,
+      "literacyRate": 97.6
+    },
+    "4318804": {
+      "literate15Plus": 34134,
+      "population15Plus": 35537,
+      "literacyRate": 96.1
+    },
+    "4318903": {
+      "literate15Plus": 27142,
+      "population15Plus": 28362,
+      "literacyRate": 95.7
+    },
+    "4319000": {
+      "literate15Plus": 17559,
+      "population15Plus": 17924,
+      "literacyRate": 98.0
+    },
+    "4319109": {
+      "literate15Plus": 4448,
+      "population15Plus": 4636,
+      "literacyRate": 95.9
+    },
+    "4319125": {
+      "literate15Plus": 2229,
+      "population15Plus": 2409,
+      "literacyRate": 92.5
+    },
+    "4319158": {
+      "literate15Plus": 5534,
+      "population15Plus": 5835,
+      "literacyRate": 94.8
+    },
+    "4319208": {
+      "literate15Plus": 3768,
+      "population15Plus": 4199,
+      "literacyRate": 89.7
+    },
+    "4319307": {
+      "literate15Plus": 4759,
+      "population15Plus": 5011,
+      "literacyRate": 95.0
+    },
+    "4319356": {
+      "literate15Plus": 2867,
+      "population15Plus": 2946,
+      "literacyRate": 97.3
+    },
+    "4319364": {
+      "literate15Plus": 1314,
+      "population15Plus": 1434,
+      "literacyRate": 91.6
+    },
+    "4319372": {
+      "literate15Plus": 2550,
+      "population15Plus": 2599,
+      "literacyRate": 98.1
+    },
+    "4319406": {
+      "literate15Plus": 12628,
+      "population15Plus": 13123,
+      "literacyRate": 96.2
+    },
+    "4319505": {
+      "literate15Plus": 19364,
+      "population15Plus": 19963,
+      "literacyRate": 97.0
+    },
+    "4319604": {
+      "literate15Plus": 16830,
+      "population15Plus": 17815,
+      "literacyRate": 94.5
+    },
+    "4319703": {
+      "literate15Plus": 2568,
+      "population15Plus": 2789,
+      "literacyRate": 92.1
+    },
+    "4319711": {
+      "literate15Plus": 1867,
+      "population15Plus": 1899,
+      "literacyRate": 98.3
+    },
+    "4319737": {
+      "literate15Plus": 1806,
+      "population15Plus": 1991,
+      "literacyRate": 90.7
+    },
+    "4319752": {
+      "literate15Plus": 1859,
+      "population15Plus": 1884,
+      "literacyRate": 98.7
+    },
+    "4319802": {
+      "literate15Plus": 6417,
+      "population15Plus": 6720,
+      "literacyRate": 95.5
+    },
+    "4319901": {
+      "literate15Plus": 59427,
+      "population15Plus": 61112,
+      "literacyRate": 97.2
+    },
+    "4320008": {
+      "literate15Plus": 104638,
+      "population15Plus": 107473,
+      "literacyRate": 97.4
+    },
+    "4320107": {
+      "literate15Plus": 18000,
+      "population15Plus": 18560,
+      "literacyRate": 97.0
+    },
+    "4320206": {
+      "literate15Plus": 9249,
+      "population15Plus": 9722,
+      "literacyRate": 95.1
+    },
+    "4320230": {
+      "literate15Plus": 2101,
+      "population15Plus": 2256,
+      "literacyRate": 93.1
+    },
+    "4320263": {
+      "literate15Plus": 4576,
+      "population15Plus": 4992,
+      "literacyRate": 91.7
+    },
+    "4320305": {
+      "literate15Plus": 4174,
+      "population15Plus": 4294,
+      "literacyRate": 97.2
+    },
+    "4320321": {
+      "literate15Plus": 2164,
+      "population15Plus": 2270,
+      "literacyRate": 95.3
+    },
+    "4320354": {
+      "literate15Plus": 4206,
+      "population15Plus": 4492,
+      "literacyRate": 93.6
+    },
+    "4320404": {
+      "literate15Plus": 13743,
+      "population15Plus": 14045,
+      "literacyRate": 97.8
+    },
+    "4320453": {
+      "literate15Plus": 1526,
+      "population15Plus": 1680,
+      "literacyRate": 90.8
+    },
+    "4320503": {
+      "literate15Plus": 4579,
+      "population15Plus": 4724,
+      "literacyRate": 96.9
+    },
+    "4320552": {
+      "literate15Plus": 4757,
+      "population15Plus": 4991,
+      "literacyRate": 95.3
+    },
+    "4320578": {
+      "literate15Plus": 1521,
+      "population15Plus": 1589,
+      "literacyRate": 95.7
+    },
+    "4320602": {
+      "literate15Plus": 2821,
+      "population15Plus": 2916,
+      "literacyRate": 96.7
+    },
+    "4320651": {
+      "literate15Plus": 1682,
+      "population15Plus": 1746,
+      "literacyRate": 96.3
+    },
+    "4320677": {
+      "literate15Plus": 6928,
+      "population15Plus": 7334,
+      "literacyRate": 94.5
+    },
+    "4320701": {
+      "literate15Plus": 11202,
+      "population15Plus": 11757,
+      "literacyRate": 95.3
+    },
+    "4320800": {
+      "literate15Plus": 23184,
+      "population15Plus": 24531,
+      "literacyRate": 94.5
+    },
+    "4320859": {
+      "literate15Plus": 3389,
+      "population15Plus": 3580,
+      "literacyRate": 94.7
+    },
+    "4320909": {
+      "literate15Plus": 19449,
+      "population15Plus": 19904,
+      "literacyRate": 97.7
+    },
+    "4321006": {
+      "literate15Plus": 8336,
+      "population15Plus": 8734,
+      "literacyRate": 95.4
+    },
+    "4321105": {
+      "literate15Plus": 11549,
+      "population15Plus": 12243,
+      "literacyRate": 94.3
+    },
+    "4321204": {
+      "literate15Plus": 42125,
+      "population15Plus": 43551,
+      "literacyRate": 96.7
+    },
+    "4321303": {
+      "literate15Plus": 19655,
+      "population15Plus": 20584,
+      "literacyRate": 95.5
+    },
+    "4321329": {
+      "literate15Plus": 2442,
+      "population15Plus": 2574,
+      "literacyRate": 94.9
+    },
+    "4321352": {
+      "literate15Plus": 4001,
+      "population15Plus": 4373,
+      "literacyRate": 91.5
+    },
+    "4321402": {
+      "literate15Plus": 10882,
+      "population15Plus": 11547,
+      "literacyRate": 94.2
+    },
+    "4321436": {
+      "literate15Plus": 7976,
+      "population15Plus": 8355,
+      "literacyRate": 95.5
+    },
+    "4321451": {
+      "literate15Plus": 26499,
+      "population15Plus": 26867,
+      "literacyRate": 98.6
+    },
+    "4321469": {
+      "literate15Plus": 2532,
+      "population15Plus": 2626,
+      "literacyRate": 96.4
+    },
+    "4321477": {
+      "literate15Plus": 4051,
+      "population15Plus": 4309,
+      "literacyRate": 94.0
+    },
+    "4321493": {
+      "literate15Plus": 2120,
+      "population15Plus": 2211,
+      "literacyRate": 95.9
+    },
+    "4321501": {
+      "literate15Plus": 33521,
+      "population15Plus": 34502,
+      "literacyRate": 97.2
+    },
+    "4321600": {
+      "literate15Plus": 42519,
+      "population15Plus": 43580,
+      "literacyRate": 97.6
+    },
+    "4321626": {
+      "literate15Plus": 1836,
+      "population15Plus": 1889,
+      "literacyRate": 97.2
+    },
+    "4321634": {
+      "literate15Plus": 2262,
+      "population15Plus": 2330,
+      "literacyRate": 97.1
+    },
+    "4321667": {
+      "literate15Plus": 8702,
+      "population15Plus": 8995,
+      "literacyRate": 96.7
+    },
+    "4321709": {
+      "literate15Plus": 19252,
+      "population15Plus": 19880,
+      "literacyRate": 96.8
+    },
+    "4321808": {
+      "literate15Plus": 20084,
+      "population15Plus": 20694,
+      "literacyRate": 97.1
+    },
+    "4321832": {
+      "literate15Plus": 2121,
+      "population15Plus": 2299,
+      "literacyRate": 92.3
+    },
+    "4321857": {
+      "literate15Plus": 3491,
+      "population15Plus": 3725,
+      "literacyRate": 93.7
+    },
+    "4321907": {
+      "literate15Plus": 20354,
+      "population15Plus": 21095,
+      "literacyRate": 96.5
+    },
+    "4321956": {
+      "literate15Plus": 5634,
+      "population15Plus": 6051,
+      "literacyRate": 93.1
+    },
+    "4322004": {
+      "literate15Plus": 21138,
+      "population15Plus": 22093,
+      "literacyRate": 95.7
+    },
+    "4322103": {
+      "literate15Plus": 4593,
+      "population15Plus": 4774,
+      "literacyRate": 96.2
+    },
+    "4322152": {
+      "literate15Plus": 2566,
+      "population15Plus": 3017,
+      "literacyRate": 85.1
+    },
+    "4322186": {
+      "literate15Plus": 1107,
+      "population15Plus": 1177,
+      "literacyRate": 94.1
+    },
+    "4322202": {
+      "literate15Plus": 15529,
+      "population15Plus": 16275,
+      "literacyRate": 95.4
+    },
+    "4322251": {
+      "literate15Plus": 4026,
+      "population15Plus": 4088,
+      "literacyRate": 98.5
+    },
+    "4322301": {
+      "literate15Plus": 6969,
+      "population15Plus": 7196,
+      "literacyRate": 96.8
+    },
+    "4322327": {
+      "literate15Plus": 2715,
+      "population15Plus": 2881,
+      "literacyRate": 94.2
+    },
+    "4322343": {
+      "literate15Plus": 1673,
+      "population15Plus": 1730,
+      "literacyRate": 96.7
+    },
+    "4322350": {
+      "literate15Plus": 1003,
+      "population15Plus": 1036,
+      "literacyRate": 96.8
+    },
+    "4322376": {
+      "literate15Plus": 1580,
+      "population15Plus": 1684,
+      "literacyRate": 93.8
+    },
+    "4322400": {
+      "literate15Plus": 90427,
+      "population15Plus": 93097,
+      "literacyRate": 97.1
+    },
+    "4322509": {
+      "literate15Plus": 49784,
+      "population15Plus": 51318,
+      "literacyRate": 97.0
+    },
+    "4322525": {
+      "literate15Plus": 2484,
+      "population15Plus": 2656,
+      "literacyRate": 93.5
+    },
+    "4322533": {
+      "literate15Plus": 8062,
+      "population15Plus": 8485,
+      "literacyRate": 95.0
+    },
+    "4322541": {
+      "literate15Plus": 4874,
+      "population15Plus": 4963,
+      "literacyRate": 98.2
+    },
+    "4322558": {
+      "literate15Plus": 1635,
+      "population15Plus": 1719,
+      "literacyRate": 95.1
+    },
+    "4322608": {
+      "literate15Plus": 55586,
+      "population15Plus": 57690,
+      "literacyRate": 96.4
+    },
+    "4322707": {
+      "literate15Plus": 21558,
+      "population15Plus": 22238,
+      "literacyRate": 96.9
+    },
+    "4322806": {
+      "literate15Plus": 20200,
+      "population15Plus": 20535,
+      "literacyRate": 98.4
+    },
+    "4322855": {
+      "literate15Plus": 1516,
+      "population15Plus": 1580,
+      "literacyRate": 95.9
+    },
+    "4322905": {
+      "literate15Plus": 3947,
+      "population15Plus": 4130,
+      "literacyRate": 95.6
+    },
+    "4323002": {
+      "literate15Plus": 175454,
+      "population15Plus": 180686,
+      "literacyRate": 97.1
+    },
+    "4323101": {
+      "literate15Plus": 3457,
+      "population15Plus": 3768,
+      "literacyRate": 91.7
+    },
+    "4323200": {
+      "literate15Plus": 2295,
+      "population15Plus": 2341,
+      "literacyRate": 98.0
+    },
+    "4323309": {
+      "literate15Plus": 2987,
+      "population15Plus": 3065,
+      "literacyRate": 97.5
+    },
+    "4323358": {
+      "literate15Plus": 1704,
+      "population15Plus": 1775,
+      "literacyRate": 96.0
+    },
+    "4323408": {
+      "literate15Plus": 3613,
+      "population15Plus": 3752,
+      "literacyRate": 96.3
+    },
+    "4323457": {
+      "literate15Plus": 3068,
+      "population15Plus": 3265,
+      "literacyRate": 94.0
+    },
+    "4323507": {
+      "literate15Plus": 2111,
+      "population15Plus": 2234,
+      "literacyRate": 94.5
+    },
+    "4323606": {
+      "literate15Plus": 1324,
+      "population15Plus": 1352,
+      "literacyRate": 97.9
+    },
+    "4323705": {
+      "literate15Plus": 2235,
+      "population15Plus": 2329,
+      "literacyRate": 96.0
+    },
+    "4323754": {
+      "literate15Plus": 2597,
+      "population15Plus": 2784,
+      "literacyRate": 93.3
+    },
+    "4323770": {
+      "literate15Plus": 2554,
+      "population15Plus": 2581,
+      "literacyRate": 99.0
+    },
+    "4323804": {
+      "literate15Plus": 12792,
+      "population15Plus": 13054,
+      "literacyRate": 98.0
+    }
+  }
 }
