@@ -646,3 +646,30 @@ export function getAnalysisCsvFilename(metricId: AnalysisMetricId) {
   const metric = getAnalysisMetric(metricId);
   return `acqr-analise-${metricId}-${metric.referenceYear}.csv`;
 }
+
+
+/**
+ * Os indicadores que aparecem no seletor RÁPIDO do card "Camada ativa".
+ *
+ * O catálogo completo tem 20 entradas e, aberto sobre o mapa, virava uma
+ * lista rolável que cobria meio estado — a escolha custava mais atenção do
+ * que a resposta que ela dá. Aqui ficam os seis de uso diário: quatro do
+ * cadastro eleitoral (quem vota, onde, quantas mulheres, qual a penetração)
+ * e dois do IBGE que mais mudam leitura de campanha (idade e renda).
+ *
+ * O catálogo inteiro continua na aba Análise, onde há espaço para explicar
+ * cada indicador. Este é o atalho, não o índice.
+ */
+export const QUICK_ANALYSIS_METRIC_IDS = [
+  "electorate",
+  "female",
+  "electoralPenetration",
+  "share60Plus",
+  "share16to24",
+  "gdpPerCapita",
+] as const;
+
+export const QUICK_ANALYSIS_METRICS: AnalysisMetricDefinition[] =
+  QUICK_ANALYSIS_METRIC_IDS.map(
+    (id) => ANALYSIS_METRICS.find((metrica) => metrica.id === id)!,
+  ).filter(Boolean);

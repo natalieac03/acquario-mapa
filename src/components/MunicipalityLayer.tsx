@@ -62,7 +62,7 @@ import {
   formatAnalysisMetricValue,
   getAnalysisBand,
   getAnalysisMetricValue,
-  ANALYSIS_METRICS,
+  QUICK_ANALYSIS_METRICS,
 } from "../utils/analysis";
 import {
   ELECTORATE_COLORS,
@@ -1467,7 +1467,7 @@ export function MunicipalityLayer() {
           manter o menu aberto por cima do território esconderia a resposta. */}
       {activeLayer === "analysis" && seletorIndicadorAberto && (
         <div className="active-layer-picker" role="menu" aria-label="Indicador do mapa">
-          {ANALYSIS_METRICS.map((metrica) => (
+          {QUICK_ANALYSIS_METRICS.map((metrica) => (
             <button
               key={metrica.id}
               type="button"
