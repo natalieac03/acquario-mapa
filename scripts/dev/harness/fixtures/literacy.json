@@ -1,0 +1,191 @@
+{
+ "metadata": {
+  "schemaVersion": 1,
+  "state": "GO",
+  "status": "sintetico-harness",
+  "referenceYear": 2022,
+  "municipalityCount": 36
+ },
+ "municipalities": {
+  "5200258": {
+   "literate15Plus": 3504,
+   "population15Plus": 3760,
+   "literacyRate": 93.2
+  },
+  "5201108": {
+   "literate15Plus": 270094,
+   "population15Plus": 299439,
+   "literacyRate": 90.2
+  },
+  "5201405": {
+   "literate15Plus": 401814,
+   "population15Plus": 440103,
+   "literacyRate": 91.3
+  },
+  "5201801": {
+   "literate15Plus": 128773,
+   "population15Plus": 136412,
+   "literacyRate": 94.4
+  },
+  "5203302": {
+   "literate15Plus": 18079,
+   "population15Plus": 19823,
+   "literacyRate": 91.2
+  },
+  "5204656": {
+   "literate15Plus": 3670,
+   "population15Plus": 3884,
+   "literacyRate": 94.5
+  },
+  "5204904": {
+   "literate15Plus": 13540,
+   "population15Plus": 14961,
+   "literacyRate": 90.5
+  },
+  "5205109": {
+   "literate15Plus": 76039,
+   "population15Plus": 84770,
+   "literacyRate": 89.7
+  },
+  "5205802": {
+   "literate15Plus": 41897,
+   "population15Plus": 45839,
+   "literacyRate": 91.4
+  },
+  "5208608": {
+   "literate15Plus": 37310,
+   "population15Plus": 41594,
+   "literacyRate": 89.7
+  },
+  "5208707": {
+   "literate15Plus": 1171709,
+   "population15Plus": 1219260,
+   "literacyRate": 96.1
+  },
+  "5209101": {
+   "literate15Plus": 45701,
+   "population15Plus": 48618,
+   "literacyRate": 94
+  },
+  "5210000": {
+   "literate15Plus": 37020,
+   "population15Plus": 38204,
+   "literacyRate": 96.9
+  },
+  "5211909": {
+   "literate15Plus": 74598,
+   "population15Plus": 77950,
+   "literacyRate": 95.7
+  },
+  "5212303": {
+   "literate15Plus": 14046,
+   "population15Plus": 14525,
+   "literacyRate": 96.7
+  },
+  "5212501": {
+   "literate15Plus": 126436,
+   "population15Plus": 139094,
+   "literacyRate": 90.9
+  },
+  "5213103": {
+   "literate15Plus": 83430,
+   "population15Plus": 86277,
+   "literacyRate": 96.7
+  },
+  "5213509": {
+   "literate15Plus": 29430,
+   "population15Plus": 31510,
+   "literacyRate": 93.4
+  },
+  "5215009": {
+   "literate15Plus": 30571,
+   "population15Plus": 33374,
+   "literacyRate": 91.6
+  },
+  "5215306": {
+   "literate15Plus": 70356,
+   "population15Plus": 76640,
+   "literacyRate": 91.8
+  },
+  "5216809": {
+   "literate15Plus": 65630,
+   "population15Plus": 69157,
+   "literacyRate": 94.9
+  },
+  "5217302": {
+   "literate15Plus": 18556,
+   "population15Plus": 20849,
+   "literacyRate": 89
+  },
+  "5217609": {
+   "literate15Plus": 16299,
+   "population15Plus": 17432,
+   "literacyRate": 93.5
+  },
+  "5218003": {
+   "literate15Plus": 31573,
+   "population15Plus": 32316,
+   "literacyRate": 97.7
+  },
+  "5218508": {
+   "literate15Plus": 7857,
+   "population15Plus": 8323,
+   "literacyRate": 94.4
+  },
+  "5218805": {
+   "literate15Plus": 165337,
+   "population15Plus": 172947,
+   "literacyRate": 95.6
+  },
+  "5219002": {
+   "literate15Plus": 13277,
+   "population15Plus": 14769,
+   "literacyRate": 89.9
+  },
+  "5219100": {
+   "literate15Plus": 5698,
+   "population15Plus": 6338,
+   "literacyRate": 89.9
+  },
+  "5219308": {
+   "literate15Plus": 42665,
+   "population15Plus": 46426,
+   "literacyRate": 91.9
+  },
+  "5219738": {
+   "literate15Plus": 85347,
+   "population15Plus": 90506,
+   "literacyRate": 94.3
+  },
+  "5220108": {
+   "literate15Plus": 7357,
+   "population15Plus": 7802,
+   "literacyRate": 94.3
+  },
+  "5220280": {
+   "literate15Plus": 10330,
+   "population15Plus": 10617,
+   "literacyRate": 97.3
+  },
+  "5220454": {
+   "literate15Plus": 22687,
+   "population15Plus": 25264,
+   "literacyRate": 89.8
+  },
+  "5221007": {
+   "literate15Plus": 2373,
+   "population15Plus": 2533,
+   "literacyRate": 93.7
+  },
+  "5221403": {
+   "literate15Plus": 90621,
+   "population15Plus": 92945,
+   "literacyRate": 97.5
+  },
+  "5221601": {
+   "literate15Plus": 25836,
+   "population15Plus": 27110,
+   "literacyRate": 95.3
+  }
+ }
+}

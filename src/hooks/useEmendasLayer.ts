@@ -1,0 +1,315 @@
+import { useCallback, useEffect, useMemo, useState } from "react";
+import { apiRequest } from "../auth/api";
+import type { AnalysisBand } from "../types/analysis";
+import {
+  ALL_ANALYSIS_BANDS,
+  calculateQuantileThresholds,
+  getAnalysisBand,
+} from "../utils/analysis";
+import { rampaDoPartido } from "../config/coresPartidos";
+import {
+  type EmendaParlamentar,
+  type EmendaPartido,
+  JANELAS,
+  type JanelaId,
+  SEM_LEGENDA,
+  rotularPartido,
+} from "./useEmendas";
+
+/**
+ * Camada "Emendas" do mapa: pinta os 246 municípios pelo valor de emendas
+ * federais recebidas no recorte escolhido.
+ *
+ * Três recortes, espelhando o que o backend oferece:
+ *   geral       — todo o parlamento
+ *   partido     — só as emendas atribuídas àquela legenda
+ *   parlamentar — só as de um autor
+ *
+ * Duas regras herdadas do resto do mapa e que valem dobrado aqui:
+ *
+ * 1. QUEM SOMA É O WAREHOUSE. O hook não agrega nada: cada troca de recorte
+ *    é uma requisição nova a /emendas/municipios, que devolve valores já
+ *    somados pelas marts. O navegador só classifica em faixas.
+ *
+ * 2. AUSÊNCIA NUNCA VIRA ZERO. Município sem emenda NO RECORTE fica fora do
+ *    índice → cinza no mapa. Pintá-lo na faixa mais baixa afirmaria "recebeu
+ *    pouco", quando a verdade é "não recebeu deste partido/autor" — e num
+ *    recorte partidário essa diferença é exatamente a informação.
+ *
+ * As faixas são quintis DO RECORTE ATUAL, não do total geral: o mapa "só PT"
+ * precisa discriminar entre municípios do recorte, e uma escala herdada do
+ * geralzão achataria tudo na faixa de baixo.
+ */
+
+export type EmendasModo = "geral" | "partido" | "parlamentar";
+
+export type EmendasLayerState = {
+  modo: EmendasModo;
+  partido: string | null;
+  parlamentar: string | null;
+  janela: JanelaId;
+  activeBands: AnalysisBand[];
+};
+
+export type EmendasLayerItem = {
+  id: string;
+  municipio: string;
+  value: number;
+  quantidade: number;
+  band: AnalysisBand;
+};
+
+type RespostaMunicipios = {
+  items: Array<{
+    cod_municipio_ibge: string;
+    municipio_proponente: string;
+    quantidade_emendas: number;
+    valor_emendas: number;
+  }>;
+  total: number;
+};
+
+const ESTADO_INICIAL: EmendasLayerState = {
+  modo: "geral",
+  partido: null,
+  parlamentar: null,
+  janela: "2018",
+  activeBands: [...ALL_ANALYSIS_BANDS],
+};
+
+export type EmendasDetalheMunicipio = {
+  ibge: string;
+  total: number;
+  quantidade: number;
+  posicao: number | null;
+  partidos: EmendaPartido[];
+  parlamentares: EmendaParlamentar[];
+};
+
+export function useEmendasLayer(enabled: boolean, municipioIbge: string | null = null) {
+  const [state, setState] = useState<EmendasLayerState>(ESTADO_INICIAL);
+  const [carregando, setCarregando] = useState(false);
+  const [erro, setErro] = useState<string | null>(null);
+  const [linhas, setLinhas] = useState<RespostaMunicipios["items"]>([]);
+  const [partidos, setPartidos] = useState<EmendaPartido[]>([]);
+  const [parlamentares, setParlamentares] = useState<EmendaParlamentar[]>([]);
+
+  const anoMin = JANELAS.find((item) => item.id === state.janela)?.anoMin ?? 2018;
+  const [detalheMunicipio, setDetalheMunicipio] =
+    useState<EmendasDetalheMunicipio | null>(null);
+
+  /**
+   * Detalhe do MUNICÍPIO selecionado: partidos e parlamentares daquele
+   * recorte, direto do backend (`?ibge_code=`), que já sabia responder isso
+   * — a aba é que nunca perguntava. Selecionar Uruaçu e abrir Emendas
+   * mostrava o estado inteiro, como se a seleção não existisse.
+   *
+   * Busca própria, e não um filtro sobre o que já está na memória: o que a
+   * aba tem em memória é o agregado estadual, e "quais partidos destinaram a
+   * Uruaçu" não é derivável dele — é outro grão.
+   */
+  useEffect(() => {
+    if (!enabled || !municipioIbge) {
+      setDetalheMunicipio(null);
+      return;
+    }
+    const controle = new AbortController();
+    void (async () => {
+      try {
+        const recorte = `ano_min=${anoMin}&ibge_code=${encodeURIComponent(municipioIbge)}`;
+        const [partidosMunicipio, parlamentaresMunicipio] = await Promise.all([
+          apiRequest<EmendaPartido[]>(`/transferegov/emendas/partidos?${recorte}`),
+          apiRequest<{ items: EmendaParlamentar[] }>(
+            `/transferegov/emendas/parlamentares?${recorte}&limit=50`,
+          ),
+        ]);
+        if (controle.signal.aborted) return;
+        const total = partidosMunicipio.reduce(
+          (soma, item) => soma + Number(item.valor_emendas),
+          0,
+        );
+        const quantidade = partidosMunicipio.reduce(
+          (soma, item) => soma + Number(item.quantidade_emendas),
+          0,
+        );
+        setDetalheMunicipio({
+          ibge: municipioIbge,
+          total,
+          quantidade,
+          posicao: null,
+          partidos: partidosMunicipio,
+          parlamentares: parlamentaresMunicipio.items,
+        });
+      } catch {
+        if (!controle.signal.aborted) setDetalheMunicipio(null);
+      }
+    })();
+    return () => controle.abort();
+  }, [enabled, municipioIbge, anoMin]);
+
+  // Opções dos seletores: carregadas uma vez por janela, porque a lista de
+  // partidos e autores muda com o período (um partido extinto some do
+  // recorte recente). As categorias sem legenda ficam FORA do seletor de
+  // partido — "pinte o mapa pelo NÃO IDENTIFICADO" não é um recorte que
+  // alguém pede; elas continuam visíveis na janela de detalhes do ☰.
+  useEffect(() => {
+    if (!enabled) return;
+    const controle = new AbortController();
+    void (async () => {
+      try {
+        const [listaPartidos, listaParlamentares] = await Promise.all([
+          apiRequest<EmendaPartido[]>(`/transferegov/emendas/partidos?ano_min=${anoMin}`),
+          apiRequest<{ items: EmendaParlamentar[] }>(
+            `/transferegov/emendas/parlamentares?ano_min=${anoMin}&limit=200`,
+          ),
+        ]);
+        if (controle.signal.aborted) return;
+        setPartidos(listaPartidos.filter((item) => !SEM_LEGENDA.has(item.partido)));
+        setParlamentares(
+          listaParlamentares.items.filter(
+            (item) => item.tipo_parlamentar === "INDIVIDUAL" && item.nome_parlamentar,
+          ),
+        );
+      } catch {
+        // Seletores vazios não derrubam a camada: o modo geral segue de pé.
+      }
+    })();
+    return () => controle.abort();
+  }, [enabled, anoMin]);
+
+  useEffect(() => {
+    if (!enabled) return;
+    const controle = new AbortController();
+    void (async () => {
+      setCarregando(true);
+      setErro(null);
+      try {
+        const filtro =
+          state.modo === "partido" && state.partido
+            ? `&partido=${encodeURIComponent(state.partido)}`
+            : state.modo === "parlamentar" && state.parlamentar
+              ? `&parlamentar=${encodeURIComponent(state.parlamentar)}`
+              : "";
+        const resposta = await apiRequest<RespostaMunicipios>(
+          `/transferegov/emendas/municipios?ano_min=${anoMin}&limit=500&sort_by=valor&order=desc${filtro}`,
+        );
+        if (controle.signal.aborted) return;
+        setLinhas(resposta.items);
+      } catch (causa) {
+        if (controle.signal.aborted) return;
+        setLinhas([]);
+        setErro(
+          causa instanceof Error ? causa.message : "Não foi possível carregar as emendas.",
+        );
+      } finally {
+        if (!controle.signal.aborted) setCarregando(false);
+      }
+    })();
+    return () => controle.abort();
+  }, [enabled, anoMin, state.modo, state.partido, state.parlamentar]);
+
+  const model = useMemo(() => {
+    const valores = linhas
+      .map((item) => Number(item.valor_emendas))
+      .filter((valor) => Number.isFinite(valor) && valor > 0);
+    const thresholds = calculateQuantileThresholds(valores);
+    const bandCounts: Record<AnalysisBand, number> = { 0: 0, 1: 0, 2: 0, 3: 0, 4: 0 };
+    const items = new Map<string, EmendasLayerItem>();
+    let total = 0;
+    for (const linha of linhas) {
+      const valor = Number(linha.valor_emendas);
+      if (!Number.isFinite(valor) || valor <= 0) continue;
+      const band = getAnalysisBand(valor, thresholds);
+      bandCounts[band] += 1;
+      total += valor;
+      items.set(linha.cod_municipio_ibge, {
+        id: linha.cod_municipio_ibge,
+        municipio: linha.municipio_proponente,
+        value: valor,
+        quantidade: Number(linha.quantidade_emendas),
+        band,
+      });
+    }
+    const rotulo =
+      state.modo === "partido" && state.partido
+        ? `Emendas · ${rotularPartido(state.partido)}`
+        : state.modo === "parlamentar" && state.parlamentar
+          ? `Emendas · ${state.parlamentar}`
+          : "Emendas federais · todos os autores";
+    // A paleta acompanha o recorte: escolhido um partido, o mapa inteiro
+    // passa a falar na cor daquela legenda. Nos modos Geral e Por
+    // parlamentar não existe uma legenda única a representar, então fica a
+    // rampa neutra — pintar o "geral" com a cor de alguém seria sugerir uma
+    // autoria que o recorte não tem.
+    const paleta =
+      state.modo === "partido" && state.partido && !SEM_LEGENDA.has(state.partido)
+        ? rampaDoPartido(state.partido)
+        : null;
+
+    return {
+      items,
+      thresholds,
+      bandCounts,
+      total,
+      rotulo,
+      municipios: items.size,
+      paleta,
+    };
+  }, [linhas, state.modo, state.partido, state.parlamentar]);
+
+  const setModo = useCallback((modo: EmendasModo) => {
+    setState((atual) => ({ ...atual, modo }));
+  }, []);
+  const setPartido = useCallback((partido: string | null) => {
+    setState((atual) => ({ ...atual, modo: "partido", partido }));
+  }, []);
+  const setParlamentar = useCallback((parlamentar: string | null) => {
+    setState((atual) => ({ ...atual, modo: "parlamentar", parlamentar }));
+  }, []);
+  const setJanela = useCallback((janela: JanelaId) => {
+    setState((atual) => ({ ...atual, janela }));
+  }, []);
+  const toggleBand = useCallback((band: AnalysisBand) => {
+    setState((atual) => {
+      const ativa = atual.activeBands.includes(band);
+      const proximas = ativa
+        ? atual.activeBands.filter((item) => item !== band)
+        : [...atual.activeBands, band];
+      // Desligar a última faixa apagaria o mapa inteiro sem caminho óbvio de
+      // volta; o clique final religa todas, como nas outras camadas.
+      return {
+        ...atual,
+        activeBands: proximas.length === 0 ? [...ALL_ANALYSIS_BANDS] : proximas,
+      };
+    });
+  }, []);
+  const showAllBands = useCallback(() => {
+    setState((atual) => ({ ...atual, activeBands: [...ALL_ANALYSIS_BANDS] }));
+  }, []);
+
+  const detalhe = useMemo(() => {
+    if (!detalheMunicipio) return null;
+    const ordem = Array.from(model.items.keys());
+    const indice = ordem.indexOf(detalheMunicipio.ibge);
+    return { ...detalheMunicipio, posicao: indice >= 0 ? indice + 1 : null };
+  }, [detalheMunicipio, model.items]);
+
+  return {
+    state,
+    model,
+    detalheMunicipio: detalhe,
+    partidos,
+    parlamentares,
+    carregando,
+    erro,
+    anoMin,
+    setModo,
+    setPartido,
+    setParlamentar,
+    setJanela,
+    toggleBand,
+    showAllBands,
+  };
+}
+
+export type EmendasLayerController = ReturnType<typeof useEmendasLayer>;

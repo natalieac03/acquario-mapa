@@ -1,0 +1,33 @@
+{
+  "metadata": {
+    "schemaVersion": 1,
+    "state": "RS",
+    "nomeConsultado": "PREENCHER_NOME_URNA_TSE",
+    "slug": "candidata-principal",
+    "processedAtUtc": "2026-08-17T08:47:40+00:00",
+    "pleitos": [],
+    "anos": [
+      2016,
+      2018,
+      2020,
+      2022,
+      2024
+    ],
+    "cargos": [
+      "Deputado Estadual",
+      "Deputado Federal",
+      "Prefeito"
+    ],
+    "anosSemDado": [
+      "2014 (candidatura de Deputado Estadual localizada no cadastro, mas nenhum voto casou com ela em votacao_secao_2014_GO.zip)"
+    ],
+    "anosSemCadastroDeLocais": [],
+    "source": "Tribunal Superior Eleitoral — Dados Abertos",
+    "sourceUrl": "https://dadosabertos.tse.jus.br/dataset/",
+    "candidatesUrl": "https://cdn.tse.jus.br/estatistica/sead/odsele/consulta_cand",
+    "privacyLevel": "Resultados públicos agregados; nenhum dado de eleitor.",
+    "status": "pendente",
+    "aviso": "PLACEHOLDER do pacote coringa. Rode scripts/process_candidato_foco.py com o nome de urna e os anos do candidato. A aba Trajetória fica vazia até lá — vazio declarado, nunca dado de outra candidatura."
+  },
+  "contests": []
+}

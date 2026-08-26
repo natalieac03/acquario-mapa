@@ -1,0 +1,13 @@
+{
+  "metadata": {
+    "autor": "PREENCHER",
+    "fonte": "sistema de emendas do estado",
+    "base_territorial": "beneficiario",
+    "exercicios": [],
+    "status": "pendente",
+    "aviso": "PLACEHOLDER — as emendas estaduais do RS ainda não foram processadas.",
+    "quantidade_emendas": 0,
+    "municipios_beneficiados": 0
+  },
+  "emendas": []
+}

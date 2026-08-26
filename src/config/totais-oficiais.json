@@ -1,0 +1,73 @@
+{
+  "_leiame": [
+    "Identificação auditável da candidatura por eleição, e o total oficial de votos.",
+    "",
+    "Existe por dois motivos. Primeiro: filtrar candidato só pelo texto do nome é",
+    "frágil — homônimo, grafia diferente, nome de urna que muda entre eleições. O",
+    "número e o partido desempatam. Segundo: o total oficial é a ÚNICA forma de",
+    "provar que a agregação está certa. Se a soma dos municípios não bate com o",
+    "total publicado, o pipeline está errado, e é melhor descobrir isso num teste",
+    "do que num mapa apresentado a alguém.",
+    "",
+    "IMPORTANTE: os valores aqui devem vir do TSE, não da imprensa. Matéria",
+    "jornalística é bom ponto de partida (e foi a origem destes), mas números",
+    "divergem entre veículos — uma fonte trazia 54.791 em vez de 54.952 para 2022.",
+    "Confira contra o pacote oficial antes de tratar como régua definitiva.",
+    "",
+    "sqCandidato: preencha depois de rodar o ETL — ele sai do cadastro de",
+    "candidaturas do TSE e é o identificador que NÃO se repete entre eleições.",
+    "Nunca assuma que o de um ano vale para outro.",
+    "",
+    "Deixe a lista vazia para desativar a validação (o teste passa a ser pulado)."
+  ],
+  "eleicoes": [
+    {
+      "ano": 2014,
+      "cargo": "Deputado Federal",
+      "codigoCargo": 6,
+      "turno": 1,
+      "uf": "GO",
+      "municipio": null,
+      "numero": null,
+      "partido": "PT",
+      "sqCandidato": null,
+      "nomeCompleto": "EDWARD MADUREIRA BRASIL",
+      "nomeUrna": "PROFESSOR EDWARD",
+      "votosOficiais": 58865,
+      "fonte": "imprensa — CONFERIR no pacote oficial do TSE",
+      "conferidoNoTse": false
+    },
+    {
+      "ano": 2022,
+      "cargo": "Deputado Federal",
+      "codigoCargo": 6,
+      "turno": 1,
+      "uf": "GO",
+      "municipio": null,
+      "numero": "1310",
+      "partido": "PT",
+      "sqCandidato": null,
+      "nomeCompleto": "EDWARD MADUREIRA BRASIL",
+      "nomeUrna": "PROFESSOR EDWARD",
+      "votosOficiais": 54952,
+      "fonte": "imprensa — CONFERIR no pacote oficial do TSE",
+      "conferidoNoTse": false
+    },
+    {
+      "ano": 2024,
+      "cargo": "Vereador",
+      "codigoCargo": 13,
+      "turno": 1,
+      "uf": "GO",
+      "municipio": "Goiânia",
+      "numero": "13100",
+      "partido": "PT",
+      "sqCandidato": null,
+      "nomeCompleto": "EDWARD MADUREIRA BRASIL",
+      "nomeUrna": "PROFESSOR EDWARD",
+      "votosOficiais": 13573,
+      "fonte": "imprensa — CONFERIR no pacote oficial do TSE",
+      "conferidoNoTse": false
+    }
+  ]
+}

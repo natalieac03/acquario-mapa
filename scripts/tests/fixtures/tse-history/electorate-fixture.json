@@ -1,0 +1,1238 @@
+{
+  "metadata": {
+    "state": "GO",
+    "municipalityCount": 246
+  },
+  "municipalities": {
+    "5200001": {
+      "ibgeCode": "5200001",
+      "tseCode": "00001",
+      "name": "Município Fixture 1"
+    },
+    "5200002": {
+      "ibgeCode": "5200002",
+      "tseCode": "00002",
+      "name": "Município Fixture 2"
+    },
+    "5200003": {
+      "ibgeCode": "5200003",
+      "tseCode": "00003",
+      "name": "Município Fixture 3"
+    },
+    "5200004": {
+      "ibgeCode": "5200004",
+      "tseCode": "00004",
+      "name": "Município Fixture 4"
+    },
+    "5200005": {
+      "ibgeCode": "5200005",
+      "tseCode": "00005",
+      "name": "Município Fixture 5"
+    },
+    "5200006": {
+      "ibgeCode": "5200006",
+      "tseCode": "00006",
+      "name": "Município Fixture 6"
+    },
+    "5200007": {
+      "ibgeCode": "5200007",
+      "tseCode": "00007",
+      "name": "Município Fixture 7"
+    },
+    "5200008": {
+      "ibgeCode": "5200008",
+      "tseCode": "00008",
+      "name": "Município Fixture 8"
+    },
+    "5200009": {
+      "ibgeCode": "5200009",
+      "tseCode": "00009",
+      "name": "Município Fixture 9"
+    },
+    "5200010": {
+      "ibgeCode": "5200010",
+      "tseCode": "00010",
+      "name": "Município Fixture 10"
+    },
+    "5200011": {
+      "ibgeCode": "5200011",
+      "tseCode": "00011",
+      "name": "Município Fixture 11"
+    },
+    "5200012": {
+      "ibgeCode": "5200012",
+      "tseCode": "00012",
+      "name": "Município Fixture 12"
+    },
+    "5200013": {
+      "ibgeCode": "5200013",
+      "tseCode": "00013",
+      "name": "Município Fixture 13"
+    },
+    "5200014": {
+      "ibgeCode": "5200014",
+      "tseCode": "00014",
+      "name": "Município Fixture 14"
+    },
+    "5200015": {
+      "ibgeCode": "5200015",
+      "tseCode": "00015",
+      "name": "Município Fixture 15"
+    },
+    "5200016": {
+      "ibgeCode": "5200016",
+      "tseCode": "00016",
+      "name": "Município Fixture 16"
+    },
+    "5200017": {
+      "ibgeCode": "5200017",
+      "tseCode": "00017",
+      "name": "Município Fixture 17"
+    },
+    "5200018": {
+      "ibgeCode": "5200018",
+      "tseCode": "00018",
+      "name": "Município Fixture 18"
+    },
+    "5200019": {
+      "ibgeCode": "5200019",
+      "tseCode": "00019",
+      "name": "Município Fixture 19"
+    },
+    "5200020": {
+      "ibgeCode": "5200020",
+      "tseCode": "00020",
+      "name": "Município Fixture 20"
+    },
+    "5200021": {
+      "ibgeCode": "5200021",
+      "tseCode": "00021",
+      "name": "Município Fixture 21"
+    },
+    "5200022": {
+      "ibgeCode": "5200022",
+      "tseCode": "00022",
+      "name": "Município Fixture 22"
+    },
+    "5200023": {
+      "ibgeCode": "5200023",
+      "tseCode": "00023",
+      "name": "Município Fixture 23"
+    },
+    "5200024": {
+      "ibgeCode": "5200024",
+      "tseCode": "00024",
+      "name": "Município Fixture 24"
+    },
+    "5200025": {
+      "ibgeCode": "5200025",
+      "tseCode": "00025",
+      "name": "Município Fixture 25"
+    },
+    "5200026": {
+      "ibgeCode": "5200026",
+      "tseCode": "00026",
+      "name": "Município Fixture 26"
+    },
+    "5200027": {
+      "ibgeCode": "5200027",
+      "tseCode": "00027",
+      "name": "Município Fixture 27"
+    },
+    "5200028": {
+      "ibgeCode": "5200028",
+      "tseCode": "00028",
+      "name": "Município Fixture 28"
+    },
+    "5200029": {
+      "ibgeCode": "5200029",
+      "tseCode": "00029",
+      "name": "Município Fixture 29"
+    },
+    "5200030": {
+      "ibgeCode": "5200030",
+      "tseCode": "00030",
+      "name": "Município Fixture 30"
+    },
+    "5200031": {
+      "ibgeCode": "5200031",
+      "tseCode": "00031",
+      "name": "Município Fixture 31"
+    },
+    "5200032": {
+      "ibgeCode": "5200032",
+      "tseCode": "00032",
+      "name": "Município Fixture 32"
+    },
+    "5200033": {
+      "ibgeCode": "5200033",
+      "tseCode": "00033",
+      "name": "Município Fixture 33"
+    },
+    "5200034": {
+      "ibgeCode": "5200034",
+      "tseCode": "00034",
+      "name": "Município Fixture 34"
+    },
+    "5200035": {
+      "ibgeCode": "5200035",
+      "tseCode": "00035",
+      "name": "Município Fixture 35"
+    },
+    "5200036": {
+      "ibgeCode": "5200036",
+      "tseCode": "00036",
+      "name": "Município Fixture 36"
+    },
+    "5200037": {
+      "ibgeCode": "5200037",
+      "tseCode": "00037",
+      "name": "Município Fixture 37"
+    },
+    "5200038": {
+      "ibgeCode": "5200038",
+      "tseCode": "00038",
+      "name": "Município Fixture 38"
+    },
+    "5200039": {
+      "ibgeCode": "5200039",
+      "tseCode": "00039",
+      "name": "Município Fixture 39"
+    },
+    "5200040": {
+      "ibgeCode": "5200040",
+      "tseCode": "00040",
+      "name": "Município Fixture 40"
+    },
+    "5200041": {
+      "ibgeCode": "5200041",
+      "tseCode": "00041",
+      "name": "Município Fixture 41"
+    },
+    "5200042": {
+      "ibgeCode": "5200042",
+      "tseCode": "00042",
+      "name": "Município Fixture 42"
+    },
+    "5200043": {
+      "ibgeCode": "5200043",
+      "tseCode": "00043",
+      "name": "Município Fixture 43"
+    },
+    "5200044": {
+      "ibgeCode": "5200044",
+      "tseCode": "00044",
+      "name": "Município Fixture 44"
+    },
+    "5200045": {
+      "ibgeCode": "5200045",
+      "tseCode": "00045",
+      "name": "Município Fixture 45"
+    },
+    "5200046": {
+      "ibgeCode": "5200046",
+      "tseCode": "00046",
+      "name": "Município Fixture 46"
+    },
+    "5200047": {
+      "ibgeCode": "5200047",
+      "tseCode": "00047",
+      "name": "Município Fixture 47"
+    },
+    "5200048": {
+      "ibgeCode": "5200048",
+      "tseCode": "00048",
+      "name": "Município Fixture 48"
+    },
+    "5200049": {
+      "ibgeCode": "5200049",
+      "tseCode": "00049",
+      "name": "Município Fixture 49"
+    },
+    "5200050": {
+      "ibgeCode": "5200050",
+      "tseCode": "00050",
+      "name": "Município Fixture 50"
+    },
+    "5200051": {
+      "ibgeCode": "5200051",
+      "tseCode": "00051",
+      "name": "Município Fixture 51"
+    },
+    "5200052": {
+      "ibgeCode": "5200052",
+      "tseCode": "00052",
+      "name": "Município Fixture 52"
+    },
+    "5200053": {
+      "ibgeCode": "5200053",
+      "tseCode": "00053",
+      "name": "Município Fixture 53"
+    },
+    "5200054": {
+      "ibgeCode": "5200054",
+      "tseCode": "00054",
+      "name": "Município Fixture 54"
+    },
+    "5200055": {
+      "ibgeCode": "5200055",
+      "tseCode": "00055",
+      "name": "Município Fixture 55"
+    },
+    "5200056": {
+      "ibgeCode": "5200056",
+      "tseCode": "00056",
+      "name": "Município Fixture 56"
+    },
+    "5200057": {
+      "ibgeCode": "5200057",
+      "tseCode": "00057",
+      "name": "Município Fixture 57"
+    },
+    "5200058": {
+      "ibgeCode": "5200058",
+      "tseCode": "00058",
+      "name": "Município Fixture 58"
+    },
+    "5200059": {
+      "ibgeCode": "5200059",
+      "tseCode": "00059",
+      "name": "Município Fixture 59"
+    },
+    "5200060": {
+      "ibgeCode": "5200060",
+      "tseCode": "00060",
+      "name": "Município Fixture 60"
+    },
+    "5200061": {
+      "ibgeCode": "5200061",
+      "tseCode": "00061",
+      "name": "Município Fixture 61"
+    },
+    "5200062": {
+      "ibgeCode": "5200062",
+      "tseCode": "00062",
+      "name": "Município Fixture 62"
+    },
+    "5200063": {
+      "ibgeCode": "5200063",
+      "tseCode": "00063",
+      "name": "Município Fixture 63"
+    },
+    "5200064": {
+      "ibgeCode": "5200064",
+      "tseCode": "00064",
+      "name": "Município Fixture 64"
+    },
+    "5200065": {
+      "ibgeCode": "5200065",
+      "tseCode": "00065",
+      "name": "Município Fixture 65"
+    },
+    "5200066": {
+      "ibgeCode": "5200066",
+      "tseCode": "00066",
+      "name": "Município Fixture 66"
+    },
+    "5200067": {
+      "ibgeCode": "5200067",
+      "tseCode": "00067",
+      "name": "Município Fixture 67"
+    },
+    "5200068": {
+      "ibgeCode": "5200068",
+      "tseCode": "00068",
+      "name": "Município Fixture 68"
+    },
+    "5200069": {
+      "ibgeCode": "5200069",
+      "tseCode": "00069",
+      "name": "Município Fixture 69"
+    },
+    "5200070": {
+      "ibgeCode": "5200070",
+      "tseCode": "00070",
+      "name": "Município Fixture 70"
+    },
+    "5200071": {
+      "ibgeCode": "5200071",
+      "tseCode": "00071",
+      "name": "Município Fixture 71"
+    },
+    "5200072": {
+      "ibgeCode": "5200072",
+      "tseCode": "00072",
+      "name": "Município Fixture 72"
+    },
+    "5200073": {
+      "ibgeCode": "5200073",
+      "tseCode": "00073",
+      "name": "Município Fixture 73"
+    },
+    "5200074": {
+      "ibgeCode": "5200074",
+      "tseCode": "00074",
+      "name": "Município Fixture 74"
+    },
+    "5200075": {
+      "ibgeCode": "5200075",
+      "tseCode": "00075",
+      "name": "Município Fixture 75"
+    },
+    "5200076": {
+      "ibgeCode": "5200076",
+      "tseCode": "00076",
+      "name": "Município Fixture 76"
+    },
+    "5200077": {
+      "ibgeCode": "5200077",
+      "tseCode": "00077",
+      "name": "Município Fixture 77"
+    },
+    "5200078": {
+      "ibgeCode": "5200078",
+      "tseCode": "00078",
+      "name": "Município Fixture 78"
+    },
+    "5200079": {
+      "ibgeCode": "5200079",
+      "tseCode": "00079",
+      "name": "Município Fixture 79"
+    },
+    "5200080": {
+      "ibgeCode": "5200080",
+      "tseCode": "00080",
+      "name": "Município Fixture 80"
+    },
+    "5200081": {
+      "ibgeCode": "5200081",
+      "tseCode": "00081",
+      "name": "Município Fixture 81"
+    },
+    "5200082": {
+      "ibgeCode": "5200082",
+      "tseCode": "00082",
+      "name": "Município Fixture 82"
+    },
+    "5200083": {
+      "ibgeCode": "5200083",
+      "tseCode": "00083",
+      "name": "Município Fixture 83"
+    },
+    "5200084": {
+      "ibgeCode": "5200084",
+      "tseCode": "00084",
+      "name": "Município Fixture 84"
+    },
+    "5200085": {
+      "ibgeCode": "5200085",
+      "tseCode": "00085",
+      "name": "Município Fixture 85"
+    },
+    "5200086": {
+      "ibgeCode": "5200086",
+      "tseCode": "00086",
+      "name": "Município Fixture 86"
+    },
+    "5200087": {
+      "ibgeCode": "5200087",
+      "tseCode": "00087",
+      "name": "Município Fixture 87"
+    },
+    "5200088": {
+      "ibgeCode": "5200088",
+      "tseCode": "00088",
+      "name": "Município Fixture 88"
+    },
+    "5200089": {
+      "ibgeCode": "5200089",
+      "tseCode": "00089",
+      "name": "Município Fixture 89"
+    },
+    "5200090": {
+      "ibgeCode": "5200090",
+      "tseCode": "00090",
+      "name": "Município Fixture 90"
+    },
+    "5200091": {
+      "ibgeCode": "5200091",
+      "tseCode": "00091",
+      "name": "Município Fixture 91"
+    },
+    "5200092": {
+      "ibgeCode": "5200092",
+      "tseCode": "00092",
+      "name": "Município Fixture 92"
+    },
+    "5200093": {
+      "ibgeCode": "5200093",
+      "tseCode": "00093",
+      "name": "Município Fixture 93"
+    },
+    "5200094": {
+      "ibgeCode": "5200094",
+      "tseCode": "00094",
+      "name": "Município Fixture 94"
+    },
+    "5200095": {
+      "ibgeCode": "5200095",
+      "tseCode": "00095",
+      "name": "Município Fixture 95"
+    },
+    "5200096": {
+      "ibgeCode": "5200096",
+      "tseCode": "00096",
+      "name": "Município Fixture 96"
+    },
+    "5200097": {
+      "ibgeCode": "5200097",
+      "tseCode": "00097",
+      "name": "Município Fixture 97"
+    },
+    "5200098": {
+      "ibgeCode": "5200098",
+      "tseCode": "00098",
+      "name": "Município Fixture 98"
+    },
+    "5200099": {
+      "ibgeCode": "5200099",
+      "tseCode": "00099",
+      "name": "Município Fixture 99"
+    },
+    "5200100": {
+      "ibgeCode": "5200100",
+      "tseCode": "00100",
+      "name": "Município Fixture 100"
+    },
+    "5200101": {
+      "ibgeCode": "5200101",
+      "tseCode": "00101",
+      "name": "Município Fixture 101"
+    },
+    "5200102": {
+      "ibgeCode": "5200102",
+      "tseCode": "00102",
+      "name": "Município Fixture 102"
+    },
+    "5200103": {
+      "ibgeCode": "5200103",
+      "tseCode": "00103",
+      "name": "Município Fixture 103"
+    },
+    "5200104": {
+      "ibgeCode": "5200104",
+      "tseCode": "00104",
+      "name": "Município Fixture 104"
+    },
+    "5200105": {
+      "ibgeCode": "5200105",
+      "tseCode": "00105",
+      "name": "Município Fixture 105"
+    },
+    "5200106": {
+      "ibgeCode": "5200106",
+      "tseCode": "00106",
+      "name": "Município Fixture 106"
+    },
+    "5200107": {
+      "ibgeCode": "5200107",
+      "tseCode": "00107",
+      "name": "Município Fixture 107"
+    },
+    "5200108": {
+      "ibgeCode": "5200108",
+      "tseCode": "00108",
+      "name": "Município Fixture 108"
+    },
+    "5200109": {
+      "ibgeCode": "5200109",
+      "tseCode": "00109",
+      "name": "Município Fixture 109"
+    },
+    "5200110": {
+      "ibgeCode": "5200110",
+      "tseCode": "00110",
+      "name": "Município Fixture 110"
+    },
+    "5200111": {
+      "ibgeCode": "5200111",
+      "tseCode": "00111",
+      "name": "Município Fixture 111"
+    },
+    "5200112": {
+      "ibgeCode": "5200112",
+      "tseCode": "00112",
+      "name": "Município Fixture 112"
+    },
+    "5200113": {
+      "ibgeCode": "5200113",
+      "tseCode": "00113",
+      "name": "Município Fixture 113"
+    },
+    "5200114": {
+      "ibgeCode": "5200114",
+      "tseCode": "00114",
+      "name": "Município Fixture 114"
+    },
+    "5200115": {
+      "ibgeCode": "5200115",
+      "tseCode": "00115",
+      "name": "Município Fixture 115"
+    },
+    "5200116": {
+      "ibgeCode": "5200116",
+      "tseCode": "00116",
+      "name": "Município Fixture 116"
+    },
+    "5200117": {
+      "ibgeCode": "5200117",
+      "tseCode": "00117",
+      "name": "Município Fixture 117"
+    },
+    "5200118": {
+      "ibgeCode": "5200118",
+      "tseCode": "00118",
+      "name": "Município Fixture 118"
+    },
+    "5200119": {
+      "ibgeCode": "5200119",
+      "tseCode": "00119",
+      "name": "Município Fixture 119"
+    },
+    "5200120": {
+      "ibgeCode": "5200120",
+      "tseCode": "00120",
+      "name": "Município Fixture 120"
+    },
+    "5200121": {
+      "ibgeCode": "5200121",
+      "tseCode": "00121",
+      "name": "Município Fixture 121"
+    },
+    "5200122": {
+      "ibgeCode": "5200122",
+      "tseCode": "00122",
+      "name": "Município Fixture 122"
+    },
+    "5200123": {
+      "ibgeCode": "5200123",
+      "tseCode": "00123",
+      "name": "Município Fixture 123"
+    },
+    "5200124": {
+      "ibgeCode": "5200124",
+      "tseCode": "00124",
+      "name": "Município Fixture 124"
+    },
+    "5200125": {
+      "ibgeCode": "5200125",
+      "tseCode": "00125",
+      "name": "Município Fixture 125"
+    },
+    "5200126": {
+      "ibgeCode": "5200126",
+      "tseCode": "00126",
+      "name": "Município Fixture 126"
+    },
+    "5200127": {
+      "ibgeCode": "5200127",
+      "tseCode": "00127",
+      "name": "Município Fixture 127"
+    },
+    "5200128": {
+      "ibgeCode": "5200128",
+      "tseCode": "00128",
+      "name": "Município Fixture 128"
+    },
+    "5200129": {
+      "ibgeCode": "5200129",
+      "tseCode": "00129",
+      "name": "Município Fixture 129"
+    },
+    "5200130": {
+      "ibgeCode": "5200130",
+      "tseCode": "00130",
+      "name": "Município Fixture 130"
+    },
+    "5200131": {
+      "ibgeCode": "5200131",
+      "tseCode": "00131",
+      "name": "Município Fixture 131"
+    },
+    "5200132": {
+      "ibgeCode": "5200132",
+      "tseCode": "00132",
+      "name": "Município Fixture 132"
+    },
+    "5200133": {
+      "ibgeCode": "5200133",
+      "tseCode": "00133",
+      "name": "Município Fixture 133"
+    },
+    "5200134": {
+      "ibgeCode": "5200134",
+      "tseCode": "00134",
+      "name": "Município Fixture 134"
+    },
+    "5200135": {
+      "ibgeCode": "5200135",
+      "tseCode": "00135",
+      "name": "Município Fixture 135"
+    },
+    "5200136": {
+      "ibgeCode": "5200136",
+      "tseCode": "00136",
+      "name": "Município Fixture 136"
+    },
+    "5200137": {
+      "ibgeCode": "5200137",
+      "tseCode": "00137",
+      "name": "Município Fixture 137"
+    },
+    "5200138": {
+      "ibgeCode": "5200138",
+      "tseCode": "00138",
+      "name": "Município Fixture 138"
+    },
+    "5200139": {
+      "ibgeCode": "5200139",
+      "tseCode": "00139",
+      "name": "Município Fixture 139"
+    },
+    "5200140": {
+      "ibgeCode": "5200140",
+      "tseCode": "00140",
+      "name": "Município Fixture 140"
+    },
+    "5200141": {
+      "ibgeCode": "5200141",
+      "tseCode": "00141",
+      "name": "Município Fixture 141"
+    },
+    "5200142": {
+      "ibgeCode": "5200142",
+      "tseCode": "00142",
+      "name": "Município Fixture 142"
+    },
+    "5200143": {
+      "ibgeCode": "5200143",
+      "tseCode": "00143",
+      "name": "Município Fixture 143"
+    },
+    "5200144": {
+      "ibgeCode": "5200144",
+      "tseCode": "00144",
+      "name": "Município Fixture 144"
+    },
+    "5200145": {
+      "ibgeCode": "5200145",
+      "tseCode": "00145",
+      "name": "Município Fixture 145"
+    },
+    "5200146": {
+      "ibgeCode": "5200146",
+      "tseCode": "00146",
+      "name": "Município Fixture 146"
+    },
+    "5200147": {
+      "ibgeCode": "5200147",
+      "tseCode": "00147",
+      "name": "Município Fixture 147"
+    },
+    "5200148": {
+      "ibgeCode": "5200148",
+      "tseCode": "00148",
+      "name": "Município Fixture 148"
+    },
+    "5200149": {
+      "ibgeCode": "5200149",
+      "tseCode": "00149",
+      "name": "Município Fixture 149"
+    },
+    "5200150": {
+      "ibgeCode": "5200150",
+      "tseCode": "00150",
+      "name": "Município Fixture 150"
+    },
+    "5200151": {
+      "ibgeCode": "5200151",
+      "tseCode": "00151",
+      "name": "Município Fixture 151"
+    },
+    "5200152": {
+      "ibgeCode": "5200152",
+      "tseCode": "00152",
+      "name": "Município Fixture 152"
+    },
+    "5200153": {
+      "ibgeCode": "5200153",
+      "tseCode": "00153",
+      "name": "Município Fixture 153"
+    },
+    "5200154": {
+      "ibgeCode": "5200154",
+      "tseCode": "00154",
+      "name": "Município Fixture 154"
+    },
+    "5200155": {
+      "ibgeCode": "5200155",
+      "tseCode": "00155",
+      "name": "Município Fixture 155"
+    },
+    "5200156": {
+      "ibgeCode": "5200156",
+      "tseCode": "00156",
+      "name": "Município Fixture 156"
+    },
+    "5200157": {
+      "ibgeCode": "5200157",
+      "tseCode": "00157",
+      "name": "Município Fixture 157"
+    },
+    "5200158": {
+      "ibgeCode": "5200158",
+      "tseCode": "00158",
+      "name": "Município Fixture 158"
+    },
+    "5200159": {
+      "ibgeCode": "5200159",
+      "tseCode": "00159",
+      "name": "Município Fixture 159"
+    },
+    "5200160": {
+      "ibgeCode": "5200160",
+      "tseCode": "00160",
+      "name": "Município Fixture 160"
+    },
+    "5200161": {
+      "ibgeCode": "5200161",
+      "tseCode": "00161",
+      "name": "Município Fixture 161"
+    },
+    "5200162": {
+      "ibgeCode": "5200162",
+      "tseCode": "00162",
+      "name": "Município Fixture 162"
+    },
+    "5200163": {
+      "ibgeCode": "5200163",
+      "tseCode": "00163",
+      "name": "Município Fixture 163"
+    },
+    "5200164": {
+      "ibgeCode": "5200164",
+      "tseCode": "00164",
+      "name": "Município Fixture 164"
+    },
+    "5200165": {
+      "ibgeCode": "5200165",
+      "tseCode": "00165",
+      "name": "Município Fixture 165"
+    },
+    "5200166": {
+      "ibgeCode": "5200166",
+      "tseCode": "00166",
+      "name": "Município Fixture 166"
+    },
+    "5200167": {
+      "ibgeCode": "5200167",
+      "tseCode": "00167",
+      "name": "Município Fixture 167"
+    },
+    "5200168": {
+      "ibgeCode": "5200168",
+      "tseCode": "00168",
+      "name": "Município Fixture 168"
+    },
+    "5200169": {
+      "ibgeCode": "5200169",
+      "tseCode": "00169",
+      "name": "Município Fixture 169"
+    },
+    "5200170": {
+      "ibgeCode": "5200170",
+      "tseCode": "00170",
+      "name": "Município Fixture 170"
+    },
+    "5200171": {
+      "ibgeCode": "5200171",
+      "tseCode": "00171",
+      "name": "Município Fixture 171"
+    },
+    "5200172": {
+      "ibgeCode": "5200172",
+      "tseCode": "00172",
+      "name": "Município Fixture 172"
+    },
+    "5200173": {
+      "ibgeCode": "5200173",
+      "tseCode": "00173",
+      "name": "Município Fixture 173"
+    },
+    "5200174": {
+      "ibgeCode": "5200174",
+      "tseCode": "00174",
+      "name": "Município Fixture 174"
+    },
+    "5200175": {
+      "ibgeCode": "5200175",
+      "tseCode": "00175",
+      "name": "Município Fixture 175"
+    },
+    "5200176": {
+      "ibgeCode": "5200176",
+      "tseCode": "00176",
+      "name": "Município Fixture 176"
+    },
+    "5200177": {
+      "ibgeCode": "5200177",
+      "tseCode": "00177",
+      "name": "Município Fixture 177"
+    },
+    "5200178": {
+      "ibgeCode": "5200178",
+      "tseCode": "00178",
+      "name": "Município Fixture 178"
+    },
+    "5200179": {
+      "ibgeCode": "5200179",
+      "tseCode": "00179",
+      "name": "Município Fixture 179"
+    },
+    "5200180": {
+      "ibgeCode": "5200180",
+      "tseCode": "00180",
+      "name": "Município Fixture 180"
+    },
+    "5200181": {
+      "ibgeCode": "5200181",
+      "tseCode": "00181",
+      "name": "Município Fixture 181"
+    },
+    "5200182": {
+      "ibgeCode": "5200182",
+      "tseCode": "00182",
+      "name": "Município Fixture 182"
+    },
+    "5200183": {
+      "ibgeCode": "5200183",
+      "tseCode": "00183",
+      "name": "Município Fixture 183"
+    },
+    "5200184": {
+      "ibgeCode": "5200184",
+      "tseCode": "00184",
+      "name": "Município Fixture 184"
+    },
+    "5200185": {
+      "ibgeCode": "5200185",
+      "tseCode": "00185",
+      "name": "Município Fixture 185"
+    },
+    "5200186": {
+      "ibgeCode": "5200186",
+      "tseCode": "00186",
+      "name": "Município Fixture 186"
+    },
+    "5200187": {
+      "ibgeCode": "5200187",
+      "tseCode": "00187",
+      "name": "Município Fixture 187"
+    },
+    "5200188": {
+      "ibgeCode": "5200188",
+      "tseCode": "00188",
+      "name": "Município Fixture 188"
+    },
+    "5200189": {
+      "ibgeCode": "5200189",
+      "tseCode": "00189",
+      "name": "Município Fixture 189"
+    },
+    "5200190": {
+      "ibgeCode": "5200190",
+      "tseCode": "00190",
+      "name": "Município Fixture 190"
+    },
+    "5200191": {
+      "ibgeCode": "5200191",
+      "tseCode": "00191",
+      "name": "Município Fixture 191"
+    },
+    "5200192": {
+      "ibgeCode": "5200192",
+      "tseCode": "00192",
+      "name": "Município Fixture 192"
+    },
+    "5200193": {
+      "ibgeCode": "5200193",
+      "tseCode": "00193",
+      "name": "Município Fixture 193"
+    },
+    "5200194": {
+      "ibgeCode": "5200194",
+      "tseCode": "00194",
+      "name": "Município Fixture 194"
+    },
+    "5200195": {
+      "ibgeCode": "5200195",
+      "tseCode": "00195",
+      "name": "Município Fixture 195"
+    },
+    "5200196": {
+      "ibgeCode": "5200196",
+      "tseCode": "00196",
+      "name": "Município Fixture 196"
+    },
+    "5200197": {
+      "ibgeCode": "5200197",
+      "tseCode": "00197",
+      "name": "Município Fixture 197"
+    },
+    "5200198": {
+      "ibgeCode": "5200198",
+      "tseCode": "00198",
+      "name": "Município Fixture 198"
+    },
+    "5200199": {
+      "ibgeCode": "5200199",
+      "tseCode": "00199",
+      "name": "Município Fixture 199"
+    },
+    "5200200": {
+      "ibgeCode": "5200200",
+      "tseCode": "00200",
+      "name": "Município Fixture 200"
+    },
+    "5200201": {
+      "ibgeCode": "5200201",
+      "tseCode": "00201",
+      "name": "Município Fixture 201"
+    },
+    "5200202": {
+      "ibgeCode": "5200202",
+      "tseCode": "00202",
+      "name": "Município Fixture 202"
+    },
+    "5200203": {
+      "ibgeCode": "5200203",
+      "tseCode": "00203",
+      "name": "Município Fixture 203"
+    },
+    "5200204": {
+      "ibgeCode": "5200204",
+      "tseCode": "00204",
+      "name": "Município Fixture 204"
+    },
+    "5200205": {
+      "ibgeCode": "5200205",
+      "tseCode": "00205",
+      "name": "Município Fixture 205"
+    },
+    "5200206": {
+      "ibgeCode": "5200206",
+      "tseCode": "00206",
+      "name": "Município Fixture 206"
+    },
+    "5200207": {
+      "ibgeCode": "5200207",
+      "tseCode": "00207",
+      "name": "Município Fixture 207"
+    },
+    "5200208": {
+      "ibgeCode": "5200208",
+      "tseCode": "00208",
+      "name": "Município Fixture 208"
+    },
+    "5200209": {
+      "ibgeCode": "5200209",
+      "tseCode": "00209",
+      "name": "Município Fixture 209"
+    },
+    "5200210": {
+      "ibgeCode": "5200210",
+      "tseCode": "00210",
+      "name": "Município Fixture 210"
+    },
+    "5200211": {
+      "ibgeCode": "5200211",
+      "tseCode": "00211",
+      "name": "Município Fixture 211"
+    },
+    "5200212": {
+      "ibgeCode": "5200212",
+      "tseCode": "00212",
+      "name": "Município Fixture 212"
+    },
+    "5200213": {
+      "ibgeCode": "5200213",
+      "tseCode": "00213",
+      "name": "Município Fixture 213"
+    },
+    "5200214": {
+      "ibgeCode": "5200214",
+      "tseCode": "00214",
+      "name": "Município Fixture 214"
+    },
+    "5200215": {
+      "ibgeCode": "5200215",
+      "tseCode": "00215",
+      "name": "Município Fixture 215"
+    },
+    "5200216": {
+      "ibgeCode": "5200216",
+      "tseCode": "00216",
+      "name": "Município Fixture 216"
+    },
+    "5200217": {
+      "ibgeCode": "5200217",
+      "tseCode": "00217",
+      "name": "Município Fixture 217"
+    },
+    "5200218": {
+      "ibgeCode": "5200218",
+      "tseCode": "00218",
+      "name": "Município Fixture 218"
+    },
+    "5200219": {
+      "ibgeCode": "5200219",
+      "tseCode": "00219",
+      "name": "Município Fixture 219"
+    },
+    "5200220": {
+      "ibgeCode": "5200220",
+      "tseCode": "00220",
+      "name": "Município Fixture 220"
+    },
+    "5200221": {
+      "ibgeCode": "5200221",
+      "tseCode": "00221",
+      "name": "Município Fixture 221"
+    },
+    "5200222": {
+      "ibgeCode": "5200222",
+      "tseCode": "00222",
+      "name": "Município Fixture 222"
+    },
+    "5200223": {
+      "ibgeCode": "5200223",
+      "tseCode": "00223",
+      "name": "Município Fixture 223"
+    },
+    "5200224": {
+      "ibgeCode": "5200224",
+      "tseCode": "00224",
+      "name": "Município Fixture 224"
+    },
+    "5200225": {
+      "ibgeCode": "5200225",
+      "tseCode": "00225",
+      "name": "Município Fixture 225"
+    },
+    "5200226": {
+      "ibgeCode": "5200226",
+      "tseCode": "00226",
+      "name": "Município Fixture 226"
+    },
+    "5200227": {
+      "ibgeCode": "5200227",
+      "tseCode": "00227",
+      "name": "Município Fixture 227"
+    },
+    "5200228": {
+      "ibgeCode": "5200228",
+      "tseCode": "00228",
+      "name": "Município Fixture 228"
+    },
+    "5200229": {
+      "ibgeCode": "5200229",
+      "tseCode": "00229",
+      "name": "Município Fixture 229"
+    },
+    "5200230": {
+      "ibgeCode": "5200230",
+      "tseCode": "00230",
+      "name": "Município Fixture 230"
+    },
+    "5200231": {
+      "ibgeCode": "5200231",
+      "tseCode": "00231",
+      "name": "Município Fixture 231"
+    },
+    "5200232": {
+      "ibgeCode": "5200232",
+      "tseCode": "00232",
+      "name": "Município Fixture 232"
+    },
+    "5200233": {
+      "ibgeCode": "5200233",
+      "tseCode": "00233",
+      "name": "Município Fixture 233"
+    },
+    "5200234": {
+      "ibgeCode": "5200234",
+      "tseCode": "00234",
+      "name": "Município Fixture 234"
+    },
+    "5200235": {
+      "ibgeCode": "5200235",
+      "tseCode": "00235",
+      "name": "Município Fixture 235"
+    },
+    "5200236": {
+      "ibgeCode": "5200236",
+      "tseCode": "00236",
+      "name": "Município Fixture 236"
+    },
+    "5200237": {
+      "ibgeCode": "5200237",
+      "tseCode": "00237",
+      "name": "Município Fixture 237"
+    },
+    "5200238": {
+      "ibgeCode": "5200238",
+      "tseCode": "00238",
+      "name": "Município Fixture 238"
+    },
+    "5200239": {
+      "ibgeCode": "5200239",
+      "tseCode": "00239",
+      "name": "Município Fixture 239"
+    },
+    "5200240": {
+      "ibgeCode": "5200240",
+      "tseCode": "00240",
+      "name": "Município Fixture 240"
+    },
+    "5200241": {
+      "ibgeCode": "5200241",
+      "tseCode": "00241",
+      "name": "Município Fixture 241"
+    },
+    "5200242": {
+      "ibgeCode": "5200242",
+      "tseCode": "00242",
+      "name": "Município Fixture 242"
+    },
+    "5200243": {
+      "ibgeCode": "5200243",
+      "tseCode": "00243",
+      "name": "Município Fixture 243"
+    },
+    "5200244": {
+      "ibgeCode": "5200244",
+      "tseCode": "00244",
+      "name": "Município Fixture 244"
+    },
+    "5200245": {
+      "ibgeCode": "5200245",
+      "tseCode": "00245",
+      "name": "Município Fixture 245"
+    },
+    "5200246": {
+      "ibgeCode": "5200246",
+      "tseCode": "00246",
+      "name": "Município Fixture 246"
+    }
+  }
+}

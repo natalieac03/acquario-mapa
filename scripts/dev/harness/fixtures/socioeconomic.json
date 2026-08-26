@@ -1,0 +1,555 @@
+{
+ "metadata": {
+  "state": "GO",
+  "status": "sintetico-harness",
+  "municipalityCount": 36,
+  "source": "FIXTURE SINTÉTICA — apenas harness visual",
+  "sourceUrl": "",
+  "apiVersion": "0",
+  "retrievedAtUtc": "2026-01-01T00:00:00Z",
+  "indicatorCount": 0,
+  "indicators": []
+ },
+ "municipalities": {
+  "5200258": {
+   "ibgeCode": "5200258",
+   "name": "Águas de São João",
+   "values": {
+    "populationEstimate": 4760,
+    "censusPopulation": 4760,
+    "populationDensity": 567.7,
+    "gdpPerCapita": 45819,
+    "schoolAttendance": 94.2,
+    "occupiedPopulation": 31.7,
+    "formalAverageSalary": 2.5,
+    "adequateSanitation": 65.9,
+    "lowIncomePopulation": 33
+   }
+  },
+  "5201108": {
+   "ibgeCode": "5201108",
+   "name": "Anápolis",
+   "values": {
+    "populationEstimate": 379037,
+    "censusPopulation": 379037,
+    "populationDensity": 835.6,
+    "gdpPerCapita": 55071,
+    "schoolAttendance": 93.2,
+    "occupiedPopulation": 36.8,
+    "formalAverageSalary": 3,
+    "adequateSanitation": 84.3,
+    "lowIncomePopulation": 30.4
+   }
+  },
+  "5201405": {
+   "ibgeCode": "5201405",
+   "name": "Aparecida de Goiânia",
+   "values": {
+    "populationEstimate": 557093,
+    "censusPopulation": 557093,
+    "populationDensity": 865.5,
+    "gdpPerCapita": 63996,
+    "schoolAttendance": 96.5,
+    "occupiedPopulation": 41.3,
+    "formalAverageSalary": 3.2,
+    "adequateSanitation": 86.6,
+    "lowIncomePopulation": 20.7
+   }
+  },
+  "5201801": {
+   "ibgeCode": "5201801",
+   "name": "Águas Lindas de Goiás",
+   "values": {
+    "populationEstimate": 172674,
+    "censusPopulation": 172674,
+    "populationDensity": 800.6,
+    "gdpPerCapita": 55905,
+    "schoolAttendance": 93.8,
+    "occupiedPopulation": 37.4,
+    "formalAverageSalary": 2.8,
+    "adequateSanitation": 85.4,
+    "lowIncomePopulation": 25.4
+   }
+  },
+  "5203302": {
+   "ibgeCode": "5203302",
+   "name": "Bela Vista de Goiás",
+   "values": {
+    "populationEstimate": 25092,
+    "censusPopulation": 25092,
+    "populationDensity": 664.6,
+    "gdpPerCapita": 47593,
+    "schoolAttendance": 97.6,
+    "occupiedPopulation": 34.6,
+    "formalAverageSalary": 3,
+    "adequateSanitation": 77.8,
+    "lowIncomePopulation": 33.3
+   }
+  },
+  "5204656": {
+   "ibgeCode": "5204656",
+   "name": "Campos Verdes",
+   "values": {
+    "populationEstimate": 4917,
+    "censusPopulation": 4917,
+    "populationDensity": 571.1,
+    "gdpPerCapita": 53304,
+    "schoolAttendance": 97.6,
+    "occupiedPopulation": 33.9,
+    "formalAverageSalary": 2.9,
+    "adequateSanitation": 70.9,
+    "lowIncomePopulation": 30.4
+   }
+  },
+  "5204904": {
+   "ibgeCode": "5204904",
+   "name": "Ceres",
+   "values": {
+    "populationEstimate": 18938,
+    "censusPopulation": 18938,
+    "populationDensity": 631.5,
+    "gdpPerCapita": 49452,
+    "schoolAttendance": 96.2,
+    "occupiedPopulation": 36.9,
+    "formalAverageSalary": 2.7,
+    "adequateSanitation": 70.4,
+    "lowIncomePopulation": 29
+   }
+  },
+  "5205109": {
+   "ibgeCode": "5205109",
+   "name": "Catalão",
+   "values": {
+    "populationEstimate": 107304,
+    "censusPopulation": 107304,
+    "populationDensity": 740.7,
+    "gdpPerCapita": 53606,
+    "schoolAttendance": 94.1,
+    "occupiedPopulation": 36.7,
+    "formalAverageSalary": 2.9,
+    "adequateSanitation": 82.2,
+    "lowIncomePopulation": 25.4
+   }
+  },
+  "5205802": {
+   "ibgeCode": "5205802",
+   "name": "Cidade Ocidental",
+   "values": {
+    "populationEstimate": 58024,
+    "censusPopulation": 58024,
+    "populationDensity": 707.3,
+    "gdpPerCapita": 52897,
+    "schoolAttendance": 93.6,
+    "occupiedPopulation": 36.5,
+    "formalAverageSalary": 3,
+    "adequateSanitation": 82.3,
+    "lowIncomePopulation": 27.9
+   }
+  },
+  "5208608": {
+   "ibgeCode": "5208608",
+   "name": "Goianira",
+   "values": {
+    "populationEstimate": 52650,
+    "censusPopulation": 52650,
+    "populationDensity": 695,
+    "gdpPerCapita": 50909,
+    "schoolAttendance": 97.2,
+    "occupiedPopulation": 33.3,
+    "formalAverageSalary": 2.8,
+    "adequateSanitation": 78.4,
+    "lowIncomePopulation": 25.4
+   }
+  },
+  "5208707": {
+   "ibgeCode": "5208707",
+   "name": "Goiânia",
+   "values": {
+    "populationEstimate": 1543367,
+    "censusPopulation": 1543367,
+    "populationDensity": 913.2,
+    "gdpPerCapita": 68031,
+    "schoolAttendance": 95.6,
+    "occupiedPopulation": 43.5,
+    "formalAverageSalary": 3.1,
+    "adequateSanitation": 93.2,
+    "lowIncomePopulation": 20.9
+   }
+  },
+  "5209101": {
+   "ibgeCode": "5209101",
+   "name": "Goianésia",
+   "values": {
+    "populationEstimate": 61542,
+    "censusPopulation": 61542,
+    "populationDensity": 733.7,
+    "gdpPerCapita": 59999,
+    "schoolAttendance": 95.4,
+    "occupiedPopulation": 33.4,
+    "formalAverageSalary": 2.7,
+    "adequateSanitation": 81.3,
+    "lowIncomePopulation": 29.4
+   }
+  },
+  "5210000": {
+   "ibgeCode": "5210000",
+   "name": "Inhumas",
+   "values": {
+    "populationEstimate": 48360,
+    "censusPopulation": 48360,
+    "populationDensity": 709.7,
+    "gdpPerCapita": 54022,
+    "schoolAttendance": 95.5,
+    "occupiedPopulation": 32.9,
+    "formalAverageSalary": 3,
+    "adequateSanitation": 78.6,
+    "lowIncomePopulation": 28.1
+   }
+  },
+  "5211909": {
+   "ibgeCode": "5211909",
+   "name": "Itumbiara",
+   "values": {
+    "populationEstimate": 98671,
+    "censusPopulation": 98671,
+    "populationDensity": 768.7,
+    "gdpPerCapita": 52761,
+    "schoolAttendance": 94.8,
+    "occupiedPopulation": 35.5,
+    "formalAverageSalary": 2.9,
+    "adequateSanitation": 82.7,
+    "lowIncomePopulation": 24.8
+   }
+  },
+  "5212303": {
+   "ibgeCode": "5212303",
+   "name": "Jussara",
+   "values": {
+    "populationEstimate": 18386,
+    "censusPopulation": 18386,
+    "populationDensity": 637.7,
+    "gdpPerCapita": 46655,
+    "schoolAttendance": 98.5,
+    "occupiedPopulation": 37,
+    "formalAverageSalary": 3,
+    "adequateSanitation": 74.1,
+    "lowIncomePopulation": 27
+   }
+  },
+  "5212501": {
+   "ibgeCode": "5212501",
+   "name": "Luziânia",
+   "values": {
+    "populationEstimate": 176068,
+    "censusPopulation": 176068,
+    "populationDensity": 810.6,
+    "gdpPerCapita": 61980,
+    "schoolAttendance": 96.6,
+    "occupiedPopulation": 35.3,
+    "formalAverageSalary": 3.3,
+    "adequateSanitation": 81.9,
+    "lowIncomePopulation": 27.8
+   }
+  },
+  "5213103": {
+   "ibgeCode": "5213103",
+   "name": "Jataí",
+   "values": {
+    "populationEstimate": 109211,
+    "censusPopulation": 109211,
+    "populationDensity": 738.1,
+    "gdpPerCapita": 58924,
+    "schoolAttendance": 94.2,
+    "occupiedPopulation": 38.5,
+    "formalAverageSalary": 2.9,
+    "adequateSanitation": 77.2,
+    "lowIncomePopulation": 28.4
+   }
+  },
+  "5213509": {
+   "ibgeCode": "5213509",
+   "name": "Itaberaí",
+   "values": {
+    "populationEstimate": 39886,
+    "censusPopulation": 39886,
+    "populationDensity": 672,
+    "gdpPerCapita": 53186,
+    "schoolAttendance": 94.2,
+    "occupiedPopulation": 36.4,
+    "formalAverageSalary": 3.1,
+    "adequateSanitation": 78,
+    "lowIncomePopulation": 31.8
+   }
+  },
+  "5215009": {
+   "ibgeCode": "5215009",
+   "name": "Niquelândia",
+   "values": {
+    "populationEstimate": 42246,
+    "censusPopulation": 42246,
+    "populationDensity": 699.3,
+    "gdpPerCapita": 59273,
+    "schoolAttendance": 94.5,
+    "occupiedPopulation": 36.5,
+    "formalAverageSalary": 2.7,
+    "adequateSanitation": 78.2,
+    "lowIncomePopulation": 30.4
+   }
+  },
+  "5215306": {
+   "ibgeCode": "5215306",
+   "name": "Novo Gama",
+   "values": {
+    "populationEstimate": 97013,
+    "censusPopulation": 97013,
+    "populationDensity": 756.4,
+    "gdpPerCapita": 54791,
+    "schoolAttendance": 96.8,
+    "occupiedPopulation": 38.7,
+    "formalAverageSalary": 3.1,
+    "adequateSanitation": 77.2,
+    "lowIncomePopulation": 23.1
+   }
+  },
+  "5216809": {
+   "ibgeCode": "5216809",
+   "name": "Planaltina",
+   "values": {
+    "populationEstimate": 87540,
+    "censusPopulation": 87540,
+    "populationDensity": 736.3,
+    "gdpPerCapita": 50980,
+    "schoolAttendance": 94.7,
+    "occupiedPopulation": 36,
+    "formalAverageSalary": 3.1,
+    "adequateSanitation": 73.8,
+    "lowIncomePopulation": 29.7
+   }
+  },
+  "5217302": {
+   "ibgeCode": "5217302",
+   "name": "Piracanjuba",
+   "values": {
+    "populationEstimate": 26391,
+    "censusPopulation": 26391,
+    "populationDensity": 681.5,
+    "gdpPerCapita": 50439,
+    "schoolAttendance": 96.9,
+    "occupiedPopulation": 35.2,
+    "formalAverageSalary": 2.8,
+    "adequateSanitation": 71.3,
+    "lowIncomePopulation": 30.1
+   }
+  },
+  "5217609": {
+   "ibgeCode": "5217609",
+   "name": "Pirenópolis",
+   "values": {
+    "populationEstimate": 22066,
+    "censusPopulation": 22066,
+    "populationDensity": 664.3,
+    "gdpPerCapita": 52570,
+    "schoolAttendance": 98.3,
+    "occupiedPopulation": 36,
+    "formalAverageSalary": 3,
+    "adequateSanitation": 76.7,
+    "lowIncomePopulation": 28.4
+   }
+  },
+  "5218003": {
+   "ibgeCode": "5218003",
+   "name": "Quirinópolis",
+   "values": {
+    "populationEstimate": 40906,
+    "censusPopulation": 40906,
+    "populationDensity": 700.7,
+    "gdpPerCapita": 56944,
+    "schoolAttendance": 94.8,
+    "occupiedPopulation": 36,
+    "formalAverageSalary": 3,
+    "adequateSanitation": 80.8,
+    "lowIncomePopulation": 25.2
+   }
+  },
+  "5218508": {
+   "ibgeCode": "5218508",
+   "name": "Rialma",
+   "values": {
+    "populationEstimate": 10535,
+    "censusPopulation": 10535,
+    "populationDensity": 628.2,
+    "gdpPerCapita": 44495,
+    "schoolAttendance": 93.9,
+    "occupiedPopulation": 34.1,
+    "formalAverageSalary": 2.6,
+    "adequateSanitation": 74.9,
+    "lowIncomePopulation": 29.7
+   }
+  },
+  "5218805": {
+   "ibgeCode": "5218805",
+   "name": "Rio Verde",
+   "values": {
+    "populationEstimate": 218920,
+    "censusPopulation": 218920,
+    "populationDensity": 801.9,
+    "gdpPerCapita": 62650,
+    "schoolAttendance": 94,
+    "occupiedPopulation": 39.2,
+    "formalAverageSalary": 3.1,
+    "adequateSanitation": 84.9,
+    "lowIncomePopulation": 27.7
+   }
+  },
+  "5219002": {
+   "ibgeCode": "5219002",
+   "name": "Rubiataba",
+   "values": {
+    "populationEstimate": 18695,
+    "censusPopulation": 18695,
+    "populationDensity": 650.9,
+    "gdpPerCapita": 49433,
+    "schoolAttendance": 96.8,
+    "occupiedPopulation": 35.6,
+    "formalAverageSalary": 3,
+    "adequateSanitation": 73.3,
+    "lowIncomePopulation": 35.3
+   }
+  },
+  "5219100": {
+   "ibgeCode": "5219100",
+   "name": "Sanclerlândia",
+   "values": {
+    "populationEstimate": 8023,
+    "censusPopulation": 8023,
+    "populationDensity": 600,
+    "gdpPerCapita": 43016,
+    "schoolAttendance": 94.4,
+    "occupiedPopulation": 35.3,
+    "formalAverageSalary": 2.7,
+    "adequateSanitation": 72.4,
+    "lowIncomePopulation": 32.2
+   }
+  },
+  "5219308": {
+   "ibgeCode": "5219308",
+   "name": "Santo Antônio do Descoberto",
+   "values": {
+    "populationEstimate": 58767,
+    "censusPopulation": 58767,
+    "populationDensity": 716.5,
+    "gdpPerCapita": 49396,
+    "schoolAttendance": 95.8,
+    "occupiedPopulation": 37.1,
+    "formalAverageSalary": 3,
+    "adequateSanitation": 80.7,
+    "lowIncomePopulation": 30.6
+   }
+  },
+  "5219738": {
+   "ibgeCode": "5219738",
+   "name": "Senador Canedo",
+   "values": {
+    "populationEstimate": 114564,
+    "censusPopulation": 114564,
+    "populationDensity": 752.7,
+    "gdpPerCapita": 59287,
+    "schoolAttendance": 94.7,
+    "occupiedPopulation": 38.3,
+    "formalAverageSalary": 3.2,
+    "adequateSanitation": 76.3,
+    "lowIncomePopulation": 23.3
+   }
+  },
+  "5220108": {
+   "ibgeCode": "5220108",
+   "name": "São Domingos",
+   "values": {
+    "populationEstimate": 9876,
+    "censusPopulation": 9876,
+    "populationDensity": 608.7,
+    "gdpPerCapita": 51270,
+    "schoolAttendance": 97.5,
+    "occupiedPopulation": 34.6,
+    "formalAverageSalary": 3,
+    "adequateSanitation": 75,
+    "lowIncomePopulation": 28.6
+   }
+  },
+  "5220280": {
+   "ibgeCode": "5220280",
+   "name": "São João d'Aliança",
+   "values": {
+    "populationEstimate": 13439,
+    "censusPopulation": 13439,
+    "populationDensity": 633.3,
+    "gdpPerCapita": 51219,
+    "schoolAttendance": 95.1,
+    "occupiedPopulation": 35.9,
+    "formalAverageSalary": 2.5,
+    "adequateSanitation": 74.7,
+    "lowIncomePopulation": 34.4
+   }
+  },
+  "5220454": {
+   "ibgeCode": "5220454",
+   "name": "São Luís de Montes Belos",
+   "values": {
+    "populationEstimate": 31980,
+    "censusPopulation": 31980,
+    "populationDensity": 665.9,
+    "gdpPerCapita": 53850,
+    "schoolAttendance": 95.5,
+    "occupiedPopulation": 33.4,
+    "formalAverageSalary": 2.8,
+    "adequateSanitation": 73.3,
+    "lowIncomePopulation": 26.2
+   }
+  },
+  "5221007": {
+   "ibgeCode": "5221007",
+   "name": "Três Ranchos",
+   "values": {
+    "populationEstimate": 3206,
+    "censusPopulation": 3206,
+    "populationDensity": 522.3,
+    "gdpPerCapita": 46349,
+    "schoolAttendance": 94.1,
+    "occupiedPopulation": 29.3,
+    "formalAverageSalary": 2.9,
+    "adequateSanitation": 62.1,
+    "lowIncomePopulation": 33.8
+   }
+  },
+  "5221403": {
+   "ibgeCode": "5221403",
+   "name": "Trindade",
+   "values": {
+    "populationEstimate": 117652,
+    "censusPopulation": 117652,
+    "populationDensity": 748.3,
+    "gdpPerCapita": 62412,
+    "schoolAttendance": 98.6,
+    "occupiedPopulation": 37.8,
+    "formalAverageSalary": 3.1,
+    "adequateSanitation": 79.7,
+    "lowIncomePopulation": 27.1
+   }
+  },
+  "5221601": {
+   "ibgeCode": "5221601",
+   "name": "Uruaçu",
+   "values": {
+    "populationEstimate": 34317,
+    "censusPopulation": 34317,
+    "populationDensity": 692.6,
+    "gdpPerCapita": 52157,
+    "schoolAttendance": 93.6,
+    "occupiedPopulation": 37.6,
+    "formalAverageSalary": 2.9,
+    "adequateSanitation": 80.2,
+    "lowIncomePopulation": 27.4
+   }
+  }
+ }
+}

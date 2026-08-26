@@ -1,0 +1,18 @@
+{
+  "metadata": {
+    "state": "GO",
+    "municipalityCount": 2
+  },
+  "municipalities": {
+    "5200001": {
+      "ibgeCode": "5200001",
+      "tseCode": "90001",
+      "name": "Testelândia"
+    },
+    "5200002": {
+      "ibgeCode": "5200002",
+      "tseCode": "90002",
+      "name": "Vila Fixture"
+    }
+  }
+}

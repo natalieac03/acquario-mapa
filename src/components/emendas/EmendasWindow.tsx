@@ -1,0 +1,349 @@
+import { Landmark, LoaderCircle, X } from "lucide-react";
+import { useMemo, useState } from "react";
+import { RoscaComposicao } from "./RoscaComposicao";
+import {
+  type EmendaPartido,
+  JANELAS,
+  type JanelaId,
+  SEM_LEGENDA,
+  rotularPartido,
+  useEmendas,
+} from "../../hooks/useEmendas";
+
+/**
+ * Aba "Emendas": quanto o orçamento federal destinou ao estado, onde caiu e
+ * por qual legenda.
+ *
+ * A regra editorial desta tela, e o motivo de metade do código estar aqui:
+ * cerca de METADE do dinheiro não tem partido, e isso não é dado faltando.
+ * Emenda de bancada pertence à bancada inteira; de comissão, à comissão; de
+ * relator geral, a ninguém em particular. Um gráfico de partido que
+ * escondesse essa fatia mostraria uma soma que não bate com o total do
+ * estado, e num painel de campanha isso vira munição errada. Por isso as
+ * duas categorias aparecem na lista, com rótulo em português, e o cabeçalho
+ * declara a cobertura antes de qualquer número por legenda.
+ */
+
+const MOEDA = new Intl.NumberFormat("pt-BR", {
+  style: "currency",
+  currency: "BRL",
+  maximumFractionDigits: 0,
+});
+const NUMERO = new Intl.NumberFormat("pt-BR");
+
+function moeda(valor: number | null | undefined) {
+  // Ausência nunca vira zero: travessão, como no resto do painel.
+  return valor === null || valor === undefined ? "—" : MOEDA.format(Number(valor));
+}
+
+function porcentagem(parte: number, total: number) {
+  if (!total) return "—";
+  return `${((100 * Number(parte)) / Number(total)).toLocaleString("pt-BR", {
+    maximumFractionDigits: 1,
+  })}%`;
+}
+
+type Props = {
+  onClose: () => void;
+  /** Município selecionado no mapa, quando houver. */
+  municipioIbge?: string | null;
+  municipioNome?: string | null;
+};
+
+export function EmendasWindow({ onClose, municipioIbge = null, municipioNome }: Props) {
+  const [recorteMunicipal, setRecorteMunicipal] = useState(Boolean(municipioIbge));
+  const [janela, setJanela] = useState<JanelaId>("2018");
+  const ibge = recorteMunicipal ? municipioIbge : null;
+  const anoMin = JANELAS.find((item) => item.id === janela)?.anoMin ?? 2018;
+  const { carregando, erro, resumo, municipios, partidos, parlamentares } =
+    useEmendas(ibge, anoMin);
+
+  const totalDoRecorte = useMemo(
+    () => partidos.reduce((soma, item) => soma + Number(item.valor_emendas), 0),
+    [partidos],
+  );
+
+  const maiorValorMunicipio = municipios[0]?.valor_emendas ?? 0;
+
+  if (carregando) {
+    return (
+      <div className="stats-window stats-window--loading" role="status" aria-live="polite">
+        <LoaderCircle className="spin" size={18} />
+        Carregando emendas parlamentares…
+      </div>
+    );
+  }
+
+  return (
+    <div className="stats-window" role="dialog" aria-label="Emendas parlamentares">
+      <header className="stats-window__header">
+        <div className="stats-window__title">
+          <Landmark size={18} aria-hidden />
+          <div>
+            <strong>Emendas parlamentares</strong>
+            <span>
+              {resumo?.primeiro_ano && resumo?.ultimo_ano
+                ? `Transferegov · ${resumo.primeiro_ano} a ${resumo.ultimo_ano}`
+                : "Transferegov"}
+            </span>
+          </div>
+        </div>
+        <button type="button" onClick={onClose} aria-label="Fechar">
+          <X size={18} aria-hidden />
+        </button>
+      </header>
+
+      {/*
+        O seletor fica no topo, antes de qualquer número: a janela temporal
+        muda TODOS os valores da tela, então precisa estar visível junto deles
+        e não escondida no fim. "Série completa" alcança 2010.
+      */}
+      <div className="emendas-janela" role="group" aria-label="Período">
+        {JANELAS.map((item) => (
+          <button
+            key={item.id}
+            type="button"
+            className={janela === item.id ? "is-active" : ""}
+            onClick={() => setJanela(item.id)}
+            aria-pressed={janela === item.id}
+          >
+            {item.rotulo}
+          </button>
+        ))}
+      </div>
+
+      {erro && (
+        <p className="stats-window__erro" role="alert">
+          {erro}
+        </p>
+      )}
+
+      {resumo && (
+        <>
+          <section className="emendas-totais">
+            <article>
+              <span>Total destinado ao estado</span>
+              <strong>{moeda(resumo.valor_total)}</strong>
+              <small>
+                {NUMERO.format(resumo.quantidade_emendas)} emendas ·{" "}
+                {NUMERO.format(resumo.municipios_alcancados)} municípios
+              </small>
+            </article>
+            <article>
+              <span>Com partido identificado</span>
+              <strong>{moeda(resumo.valor_com_partido)}</strong>
+              <small>{porcentagem(resumo.valor_com_partido, resumo.valor_total)} do total</small>
+            </article>
+            <article>
+              <span>Sem partido atribuível</span>
+              <strong>{moeda(resumo.valor_sem_partido_atribuivel)}</strong>
+              <small>bancada, comissão e relator geral</small>
+            </article>
+          </section>
+
+          {/*
+            O aviso é parte do dado, não decoração: enquanto a revisão do
+            mapeamento parlamentar→partido não avança, a fatia sem legenda
+            domina o gráfico. Esconder isso daria a impressão de que os
+            partidos listados explicam o estado inteiro.
+          */}
+          <p className="emendas-cobertura">
+            {resumo.valor_nao_identificado > 0 && (
+              <>
+                {moeda(resumo.valor_nao_identificado)} (
+                {porcentagem(resumo.valor_nao_identificado, resumo.valor_total)}) são de
+                emendas individuais ainda sem correspondência confirmada no cadastro do
+                TSE.{" "}
+              </>
+            )}
+            {resumo.valor_atribuido_sem_revisao > 0 && (
+              <>
+                {moeda(resumo.valor_atribuido_sem_revisao)} foram atribuídos
+                automaticamente e aguardam revisão.
+              </>
+            )}
+          </p>
+        </>
+      )}
+
+      {municipioIbge && !erro && (
+        <div className="emendas-recorte">
+          <button
+            type="button"
+            className={recorteMunicipal ? "is-active" : ""}
+            onClick={() => setRecorteMunicipal(true)}
+          >
+            {municipioNome ?? "Município selecionado"}
+          </button>
+          <button
+            type="button"
+            className={recorteMunicipal ? "" : "is-active"}
+            onClick={() => setRecorteMunicipal(false)}
+          >
+            Estado inteiro
+          </button>
+        </div>
+      )}
+
+      {!erro && (
+      <>
+      <section className="emendas-secao">
+        <h3>
+          Por partido{" "}
+          {recorteMunicipal && municipioNome ? `· ${municipioNome}` : "· estado"}
+        </h3>
+        <RoscaComposicao
+          colorirPorPartido
+          fatias={partidos.map((item) => ({
+            chave: item.partido,
+            rotulo: rotularPartido(item.partido),
+            valor: Number(item.valor_emendas),
+            neutra: SEM_LEGENDA.has(item.partido),
+          }))}
+        />
+        <ol className="emendas-barras">
+          {partidos.map((item: EmendaPartido) => (
+            <li
+              key={item.partido}
+              className={SEM_LEGENDA.has(item.partido) ? "is-sem-legenda" : ""}
+            >
+              <span className="emendas-barras__rotulo">{rotularPartido(item.partido)}</span>
+              <span
+                className="emendas-barras__trilho"
+                aria-hidden
+                style={{
+                  // Proporção dentro do recorte exibido, não do estado: o
+                  // denominador precisa ser o mesmo que a lista soma.
+                  ["--fatia" as string]: `${
+                    totalDoRecorte
+                      ? (100 * Number(item.valor_emendas)) / totalDoRecorte
+                      : 0
+                  }%`,
+                }}
+              />
+              <span className="emendas-barras__valor">
+                {moeda(item.valor_emendas)}
+                <small>{porcentagem(item.valor_emendas, totalDoRecorte)}</small>
+              </span>
+            </li>
+          ))}
+        </ol>
+      </section>
+
+      <section className="emendas-secao">
+        <h3>Municípios que mais receberam</h3>
+        {/* Os oito maiores mais um agregado: uma rosca com 246 fatias não é
+            um gráfico, é ruído. O "demais municípios" existe para a soma
+            continuar fechando com o total do estado. */}
+        <RoscaComposicao
+          maximoNaLegenda={9}
+          fatias={[
+            ...municipios.slice(0, 8).map((item) => ({
+              chave: item.cod_municipio_ibge,
+              rotulo: item.municipio_proponente,
+              valor: Number(item.valor_emendas),
+            })),
+            ...(municipios.length > 8
+              ? [
+                  {
+                    chave: "demais",
+                    rotulo: `Demais ${municipios.length - 8} municípios`,
+                    valor: municipios
+                      .slice(8)
+                      .reduce((soma, item) => soma + Number(item.valor_emendas), 0),
+                    neutra: true,
+                  },
+                ]
+              : []),
+          ]}
+        />
+        <ol className="emendas-ranking">
+          {municipios.slice(0, 25).map((item, indice) => (
+            <li key={item.cod_municipio_ibge}>
+              <span className="emendas-ranking__posicao">{indice + 1}</span>
+              <span className="emendas-ranking__nome">{item.municipio_proponente}</span>
+              <span
+                className="emendas-ranking__trilho"
+                aria-hidden
+                style={{
+                  ["--fatia" as string]: `${
+                    maiorValorMunicipio
+                      ? (100 * Number(item.valor_emendas)) / Number(maiorValorMunicipio)
+                      : 0
+                  }%`,
+                }}
+              />
+              <span className="emendas-ranking__valor">
+                {moeda(item.valor_emendas)}
+                <small>{NUMERO.format(item.quantidade_emendas)} emendas</small>
+              </span>
+            </li>
+          ))}
+        </ol>
+      </section>
+
+      <section className="emendas-secao">
+        <h3>
+          Parlamentares{" "}
+          {recorteMunicipal && municipioNome ? `· ${municipioNome}` : "· estado"}
+        </h3>
+        <RoscaComposicao
+          maximoNaLegenda={9}
+          fatias={[
+            ...parlamentares.slice(0, 8).map((item) => ({
+              chave: item.nome_parlamentar ?? "sem-nome",
+              rotulo: item.nome_parlamentar ?? "Não informado",
+              valor: Number(item.valor_emendas),
+            })),
+            ...(parlamentares.length > 8
+              ? [
+                  {
+                    chave: "demais-parlamentares",
+                    rotulo: `Demais ${parlamentares.length - 8}`,
+                    valor: parlamentares
+                      .slice(8)
+                      .reduce((soma, item) => soma + Number(item.valor_emendas), 0),
+                    neutra: true,
+                  },
+                ]
+              : []),
+          ]}
+        />
+        <table className="emendas-tabela">
+          <thead>
+            <tr>
+              <th scope="col">Parlamentar</th>
+              <th scope="col">Partido</th>
+              <th scope="col">Emendas</th>
+              <th scope="col">Valor</th>
+            </tr>
+          </thead>
+          <tbody>
+            {parlamentares.map((item) => (
+              <tr key={`${item.nome_parlamentar}-${item.tipo_parlamentar}`}>
+                <td>{item.nome_parlamentar ?? "Não informado"}</td>
+                <td className={SEM_LEGENDA.has(item.partido) ? "is-sem-legenda" : ""}>
+                  {rotularPartido(item.partido)}
+                  {item.origem_do_partido === "automatico" && (
+                    <small title="Atribuição automática, ainda sem revisão"> · não revisado</small>
+                  )}
+                </td>
+                <td>{NUMERO.format(item.quantidade_emendas)}</td>
+                <td>{moeda(item.valor_emendas)}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </section>
+
+      </>
+      )}
+
+      <footer className="emendas-rodape">
+        Fonte: Transferegov (SICONV), emendas vinculadas a propostas de proponentes do
+        estado. O recorte territorial é por município DO PROPONENTE, não pelo local de
+        execução da obra.
+      </footer>
+    </div>
+  );
+}

@@ -1,0 +1,530 @@
+"""Gera os arquivos de identidade da instalação a partir de campanha.conf.
+
+Existe porque a identidade (estado + candidatura) precisa viver em várias
+linguagens ao mesmo tempo — TypeScript no frontend, Python no ETL, Python de
+novo no backend (que no Railway é container separado e não enxerga scripts/),
+JSON no contrato do agente e HTML no título da página. Manter isso em
+concordância à mão foi a origem de vários bugs silenciosos nesta base.
+
+DUAS CORREÇÕES QUE ESTA VERSÃO CARREGA
+--------------------------------------
+1. O gerador anterior emitia um formato que o código NÃO importava
+   (`primeiroNome`/`tratamento`/`cargoPretendido` contra os
+   `nomeTratamento`/`rotuloAba` que os componentes de fato usam) e exigia
+   chaves que o campanha.conf não tinha. Ou seja: não rodava, e se rodasse
+   quebrava o build. Os templates abaixo emitem exatamente o que o código
+   consome — o código é a verdade, o gerador serve a ele.
+
+2. Ele cobria cinco arquivos. Sobravam dezenas com a marca da campanha
+   anterior escrita à mão, incluindo o `index.html`, que é o TÍTULO DA ABA DO
+   NAVEGADOR: a instalação nova abria com a marca da instalação velha. Agora
+   os arquivos com marca visível também são gerados.
+
+Uso (normalmente via `bash aplicar_campanha.sh` na raiz):
+
+    python3 scripts/aplicar_campanha.py [--conferir]
+
+--conferir não escreve: compara e sai 1 se divergir. Serve para o CI acusar
+que alguém editou um arquivo gerado à mão.
+"""
+
+from __future__ import annotations
+
+import argparse
+import json
+import re
+import shlex
+import sys
+from pathlib import Path
+
+RAIZ = Path(__file__).resolve().parent.parent
+CONF = RAIZ / "campanha.conf"
+
+AVISO_TS = """/**
+ * ARQUIVO GERADO por scripts/aplicar_campanha.sh a partir do campanha.conf.
+ * NÃO EDITE À MÃO: a próxima aplicação sobrescreve. Para mudar qualquer
+ * valor, edite o campanha.conf e rode o aplicador de novo.
+ */
+"""
+
+AVISO_PY = '''"""ARQUIVO GERADO por scripts/aplicar_campanha.py a partir do campanha.conf.
+
+NAO EDITE A MAO: a proxima aplicacao sobrescreve.
+"""
+'''
+
+OBRIGATORIAS = [
+    "ESTADO_UF", "ESTADO_NOME", "ESTADO_CODIGO_IBGE", "ESTADO_MUNICIPIOS",
+    "ESTADO_CAPITAL_NOME", "ESTADO_CAPITAL_IBGE",
+    "ESTADO_CENTRO_LAT", "ESTADO_CENTRO_LNG",
+    "ESTADO_LIMITE_NORTE", "ESTADO_LIMITE_SUL",
+    "ESTADO_LIMITE_OESTE", "ESTADO_LIMITE_LESTE",
+    "ESTADO_CEP_PREFIXO", "ESTADO_CEP_FAIXAS",
+    "CANDIDATA_NOME_COMPLETO", "CANDIDATA_NOME_TRATAMENTO", "CANDIDATA_MARCA",
+    "CANDIDATA_ROTULO_ABA", "CANDIDATA_PARTIDO", "CANDIDATA_GENERO",
+    "CANDIDATA_NOME_TSE", "CANDIDATA_PARTIDO_TSE", "CANDIDATA_ANOS",
+    "CANDIDATA_SNAPSHOT",
+]
+
+#: Flexões por gênero. Uma tabela, não ternários espalhados: quando a
+#: instalação troca de F para M, tudo vira junto ou nada vira.
+FLEXOES = {
+    "F": {
+        "ela": "ela", "dela": "dela", "nela": "nela",
+        "na": "na", "pela": "pela", "aCandidata": "a candidata",
+    },
+    "M": {
+        "ela": "ele", "dela": "dele", "nela": "nele",
+        "na": "no", "pela": "pelo", "aCandidata": "o candidato",
+    },
+}
+
+#: Variantes de marca de TODAS as instalações conhecidas, mapeadas para a
+#: chave do conf que carrega o valor NOVO correspondente. O mapeamento é por
+#: variante — nome completo vira nome completo, tratamento vira tratamento,
+#: marca vira marca — porque uma substituição achatada ("qualquer variante ->
+#: MARCA") é com perda: "Dra. Adriana Accorsi" virava "Dra. EDWARD" na ida e
+#: "Dra. ACCORSI" na volta, degradando o texto a cada troca de instalação.
+#: Ordem importa: variantes mais longas primeiro, para o nome completo não
+#: ser parcialmente consumido pelo tratamento ou pela marca.
+#: Acrescente as variantes ao criar uma instalação nova, senão a seguinte
+#: herda a marca desta.
+MARCAS_CONHECIDAS: list[tuple[str, str]] = [
+    (r"\bDra\. Adriana Accorsi\b", "CANDIDATA_NOME_COMPLETO"),
+    (r"\bAdriana Accorsi\b", "CANDIDATA_NOME_COMPLETO"),
+    (r"\bDra\. Adriana\b", "CANDIDATA_NOME_TRATAMENTO"),
+    (r"\bACCORSI\b", "CANDIDATA_MARCA"),
+    (r"\bProfessor Edward Madureira\b", "CANDIDATA_NOME_COMPLETO"),
+    (r"\bEdward Madureira\b", "CANDIDATA_NOME_COMPLETO"),
+    (r"\bProfessor Edward\b", "CANDIDATA_NOME_TRATAMENTO"),
+    (r"\bEDWARD\b", "CANDIDATA_MARCA"),
+    (r"\bPaulo Pimenta\b", "CANDIDATA_NOME_COMPLETO"),
+    (r"\bPIMENTA\b", "CANDIDATA_MARCA"),
+]
+
+
+def carregar_conf() -> dict[str, str]:
+    """Lê campanha.conf como KEY=valor, respeitando aspas de shell."""
+    if not CONF.is_file():
+        sys.exit(f"ERRO: {CONF} não encontrado.")
+
+    conf: dict[str, str] = {}
+    for numero, linha in enumerate(CONF.read_text(encoding="utf-8").splitlines(), 1):
+        crua = linha.strip()
+        if not crua or crua.startswith("#"):
+            continue
+        if "=" not in crua:
+            sys.exit(f"ERRO: campanha.conf linha {numero}: esperava KEY=valor.")
+        chave, valor = crua.split("=", 1)
+        try:
+            partes = shlex.split(valor, comments=True)
+        except ValueError as erro:
+            sys.exit(f"ERRO: campanha.conf linha {numero}: {erro}")
+        conf[chave.strip()] = partes[0] if partes else ""
+
+    faltando = [c for c in OBRIGATORIAS if c not in conf]
+    if faltando:
+        sys.exit("ERRO: faltam chaves em campanha.conf: " + ", ".join(faltando))
+
+    validar(conf)
+    return conf
+
+
+def validar(conf: dict[str, str]) -> None:
+    """Recusa valores que gerariam bug silencioso lá na frente.
+
+    Cada regra corresponde a um bug que já aconteceu neste projeto: contagem
+    de municípios de outro estado reprovando base correta, código IBGE de
+    outra capital deixando a seção de bairros vazia, validador de CEP
+    recusando todo CEP do estado certo. Nenhum deles dava erro de build.
+    """
+    erros: list[str] = []
+
+    if not re.fullmatch(r"[A-Z]{2}", conf["ESTADO_UF"]):
+        erros.append("ESTADO_UF precisa ser a sigla de 2 letras maiúsculas (ex.: GO).")
+
+    if not re.fullmatch(r"\d{2}", conf["ESTADO_CODIGO_IBGE"]):
+        erros.append("ESTADO_CODIGO_IBGE precisa ter 2 dígitos (ex.: 52 para GO).")
+
+    if not conf["ESTADO_MUNICIPIOS"].isdigit() or int(conf["ESTADO_MUNICIPIOS"]) <= 0:
+        erros.append("ESTADO_MUNICIPIOS precisa ser um inteiro positivo.")
+
+    capital = conf["ESTADO_CAPITAL_IBGE"]
+    if not re.fullmatch(r"\d{7}", capital):
+        erros.append("ESTADO_CAPITAL_IBGE precisa ter 7 dígitos (código municipal).")
+    elif not capital.startswith(conf["ESTADO_CODIGO_IBGE"]):
+        erros.append(
+            f"ESTADO_CAPITAL_IBGE ({capital}) não começa com o código do estado "
+            f"({conf['ESTADO_CODIGO_IBGE']}) — é a capital de outro estado. "
+            "Isso deixaria a seção de bairros vazia, sem erro na tela."
+        )
+
+    if conf["CANDIDATA_GENERO"] not in FLEXOES:
+        erros.append('CANDIDATA_GENERO precisa ser "F" ou "M".')
+
+    if not re.fullmatch(r"\d", conf["ESTADO_CEP_PREFIXO"]):
+        erros.append("ESTADO_CEP_PREFIXO precisa ser um único dígito.")
+
+    # As FAIXAS não são deriváveis do prefixo: GO, DF e TO dividem o mesmo
+    # dígito 7. O backend valida CEP de cadastro contra estas faixas — faixa
+    # de outro estado recusa TODO endereço válido, silenciosamente.
+    for faixa in conf["ESTADO_CEP_FAIXAS"].split():
+        m = re.fullmatch(r"(\d{8})-(\d{8})", faixa)
+        if not m:
+            erros.append(
+                f"ESTADO_CEP_FAIXAS: '{faixa}' inválida — use INICIO-FIM com "
+                "8 dígitos cada (ex.: 72800000-72999999), separadas por espaço."
+            )
+            continue
+        inicio, fim = int(m.group(1)), int(m.group(2))
+        if inicio >= fim:
+            erros.append(f"ESTADO_CEP_FAIXAS: '{faixa}' com início >= fim.")
+        if m.group(1)[0] != conf["ESTADO_CEP_PREFIXO"]:
+            erros.append(
+                f"ESTADO_CEP_FAIXAS: '{faixa}' não começa com o "
+                f"ESTADO_CEP_PREFIXO ({conf['ESTADO_CEP_PREFIXO']})."
+            )
+
+    for chave in ("ESTADO_CENTRO_LAT", "ESTADO_CENTRO_LNG", "ESTADO_LIMITE_NORTE",
+                  "ESTADO_LIMITE_SUL", "ESTADO_LIMITE_OESTE", "ESTADO_LIMITE_LESTE"):
+        try:
+            float(conf[chave])
+        except ValueError:
+            erros.append(f"{chave} precisa ser um número (ex.: -15.93).")
+
+    if not erros:
+        if float(conf["ESTADO_LIMITE_SUL"]) >= float(conf["ESTADO_LIMITE_NORTE"]):
+            erros.append("ESTADO_LIMITE_SUL precisa ser MENOR que ESTADO_LIMITE_NORTE.")
+        if float(conf["ESTADO_LIMITE_OESTE"]) >= float(conf["ESTADO_LIMITE_LESTE"]):
+            erros.append("ESTADO_LIMITE_OESTE precisa ser MENOR que ESTADO_LIMITE_LESTE.")
+
+    # O snapshot da candidatura é import estático do bundler: caminho errado
+    # não dá erro de runtime, dá aba de trajetória vazia.
+    if not conf["CANDIDATA_SNAPSHOT"].startswith("src/data/candidato/"):
+        erros.append("CANDIDATA_SNAPSHOT precisa estar em src/data/candidato/.")
+
+    if not re.fullmatch(r"[\d ]+", conf["CANDIDATA_ANOS"].strip()):
+        erros.append("CANDIDATA_ANOS: anos separados por espaço (ex.: 2018 2022).")
+
+    if erros:
+        sys.exit("ERRO em campanha.conf:\n  - " + "\n  - ".join(erros))
+
+
+def ts(valor: str) -> str:
+    return '"' + valor.replace("\\", "\\\\").replace('"', '\\"') + '"'
+
+
+py = ts  # o mesmo escape serve para as duas linguagens
+
+
+# ---------------------------------------------------------------- templates --
+
+def gerar_estado_ts(c: dict[str, str]) -> str:
+    return f"""{AVISO_TS}
+/**
+ * Fonte única da verdade sobre "que estado é este".
+ */
+export const ESTADO = {{
+  /** Sigla usada pelo TSE e pelo IBGE nas URLs e nos arquivos de dados. */
+  uf: {ts(c["ESTADO_UF"])},
+  nome: {ts(c["ESTADO_NOME"])},
+  /** Código numérico do IBGE. Todo código municipal do estado começa com ele. */
+  codigoIbge: {ts(c["ESTADO_CODIGO_IBGE"])},
+  municipios: {int(c["ESTADO_MUNICIPIOS"])},
+  /** Centro aproximado para o enquadramento inicial do mapa. */
+  centro: {{ lat: {float(c["ESTADO_CENTRO_LAT"])}, lng: {float(c["ESTADO_CENTRO_LNG"])} }},
+  /** Retângulo que contém o estado, com folga; restringe a navegação do mapa. */
+  limites: {{
+    north: {float(c["ESTADO_LIMITE_NORTE"])},
+    south: {float(c["ESTADO_LIMITE_SUL"])},
+    west: {float(c["ESTADO_LIMITE_OESTE"])},
+    east: {float(c["ESTADO_LIMITE_LESTE"])},
+  }},
+  /** Capital: usada como exemplo em textos de interface e sugestões do agente. */
+  capital: {{ nome: {ts(c["ESTADO_CAPITAL_NOME"])}, codigoIbge: {ts(c["ESTADO_CAPITAL_IBGE"])} }},
+  /** Primeiro dígito do CEP do estado; valida endereços na tela de cadastros. */
+  cepPrefixo: {ts(c["ESTADO_CEP_PREFIXO"])},
+}} as const;
+
+const parametrosMalha = new URLSearchParams({{
+  formato: "application/vnd.geo+json",
+  qualidade: "minima",
+  intrarregiao: "municipio",
+}});
+
+/** Malha municipal oficial, buscada em runtime (não versionamos o GeoJSON). */
+export const URL_MALHA_MUNICIPAL =
+  `https://servicodados.ibge.gov.br/api/v3/malhas/estados/${{ESTADO.uf}}?${{parametrosMalha.toString()}}`;
+
+export const URL_MUNICIPIOS =
+  `https://servicodados.ibge.gov.br/api/v1/localidades/estados/${{ESTADO.uf}}/municipios`;
+"""
+
+
+def gerar_estado_backend(c: dict[str, str]) -> str:
+    r"""Backend consome um conjunto DIFERENTE do dos scripts.
+
+    Este template existe separado porque foi exatamente aqui que nasceu um
+    bug: o gerador emitia só CEP_PREFIXO e o app/schemas.py lê CEP_FAIXAS —
+    AttributeError em runtime na validação de cadastro, invisível para o
+    tsc. O template agora espelha o que `grep "estado\."` encontra no app.
+    """
+    faixas = ",\n    ".join(
+        f"({int(a):_}, {int(b):_})"
+        for a, b in (f.split("-") for f in c["ESTADO_CEP_FAIXAS"].split())
+    )
+    return f'''{AVISO_PY}
+# Espelha src/config/estado.ts para o backend (container separado, sem src/).
+
+from __future__ import annotations
+
+from typing import Final
+
+UF: Final[str] = {py(c["ESTADO_UF"])}
+NOME: Final[str] = {py(c["ESTADO_NOME"])}
+MUNICIPIOS: Final[int] = {int(c["ESTADO_MUNICIPIOS"])}
+CAPITAL_NOME: Final[str] = {py(c["ESTADO_CAPITAL_NOME"])}
+
+# Faixas de CEP do estado (validação de endereço nos cadastros). NÃO são
+# deriváveis do prefixo: GO, DF e TO dividem o dígito 7.
+CEP_FAIXAS: Final[tuple[tuple[int, int], ...]] = (
+    {faixas},
+)
+
+# Retângulo do estado — sanidade de coordenadas em geocodificação.
+LATITUDE_MIN: Final[float] = {float(c["ESTADO_LIMITE_SUL"])}
+LATITUDE_MAX: Final[float] = {float(c["ESTADO_LIMITE_NORTE"])}
+LONGITUDE_MIN: Final[float] = {float(c["ESTADO_LIMITE_OESTE"])}
+LONGITUDE_MAX: Final[float] = {float(c["ESTADO_LIMITE_LESTE"])}
+'''
+
+
+def gerar_estado_py(c: dict[str, str], nota: str) -> str:
+    return f'''{AVISO_PY}
+{nota}
+
+from __future__ import annotations
+
+from typing import Final
+
+UF: Final[str] = {py(c["ESTADO_UF"])}
+NOME: Final[str] = {py(c["ESTADO_NOME"])}
+CODIGO_IBGE: Final[str] = {py(c["ESTADO_CODIGO_IBGE"])}
+MUNICIPIOS: Final[int] = {int(c["ESTADO_MUNICIPIOS"])}
+CAPITAL_NOME: Final[str] = {py(c["ESTADO_CAPITAL_NOME"])}
+CAPITAL_IBGE: Final[str] = {py(c["ESTADO_CAPITAL_IBGE"])}
+CEP_PREFIXO: Final[str] = {py(c["ESTADO_CEP_PREFIXO"])}
+LIMITE_NORTE: Final[float] = {float(c["ESTADO_LIMITE_NORTE"])}
+LIMITE_SUL: Final[float] = {float(c["ESTADO_LIMITE_SUL"])}
+LIMITE_OESTE: Final[float] = {float(c["ESTADO_LIMITE_OESTE"])}
+LIMITE_LESTE: Final[float] = {float(c["ESTADO_LIMITE_LESTE"])}
+'''
+
+
+def gerar_candidata_ts(c: dict[str, str]) -> str:
+    f = FLEXOES[c["CANDIDATA_GENERO"]]
+    return f"""{AVISO_TS}
+/**
+ * Identidade da candidatura atendida por esta instalação — fonte única da
+ * verdade sobre "quem é a candidatura", no mesmo papel que
+ * `config/estado.ts` cumpre para "que estado é este".
+ */
+
+export const CANDIDATA = {{
+  /** Nome como aparece em texto corrido e em cabeçalho de janela. */
+  nomeCompleto: {ts(c["CANDIDATA_NOME_COMPLETO"])},
+  /** Forma de tratamento curta para frases de interface. */
+  nomeTratamento: {ts(c["CANDIDATA_NOME_TRATAMENTO"])},
+  /** Marca em caixa alta: aba do navegador, tela de carregamento, cabeçalho. */
+  nomeAba: {ts(c["CANDIDATA_MARCA"])},
+  /** Rótulo curto da aba do painel do mapa. */
+  rotuloAba: {ts(c["CANDIDATA_ROTULO_ABA"])},
+  partido: {ts(c["CANDIDATA_PARTIDO"])},
+  /** "F" | "M": flexiona rótulos de cargo e de resultado. O tipo fica
+   * alargado de propósito: com `as const` puro, o literal ("F" OU "M")
+   * transformava a comparação com o outro valor em erro de compilação —
+   * um bug que só aparecia na primeira instalação masculina. */
+  genero: {ts(c["CANDIDATA_GENERO"])} as "F" | "M",
+}} as const;
+
+/**
+ * Flexões prontas para prosa de interface. Geradas aqui — em vez de ternário
+ * por componente — para a flexão morar num lugar só e ser a mesma do
+ * contrato do agente, que sai deste mesmo conf.
+ */
+export const FLEXAO = {{
+  ela: {ts(f["ela"])},
+  dela: {ts(f["dela"])},
+  nela: {ts(f["nela"])},
+  /** "na"/"no": "quem vota <na> <tratamento>". */
+  na: {ts(f["na"])},
+  /** "pela"/"pelo": "disputada <pela> candidatura". */
+  pela: {ts(f["pela"])},
+  aCandidata: {ts(f["aCandidata"])},
+}} as const;
+"""
+
+
+def gerar_candidata_py(c: dict[str, str]) -> str:
+    f = FLEXOES[c["CANDIDATA_GENERO"]]
+    return f'''{AVISO_PY}
+# Espelha src/config/candidata.ts para o runtime Python — a API e o prompt do
+# agente leem daqui, porque no deploy o backend sobe sem acesso a src/.
+
+from __future__ import annotations
+
+from typing import Final
+
+NOME_COMPLETO: Final[str] = {py(c["CANDIDATA_NOME_COMPLETO"])}
+NOME_TRATAMENTO: Final[str] = {py(c["CANDIDATA_NOME_TRATAMENTO"])}
+MARCA: Final[str] = {py(c["CANDIDATA_MARCA"])}
+PARTIDO: Final[str] = {py(c["CANDIDATA_PARTIDO"])}
+GENERO: Final[str] = {py(c["CANDIDATA_GENERO"])}
+
+# Flexoes de genero para prosa gerada no backend (prompt do agente).
+ELA: Final[str] = {py(f["ela"])}
+DELA: Final[str] = {py(f["dela"])}
+NELA: Final[str] = {py(f["nela"])}
+'''
+
+
+def _trocar_marca(texto: str, c: dict[str, str]) -> str:
+    """Substituição em PASSADA ÚNICA, nunca em cascata.
+
+    Aplicar os padrões em sequência reintroduzia o bug de acumulação: o
+    padrão "Edward Madureira" casava DENTRO do "Professor Edward Madureira"
+    que o padrão anterior tinha acabado de escrever, e cada aplicação do
+    gerador acrescentava um "Professor " ao texto. Com o regex combinado,
+    cada trecho do texto é visitado uma vez só; a alternativa vencedora é a
+    primeira da lista (mais longa primeiro), e o resultado nunca volta a ser
+    examinado. Aplicar duas vezes produz o mesmo texto — propriedade que o
+    --conferir exige.
+    """
+    combinado = re.compile("|".join(f"(?:{padrao})" for padrao, _ in MARCAS_CONHECIDAS))
+
+    def substituir(m: re.Match[str]) -> str:
+        trecho = m.group(0)
+        for padrao, chave in MARCAS_CONHECIDAS:
+            if re.fullmatch(padrao, trecho):
+                return c[chave]
+        return trecho  # inalcançável: o combinado só casa o que a lista casa
+
+    return combinado.sub(substituir, texto)
+
+
+def gerar_index_html(c: dict[str, str], atual: str) -> str:
+    """Reescreve APENAS <title> e a meta description.
+
+    Regenerar o HTML inteiro exigiria o gerador conhecer a árvore de scripts
+    do Vite — acoplamento errado. Substituição cirúrgica: o resto do arquivo
+    segue editável à mão, como deve ser.
+    """
+    marca = c["CANDIDATA_MARCA"]
+    descricao = (
+        f"{marca} — mapa de inteligência territorial do eleitorado "
+        f"de {c['ESTADO_NOME']}."
+    )
+    saida = re.sub(
+        r"<title>.*?</title>",
+        f"<title>{marca} · Inteligência territorial</title>",
+        atual,
+        flags=re.DOTALL,
+    )
+    return re.sub(
+        r'(<meta\s+name="description"\s+content=\s*)"[^"]*"',
+        lambda m: f'{m.group(1)}"{descricao}"',
+        saida,
+        flags=re.DOTALL,
+    )
+
+
+def gerar_caddyfile(c: dict[str, str], atual: str) -> str:
+    """Só o comentário-cabeçalho, que é onde a marca aparece."""
+    return _trocar_marca(atual, c)
+
+
+def gerar_agent_tools(c: dict[str, str], atual: str) -> str:
+    """Troca a marca nas descrições do contrato de ferramentas do agente.
+
+    Reescreve preservando estrutura e ordem: o agente valida contra este
+    arquivo, e reordenar chaves viraria diff gigante a cada aplicação.
+    """
+    try:
+        dados = json.loads(atual)
+    except json.JSONDecodeError:
+        return atual
+
+    def trocar(valor):
+        if isinstance(valor, str):
+            return _trocar_marca(valor, c)
+        if isinstance(valor, list):
+            return [trocar(item) for item in valor]
+        if isinstance(valor, dict):
+            return {chave: trocar(item) for chave, item in valor.items()}
+        return valor
+
+    return json.dumps(trocar(dados), ensure_ascii=False, indent=2) + "\n"
+
+
+# ------------------------------------------------------------------- escrita --
+
+def alvos(c: dict[str, str]) -> list[tuple[Path, str]]:
+    """(caminho, conteúdo) de tudo que este script controla."""
+    lista: list[tuple[Path, str]] = [
+        (RAIZ / "src/config/estado.ts", gerar_estado_ts(c)),
+        (
+            RAIZ / "scripts/estado.py",
+            gerar_estado_py(c, "# Espelha src/config/estado.ts para os scripts de ETL."),
+        ),
+        (RAIZ / "backend/app/estado.py", gerar_estado_backend(c)),
+        (RAIZ / "src/config/candidata.ts", gerar_candidata_ts(c)),
+        (RAIZ / "backend/app/candidata.py", gerar_candidata_py(c)),
+    ]
+
+    # Arquivos com marca VISÍVEL que antes ficavam escritos à mão — é onde a
+    # instalação nova herdava o nome da anterior.
+    for caminho, funcao in (
+        (RAIZ / "index.html", gerar_index_html),
+        (RAIZ / "Caddyfile", gerar_caddyfile),
+        (RAIZ / "Caddyfile.railway", gerar_caddyfile),
+        (RAIZ / "shared/agent-tools.json", gerar_agent_tools),
+        (RAIZ / "backend/data/agent-tools.json", gerar_agent_tools),
+    ):
+        if caminho.is_file():
+            lista.append((caminho, funcao(c, caminho.read_text(encoding="utf-8"))))
+
+    return lista
+
+
+def main() -> int:
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--conferir", action="store_true")
+    args = parser.parse_args()
+
+    conf = carregar_conf()
+    divergentes: list[Path] = []
+
+    for caminho, conteudo in alvos(conf):
+        atual = caminho.read_text(encoding="utf-8") if caminho.is_file() else None
+        if atual == conteudo:
+            continue
+        if args.conferir:
+            divergentes.append(caminho)
+            continue
+        caminho.parent.mkdir(parents=True, exist_ok=True)
+        caminho.write_text(conteudo, encoding="utf-8")
+        print(f"  escrito {caminho.relative_to(RAIZ)}")
+
+    if args.conferir and divergentes:
+        print("Arquivos gerados divergem de campanha.conf:", file=sys.stderr)
+        for caminho in divergentes:
+            print(f"  - {caminho.relative_to(RAIZ)}", file=sys.stderr)
+        print("Rode: bash aplicar_campanha.sh", file=sys.stderr)
+        return 1
+
+    print("OK: tudo em dia." if args.conferir else "OK: identidade aplicada.")
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())
