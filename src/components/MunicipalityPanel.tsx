@@ -2,7 +2,6 @@ import { CANDIDATA } from "../config/campanha.ts";
 import {
   BadgeDollarSign,
   BarChart3,
-  Compass,
   GitCompareArrows,
   LayoutDashboard,
   PanelRightOpen,
@@ -238,7 +237,6 @@ const tabs: SidebarTabDefinition[] = [
   { id: "ads", label: "Anúncios", icon: BadgeDollarSign },
   { id: "social", label: "Redes", icon: Share2 },
   { id: "spectrum", label: "Espectro", icon: Scale },
-  { id: "oportunidades", label: "Oportunidades", icon: Compass },
   { id: "emendas", label: "Emendas", icon: Landmark },
   { id: "polling", label: "Locais", icon: School },
   { id: "selection", label: "Seleção", icon: ScanLine },
