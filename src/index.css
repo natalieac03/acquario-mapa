@@ -4487,7 +4487,7 @@ select:focus-visible {
 }
 
 /* ==========================================================================
-   Aba Trajetória ("Pimenta"): trajetória nominal da candidatura em foco.
+   Aba Trajetória ("Accorsi"): trajetória nominal da candidata em foco.
    Cores de dado validadas contra o BRANCO com o validador da skill de dataviz:
    série única em #f0433b (3,8:1, marca >= 3:1) e, na comparação de bairros
    (antes/depois), rampa ordinal de 2 passos do MESMO tom, #ec8d85 (pleito
@@ -4977,7 +4977,7 @@ select:focus-visible {
   padding: 24px;
 }
 
-/* Estado vazio no tom da janela (vermelho, como o da aba da candidatura). */
+/* Estado vazio no tom da janela (vermelho, como o da aba da candidata). */
 .stats-empty-state {
   max-width: 420px;
   border-color: rgba(193, 18, 31, 0.3);
@@ -5806,7 +5806,7 @@ select:focus-visible {
 }
 
 /* =========================================================================
-   Cartão da candidatura no município clicado
+   Cartão da candidata no município clicado
    ========================================================================= */
 
 .candidate-municipio-section {
@@ -7129,3 +7129,89 @@ select:focus-visible {
 .emendas-aba__autor-nome { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .emendas-aba__autor-partido { font-size: 0.66rem; color: #857a74; }
 .emendas-aba__autor-valor { font-variant-numeric: tabular-nums; }
+
+/* ==========================================================================
+   Aba Oportunidades — leitura de mapa dos sete tipos de território.
+   A janela do ☰ segue sendo o lugar do método; aqui é onde e quantos.
+   ========================================================================== */
+
+.oportunidades-aba {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding: 14px 16px;
+  max-height: 100%;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+.oportunidades-aba__resumo,
+.oportunidades-aba__aviso {
+  margin: 0;
+  font-size: 0.78rem;
+  line-height: 1.45;
+  color: #6b615c;
+}
+.oportunidades-aba__aviso code { font-size: 0.72rem; }
+
+.oportunidades-aba__chips { display: flex; flex-wrap: wrap; gap: 6px; }
+.oportunidades-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 4px 9px;
+  border: 1px solid var(--linha, #e6e0dd);
+  border-radius: 999px;
+  background: transparent;
+  font-size: 0.72rem;
+  color: #857a74;
+  cursor: pointer;
+}
+.oportunidades-chip.is-active { background: #fff; color: #2f2a27; border-color: #cfc7c0; }
+.oportunidades-chip.is-static { cursor: default; opacity: 0.75; }
+.oportunidades-chip__cor { width: 10px; height: 10px; border-radius: 3px; flex: none; }
+.oportunidades-chip__contagem { font-variant-numeric: tabular-nums; color: #a9a09a; }
+
+.oportunidades-aba__grupo { display: flex; flex-direction: column; gap: 4px; }
+.oportunidades-aba__grupo h4 {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  margin: 6px 0 0;
+  font-size: 0.78rem;
+}
+.oportunidades-aba__pergunta { margin: 0; font-size: 0.7rem; color: #a9a09a; }
+.oportunidades-aba__lista {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+}
+.oportunidades-aba__lista button {
+  padding: 3px 8px;
+  border: 1px solid var(--linha, #e6e0dd);
+  border-radius: 6px;
+  background: transparent;
+  font-size: 0.72rem;
+  cursor: pointer;
+}
+.oportunidades-aba__lista button:hover { background: #f5f1ee; }
+
+.oportunidades-aba__rodape { margin-top: 4px; }
+.oportunidades-aba__metodo {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 5px 10px;
+  border: 1px solid var(--linha, #e6e0dd);
+  border-radius: 8px;
+  background: transparent;
+  font-size: 0.72rem;
+  color: #6b615c;
+  cursor: pointer;
+}
+.oportunidades-aba__metodo:hover { background: #f5f1ee; color: #2f2a27; }
+
+/* Legenda flutuante da camada: tipo desligado fica esmaecido, não some. */
+.emendas-legenda__faixa.is-off { opacity: 0.4; }

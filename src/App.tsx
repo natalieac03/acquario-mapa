@@ -6,7 +6,7 @@ import { useAuth } from "./auth/context";
 import { LoginScreen } from "./components/auth/LoginScreen";
 import { UserMenu } from "./components/auth/UserMenu";
 import { CENTRO_DO_ESTADO, LIMITES_DO_ESTADO } from "./config/map";
-import { pedirAbrirAba } from "./utils/uiBus";
+import { assinarAbrirJanela, pedirAbrirAba } from "./utils/uiBus";
 
 /**
  * Lazy: a camada territorial arrasta mais de 1,4 MB de JSON e monta o dataset
@@ -54,6 +54,15 @@ export default function App() {
   // Cobre o app inteiro, então o estado mora aqui (as abas do painel vão pelo uiBus).
   const [estatisticasAbertas, setEstatisticasAbertas] = useState(false);
   const [oportunidadesAbertas, setOportunidadesAbertas] = useState(false);
+
+  // A aba de Oportunidades pede a janela de método por aqui.
+  useEffect(
+    () =>
+      assinarAbrirJanela((janela) => {
+        if (janela === "oportunidades") setOportunidadesAbertas(true);
+      }),
+    [],
+  );
   const [emendasAbertas, setEmendasAbertas] = useState(false);
   const apiKey = import.meta.env.VITE_GOOGLE_MAPS_API_KEY;
   const mapId = import.meta.env.VITE_GOOGLE_MAPS_MAP_ID || "DEMO_MAP_ID";

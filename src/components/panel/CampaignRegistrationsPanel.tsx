@@ -396,7 +396,7 @@ export function CampaignRegistrationsPanel({
 
       <section className="analysis-summary registration-summary" aria-label="Resumo dos cadastros">
         <div><span>Cadastros válidos</span><strong>{formatInteger(model.validRecordCount)}</strong></div>
-        <div><span>Municípios cobertos</span><strong>{model.coveredMunicipalityCount}</strong><small>de 246</small></div>
+        <div><span>Municípios cobertos</span><strong>{model.coveredMunicipalityCount}</strong><small>de {ESTADO.municipios}</small></div>
         <div><span>Últimos 30 dias</span><strong>{formatInteger(model.recentRecordCount)}</strong></div>
         <div><span>Pendentes</span><strong>{formatInteger(model.pendingRecordCount)}</strong></div>
       </section>

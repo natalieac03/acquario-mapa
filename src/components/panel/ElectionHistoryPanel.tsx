@@ -368,7 +368,7 @@ export function ElectionHistoryPanel({
         <div>
           <span>Liderou em</span>
           <strong>{model.municipalitiesWon}</strong>
-          <small>de 246 municípios</small>
+          <small>de {ESTADO.municipios} municípios</small>
         </div>
         <div>
           <span>{model.metricId === "swing" ? "Diferença estadual" : "Melhor participação"}</span>

@@ -35,3 +35,28 @@ export function assinarAbrirAba(assinante: AssinanteAbrirAba): () => void {
     assinantes.delete(assinante);
   };
 }
+
+
+// ---------------------------------------------------------------------------
+// Janelas do ☰ (Estatísticas, Oportunidades) abertas de fora do cabeçalho.
+// Mesmo padrão do pedido de aba: a aba de Oportunidades tem um link "método"
+// que abre a janela — sem o bus, a aba precisaria de uma prop atravessando
+// App -> mapa -> painel -> aba só para isso.
+// ---------------------------------------------------------------------------
+
+export type JanelaId = "oportunidades" | "estatisticas";
+
+type AssinanteAbrirJanela = (janela: JanelaId) => void;
+
+const assinantesJanela = new Set<AssinanteAbrirJanela>();
+
+export function pedirAbrirJanela(janela: JanelaId): void {
+  for (const assinante of assinantesJanela) assinante(janela);
+}
+
+export function assinarAbrirJanela(
+  assinante: AssinanteAbrirJanela,
+): () => void {
+  assinantesJanela.add(assinante);
+  return () => assinantesJanela.delete(assinante);
+}

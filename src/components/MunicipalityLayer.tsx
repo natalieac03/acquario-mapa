@@ -114,6 +114,12 @@ import {
 import { CandidateLegend } from "./CandidateLegend";
 import { EmendasLegend } from "./EmendasTab";
 import { useEmendasLayer } from "../hooks/useEmendasLayer";
+import { useOpportunitiesLayer } from "../hooks/useOpportunitiesLayer";
+import {
+  COR_SEM_CLASSIFICACAO,
+  CORES_OPORTUNIDADES,
+} from "../config/coresOportunidades";
+import { TIPOS as TIPOS_OPORTUNIDADE } from "../utils/opportunityTypes";
 import { ElectorateLegend } from "./ElectorateLegend";
 import { ElectionLegend } from "./ElectionLegend";
 import { MunicipalityPanel } from "./MunicipalityPanel";
@@ -509,6 +515,9 @@ export function MunicipalityLayer() {
   const polling = usePollingPlaces(spectrumContests, activeLayer === "polling");
   // Emendas: dado da API autenticada (warehouse Transferegov), não de
   // snapshot estático — só busca quando a camada está ativa.
+  const oportunidadesLayer = useOpportunitiesLayer(
+    activeLayer === "oportunidades",
+  );
   const emendasLayer = useEmendasLayer(
     activeLayer === "emendas",
     selected?.id ?? null,
@@ -992,6 +1001,20 @@ export function MunicipalityLayer() {
   const getMunicipalityStyleInputs = useCallback(
     (featureId: string): MunicipalityStyleInputs => {
       const metrics = electorateData.municipalities[featureId];
+      // Camada categórica resolve antes da cadeia de faixas: oportunidade não
+      // tem faixa, tem tipo — passar pela cadeia criaria uma faixa fantasma.
+      if (activeLayer === "oportunidades") {
+        const item = oportunidadesLayer.model.items.get(featureId);
+        return {
+          dataColor: item
+            ? CORES_OPORTUNIDADES[item.tipoPrincipal]
+            : COR_SEM_CLASSIFICACAO,
+          isFocused:
+            item !== undefined &&
+            oportunidadesLayer.state.tiposAtivos.has(item.tipoPrincipal),
+          isInTerritorialSelection: territorialSelectionSet.has(featureId),
+        };
+      }
       const electionItem = electionItemById.get(featureId);
       const registrationItem = registrationItemById.get(featureId);
       const spectrumItem = spectrumItemById.get(featureId);
@@ -1082,6 +1105,8 @@ export function MunicipalityLayer() {
       emendasLayer.model.items,
       emendasLayer.model.paleta,
       emendasLayer.state.activeBands,
+      oportunidadesLayer.model.items,
+      oportunidadesLayer.state.tiposAtivos,
       candidateItemById,
       candidateModel,
       electionHistory.state.activeBands,
@@ -1415,7 +1440,9 @@ export function MunicipalityLayer() {
         <div>
           <span>Camada ativa</span>
           <strong>
-            {activeLayer === "candidato" && candidateModel
+            {activeLayer === "oportunidades"
+              ? `Oportunidades · ${oportunidadesLayer.model.classificados} classificados`
+            : activeLayer === "candidato" && candidateModel
               ? getCandidateLayerShortLabel(candidateModel)
             : activeLayer === "election" && electionModel
               ? `${electionModel.candidate.ballotName} · ${electionModel.metricShortLabel}`
@@ -1474,7 +1501,14 @@ export function MunicipalityLayer() {
         <div className="municipality-tooltip" aria-live="polite">
           <strong>{hovered.name}</strong>
           <span>
-            {activeLayer === "candidato" && candidateModel
+            {activeLayer === "oportunidades"
+              ? (() => {
+                  const item = oportunidadesLayer.model.items.get(hovered.id);
+                  return item
+                    ? TIPOS_OPORTUNIDADE[item.tipoPrincipal].label
+                    : "Sem classificação";
+                })()
+            : activeLayer === "candidato" && candidateModel
               ? describeCandidateLayerItem(
                   candidateModel,
                   candidateItemById.get(hovered.id),
@@ -1528,7 +1562,36 @@ export function MunicipalityLayer() {
 
       {/* Sem modelo (histórico pendente) a legenda não aparece: nada de faixas
           calculadas sobre dado inexistente. */}
-      {activeLayer === "emendas" ? (
+      {activeLayer === "oportunidades" ? (
+        <div className="emendas-legenda" aria-label="Tipos de território">
+          {(
+            Object.keys(TIPOS_OPORTUNIDADE) as Array<
+              keyof typeof TIPOS_OPORTUNIDADE
+            >
+          ).map((tipo) => {
+            const ativo = oportunidadesLayer.state.tiposAtivos.has(tipo);
+            return (
+              <button
+                key={tipo}
+                type="button"
+                className={
+                  ativo ? "emendas-legenda__faixa" : "emendas-legenda__faixa is-off"
+                }
+                onClick={() => oportunidadesLayer.toggleTipo(tipo)}
+                title={TIPOS_OPORTUNIDADE[tipo].pergunta}
+              >
+                <span
+                  className="emendas-legenda__cor"
+                  style={{ backgroundColor: CORES_OPORTUNIDADES[tipo] }}
+                  aria-hidden
+                />
+                <span>{TIPOS_OPORTUNIDADE[tipo].label}</span>
+                <small>{oportunidadesLayer.model.contagens.get(tipo) ?? 0}</small>
+              </button>
+            );
+          })}
+        </div>
+      ) : activeLayer === "emendas" ? (
         <EmendasLegend controller={emendasLayer} />
       ) : activeLayer === "candidato" && candidateModel ? (
         <CandidateLegend
@@ -1648,6 +1711,7 @@ export function MunicipalityLayer() {
         pollingPlacesMetadata={polling.placesMetadata}
         pollingOpenRequest={pollingOpenRequest}
         emendasController={emendasLayer}
+        oportunidadesController={oportunidadesLayer}
         onClearMunicipality={clearMapSelection}
         candidateState={candidateLayer.state}
         candidateModel={candidateModel}

@@ -38,64 +38,27 @@ import {
   X,
 } from "lucide-react";
 import { useEffect, useMemo, useRef, useState } from "react";
-import ageStructureJson from "../../data/age-structure.json";
-import candidatoJson from "../../data/candidato/candidata-principal.json";
-import electorateJson from "../../data/electorate.json";
-import literacyJson from "../../data/literacy.json";
-import socioeconomicJson from "../../data/socioeconomic.json";
+import {
+  getOpportunityAnalysis,
+  OPORTUNIDADES_PENDENTES,
+} from "../../utils/opportunityModel";
 import { CANDIDATA } from "../../config/campanha.ts";
 import { ESTADO } from "../../config/estado.ts";
-import type { AgeStructureDataset } from "../../types/ageStructure";
-import type { CandidateDataset } from "../../types/candidate";
-import type { ElectorateDataset } from "../../types/electorate";
-import type { LiteracyDataset } from "../../types/literacy";
-import type { ContestMetrics } from "../../types/opportunity";
-import type { SocioeconomicDataset } from "../../types/socioeconomic";
 import {
-  padronizar,
-  testarValoresDeK,
-  type ClusterPoint,
-} from "../../utils/clustering.ts";
-import { crossValidate, type ModelObservation } from "../../utils/expectedPerformance.ts";
-import { buildContestMetrics } from "../../utils/opportunity.ts";
-import { CRITERIOS, decidir } from "../../utils/opportunityGate.ts";
-import {
-  classifyTerritory,
-  groupByType,
   LIMIARES,
-  selectAnchors,
   TIPOS,
   type OpportunityClassification,
   type OpportunityTypeId,
 } from "../../utils/opportunityTypes.ts";
 import {
-  avaliarInsumos,
   contarTiposDisponiveis,
-  diagnosticarLimiares,
-  selecionarPleitos,
-  type InsumosPorTipo,
 } from "../../utils/opportunityInputs.ts";
 import {
-  buildFeatureMatrix,
   findSimilarTerritories,
-  similarityToAnchors,
 } from "../../utils/territoryFeatures.ts";
 
-const candidato = candidatoJson as unknown as CandidateDataset;
-const socioeconomic = socioeconomicJson as unknown as SocioeconomicDataset;
-const ageStructure = ageStructureJson as unknown as AgeStructureDataset;
-const literacy = literacyJson as unknown as LiteracyDataset;
-const electorate = electorateJson as unknown as ElectorateDataset;
 
-function pendente(dataset: { metadata?: { status?: string } } | null): boolean {
-  return !dataset || dataset.metadata?.status === "pendente";
-}
 
-const DADOS_PENDENTES =
-  pendente(candidato) ||
-  pendente(socioeconomic as never) ||
-  pendente(electorate as never) ||
-  (candidato.contests?.length ?? 0) === 0;
 
 /** O que o painel da direita está mostrando. */
 type Vista = { tipo: OpportunityTypeId } | "gate" | "metodo";
@@ -181,138 +144,11 @@ export function OpportunitiesWindow({ onClose }: Props) {
   // lista de "perfil parecido" expandida.
   const [territorioExpandido, setTerritorioExpandido] = useState<string | null>(null);
 
-  const analise = useMemo(() => {
-    if (DADOS_PENDENTES) return null;
-
-    // A escolha do par de pleitos mora em `utils/opportunityInputs.ts`, não
-    // aqui: a regra anterior ("o cargo com mais pleitos no snapshot") elegia,
-    // nesta instalação, as três candidaturas a Prefeito — todas de um único
-    // município. A aba analisaria uma cidade e chamaria o resultado de mapa
-    // do estado. Cobertura territorial primeiro, recência depois.
-    const selecao = selecionarPleitos(candidato, ESTADO.municipios);
-    if (selecao === null) return null;
-
-    const eleitoradoIndex = Object.fromEntries(
-      Object.entries(electorate.municipalities ?? {}).map(([ibge, dados]) => [
-        ibge,
-        (dados as { electorate: number }).electorate,
-      ]),
-    );
-
-    const atual: ContestMetrics = buildContestMetrics(
-      selecao.atual,
-      eleitoradoIndex,
-    );
-    const anterior = selecao.anterior
-      ? buildContestMetrics(selecao.anterior, eleitoradoIndex)
-      : null;
-
-    const ancoras = selectAnchors(atual);
-    const matriz = buildFeatureMatrix({
-      socioeconomic,
-      ageStructure,
-      literacy,
-      electorate,
-    });
-
-    const anterioresPorIbge = new Map(
-      (anterior?.territorios ?? []).map((t) => [t.ibgeCode, t]),
-    );
-    const codigosAncora = ancoras.map((a) => a.ibgeCode);
-
-    // Uma passada só: a versão anterior calculava a similaridade de cada
-    // território duas vezes — uma para classificar, outra para o mapa de
-    // similaridades logo abaixo. Com 246 territórios × 20 âncoras × 14
-    // variáveis, era o dobro do trabalho para o mesmo número.
-    const similaridadePorIbge = new Map<string, number | null>(
-      atual.territorios.map((territorio) => [
-        territorio.ibgeCode,
-        similarityToAnchors(territorio.ibgeCode, codigosAncora, matriz)
-          .similaridade,
-      ]),
-    );
-
-    const classificacoes: OpportunityClassification[] = atual.territorios.map(
-      (territorio) =>
-        classifyTerritory({
-          ibgeCode: territorio.ibgeCode,
-          nome: territorio.nome,
-          atual: territorio,
-          anterior: anterioresPorIbge.get(territorio.ibgeCode) ?? null,
-          similaridade: similaridadePorIbge.get(territorio.ibgeCode) ?? null,
-          // Comparecimento não existe em nenhum snapshot deste projeto. Fica
-          // null de propósito, e `avaliarInsumos` transforma essa ausência em
-          // "incalculável" na tela, em vez de "nenhum município encontrado".
-          comparecimento: null,
-          comparecimentoReferencia: null,
-          avisoDeComparacao: selecao.avisoDeComparacao,
-        }),
-    );
-
-    const insumos: InsumosPorTipo = avaliarInsumos({
-      selecao,
-      metricas: atual,
-      ancoras,
-      territoriosComSimilaridade: [...similaridadePorIbge.values()].filter(
-        (valor) => valor !== null,
-      ).length,
-      territoriosComComparecimento: 0,
-    });
-
-    const featureIds = matriz.definicoes.map((definicao) => definicao.id);
-    const completos = matriz.territorios.filter((territorio) =>
-      featureIds.every((id) => territorio.valores[id] !== null),
-    );
-
-    let melhorCluster = null;
-    let pontos: ClusterPoint[] = [];
-    if (completos.length > 5) {
-      const { padronizadas } = padronizar(
-        completos.map((t) => featureIds.map((id) => t.valores[id] as number)),
-      );
-      pontos = completos.map((territorio, indice) => ({
-        id: territorio.ibgeCode,
-        valores: padronizadas[indice],
-      }));
-      melhorCluster = testarValoresDeK(pontos, { semente: 42 })[0] ?? null;
-    }
-
-    const observacoes: ModelObservation[] = atual.territorios
-      .filter((territorio) => territorio.taxaSuavizada !== null && territorio.validos > 0)
-      .map((territorio) => {
-        const features = matriz.territorios.find(
-          (t) => t.ibgeCode === territorio.ibgeCode,
-        );
-        return {
-          id: territorio.ibgeCode,
-          features: featureIds.map((id) => features?.valores[id] ?? null),
-          taxa: territorio.taxaSuavizada as number,
-          peso: territorio.validos,
-        };
-      });
-
-    const validacao = crossValidate(observacoes, featureIds);
-    const gate = decidir(
-      melhorCluster,
-      completos.length,
-      validacao,
-      CRITERIOS,
-      pontos.length > 0 ? pontos : undefined,
-    );
-
-    return {
-      atual,
-      selecao,
-      insumos,
-      diagnostico: diagnosticarLimiares(atual, similaridadePorIbge, LIMIARES),
-      ancoras,
-      matriz,
-      gate,
-      classificacoes,
-      grupos: groupByType(classificacoes),
-      similaridades: similaridadePorIbge,
-    };
-  }, []);
+  // A análise mora em utils/opportunityModel.ts, com cache de sessão: a
+  // janela, a aba do painel e a camada do mapa leem o MESMO resultado. Antes
+  // o cálculo inteiro (246 territórios × 20 âncoras × 14 variáveis) vivia
+  // aqui dentro e cada consumidor novo teria que repeti-lo.
+  const analise = useMemo(() => getOpportunityAnalysis(), []);
 
   return (
     <div
@@ -342,7 +178,7 @@ export function OpportunitiesWindow({ onClose }: Props) {
         </button>
       </header>
 
-      {DADOS_PENDENTES || analise === null ? (
+      {OPORTUNIDADES_PENDENTES || analise === null ? (
         <div className="stats-window__body stats-window__body--empty">
           <div className="workspace-empty-state stats-empty-state">
             <Compass size={26} aria-hidden />

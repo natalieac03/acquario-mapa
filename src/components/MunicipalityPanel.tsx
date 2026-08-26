@@ -2,6 +2,7 @@ import { CANDIDATA } from "../config/campanha.ts";
 import {
   BadgeDollarSign,
   BarChart3,
+  Compass,
   GitCompareArrows,
   LayoutDashboard,
   PanelRightOpen,
@@ -26,6 +27,12 @@ import type {
   TerritorialDataset,
 } from "../types/electorate";
 import { EmendasTab } from "./EmendasTab";
+import { OpportunitiesTab } from "./OpportunitiesTab";
+import type { OpportunitiesLayerController } from "../hooks/useOpportunitiesLayer";
+import {
+  CORES_OPORTUNIDADES,
+} from "../config/coresOportunidades";
+import { TIPOS as TIPOS_OPORTUNIDADE } from "../utils/opportunityTypes";
 import {
   type ContextoDoMunicipio,
   MunicipalityContextBar,
@@ -192,6 +199,7 @@ type MunicipalityPanelProps = {
   onCandidateMetricChange: (metricId: CandidateRankingMetricId) => void;
   onMapLayerChange: (layer: MapLayerId) => void;
   emendasController: EmendasLayerController;
+  oportunidadesController: OpportunitiesLayerController;
   onSelectionSetMapMode: (active: boolean) => void;
   onSelectionToggleId: (id: string) => void;
   onSelectionAddIds: (ids: string[]) => void;
@@ -230,6 +238,7 @@ const tabs: SidebarTabDefinition[] = [
   { id: "ads", label: "Anúncios", icon: BadgeDollarSign },
   { id: "social", label: "Redes", icon: Share2 },
   { id: "spectrum", label: "Espectro", icon: Scale },
+  { id: "oportunidades", label: "Oportunidades", icon: Compass },
   { id: "emendas", label: "Emendas", icon: Landmark },
   { id: "polling", label: "Locais", icon: School },
   { id: "selection", label: "Seleção", icon: ScanLine },
@@ -249,6 +258,7 @@ const tabs: SidebarTabDefinition[] = [
  */
 const TABS_COM_CAMADA: ReadonlySet<SidebarTab> = new Set([
   "analysis",
+  "oportunidades",
   "emendas",
   "elections",
   "registrations",
@@ -268,6 +278,7 @@ const MAP_OR_SEARCH_SOURCES: ReadonlySet<SelectionSource> = new Set([
 
 export function MunicipalityPanel({
   emendasController,
+  oportunidadesController,
   dataset,
   selected,
   selectionEvent,
@@ -481,6 +492,23 @@ export function MunicipalityPanel({
       };
     }
 
+    if (activeTab === "oportunidades") {
+      const item = oportunidadesController.model.items.get(selectedId);
+      if (!item)
+        return {
+          rotulo: "Oportunidade",
+          valor: "—",
+          ausente:
+            "Sem classificação — abaixo do mínimo de votos ou sem razão que o enquadre.",
+        };
+      return {
+        rotulo: "Tipo de território",
+        valor: TIPOS_OPORTUNIDADE[item.tipoPrincipal].label,
+        cor: CORES_OPORTUNIDADES[item.tipoPrincipal],
+        band: 0,
+      };
+    }
+
     // Abas sem grandeza municipal (Resumo, Anúncios, Redes, Seleção,
     // Comparar, Histórico): a barra mostra só a identidade e o botão de
     // voltar — que já é mais do que existia.
@@ -491,6 +519,7 @@ export function MunicipalityPanel({
     analysisModel,
     electionModel,
     emendasController.model,
+    oportunidadesController.model,
     registrationModel,
     spectrumModel,
   ]);
@@ -624,6 +653,7 @@ export function MunicipalityPanel({
     if (tab === "registrations") onMapLayerChange("registration");
     if (tab === "spectrum") onMapLayerChange("spectrum");
     if (tab === "emendas") onMapLayerChange("emendas");
+    if (tab === "oportunidades") onMapLayerChange("oportunidades");
     if (tab === "polling") onMapLayerChange("polling");
     // Com a trajetória pendente, o MunicipalityLayer rebaixa o pedido para a
     // camada padrão. Eleições com histórico pendente conta como aba sem camada.
@@ -895,6 +925,13 @@ export function MunicipalityPanel({
             onImport={onRegistrationImport}
             onClearLocal={onRegistrationClearLocal}
             onReload={onRegistrationReload}
+          />
+        )}
+
+        {activeTab === "oportunidades" && (
+          <OpportunitiesTab
+            controller={oportunidadesController}
+            onSelectMunicipality={(id) => onSelectMunicipality(id, "workspace")}
           />
         )}
 
