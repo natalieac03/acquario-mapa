@@ -152,10 +152,7 @@ def load_municipality_mapping(path: Path) -> tuple[dict[str, str], dict[str, str
         or not isinstance(records, dict)
         or len(records) != EXPECTED_MUNICIPALITIES
     ):
-        raise RuntimeError(
-            f"A base municipal precisa conter os {EXPECTED_MUNICIPALITIES} "
-            f"municípios de {STATE}."
-        )
+        raise RuntimeError("A base municipal precisa conter os 246 municípios de Goiás.")
 
     mapping: dict[str, str] = {}
     names: dict[str, str] = {}

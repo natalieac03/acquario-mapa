@@ -248,9 +248,9 @@ export function EmendasTab({
       {!erro && !carregando && model.municipios > 0 && (
         <p className="emendas-aba__resumo">
           {model.municipios} municípios no recorte ·{" "}
-          {MOEDA_COMPACTA.format(model.total)} no total. Municípios em cinza
-          não tiveram emendas destinadas neste recorte — o que, num recorte
-          partidário, é informação, não ausência de dado.
+          {MOEDA_COMPACTA.format(model.total)} no total. Municípios em cinza não
+          receberam emendas neste recorte — o que, num recorte partidário, é
+          informação, não ausência de dado.
         </p>
       )}
       {!erro && !carregando && model.municipios === 0 && (
@@ -259,7 +259,7 @@ export function EmendasTab({
             ? "Escolha um partido para pintar o mapa."
             : state.modo === "parlamentar" && !state.parlamentar
               ? "Escolha um parlamentar para pintar o mapa."
-              : "Nenhum município teve emendas destinadas neste recorte."}
+              : "Nenhum município recebeu emendas neste recorte."}
         </p>
       )}
 
@@ -348,13 +348,6 @@ export function EmendasTab({
                 aria-hidden
               />
               <span className="emendas-aba__nome">{item.municipio}</span>
-              {item.semDesembolso && (
-                <span
-                  className="emendas-aba__sem-desembolso"
-                  title="Valor destinado sem desembolso registrado nesta carga"
-                  aria-label="Valor destinado sem desembolso registrado nesta carga"
-                />
-              )}
               <span className="emendas-aba__valor">
                 {MOEDA_COMPACTA.format(item.value)}
               </span>

@@ -8,7 +8,6 @@ from pathlib import Path
 import pytest
 from sqlalchemy import func, select
 
-from app import estado
 from app.cli import (
     create_user,
     import_campaign_registration_demo,
@@ -45,9 +44,7 @@ def _pendente(nome: str) -> bool:
 
 
 DADOS_PENDENTES = _pendente("electorate.json")
-MOTIVO_PENDENTE = (
-    f"dados de {estado.NOME} ainda não gerados — rode `bash gerar_dados.sh`"
-)
+MOTIVO_PENDENTE = "dados de Goiás ainda não gerados — rode `bash gerar_dados.sh`"
 
 
 
@@ -57,27 +54,13 @@ def test_seed_municipalities_validates_totals_and_records_import():
     source = Path(__file__).parents[2] / "src/data/electorate.json"
     seed_municipalities(Namespace(file=str(source)))
 
-    # Totais derivados do próprio snapshot, nunca hardcoded: o arquivo é
-    # regenerado a cada estado/carga e um literal aqui já apodreceu uma vez
-    # (246 municípios e eleitorado de Goiás sobreviveram à migração para o RS).
-    payload = json.loads(source.read_text(encoding="utf-8"))
-    municipios = payload["municipalities"]
-    eleitorado_total = sum(item["electorate"] for item in municipios.values())
-
     with SessionLocal() as db:
-        assert (
-            db.scalar(select(func.count()).select_from(Municipality))
-            == len(municipios)
-            == estado.MUNICIPIOS
-        )
-        assert (
-            db.scalar(select(func.sum(Municipality.electorate_2026)))
-            == eleitorado_total
-        )
+        assert db.scalar(select(func.count()).select_from(Municipality)) == 246
+        assert db.scalar(select(func.sum(Municipality.electorate_2026))) == 8_526_233
         import_run = db.scalar(select(ImportRun))
         assert import_run is not None
         assert import_run.status == "succeeded"
-        assert import_run.row_count == len(municipios)
+        assert import_run.row_count == 246
         assert len(import_run.checksum_sha256 or "") == 64
 
 
@@ -155,8 +138,7 @@ def test_import_tse_history_preserves_all_contests_and_municipal_series():
 
     payload = json.loads(source.read_text(encoding="utf-8"))
     expected_values = sum(
-        len(contest["candidates"]) * estado.MUNICIPIOS
-        for contest in payload["contests"]
+        len(contest["candidates"]) * 246 for contest in payload["contests"]
     )
     with SessionLocal() as db:
         # Contagem derivada do snapshot: o conjunto de anos é configurável.
@@ -185,15 +167,8 @@ def test_import_campaign_registration_demo_is_minimized_and_reproducible():
     source = project_root / "src/data/campaign-registrations-demo.json"
     import_campaign_registration_demo(Namespace(file=str(source)))
 
-    # A contagem vem dos metadados do próprio arquivo sintético — o gerador
-    # (scripts/generate_registration_demo.py) muda de estado e de volume.
-    esperado = json.loads(source.read_text(encoding="utf-8"))["metadata"]["recordCount"]
-
     with SessionLocal() as db:
-        assert (
-            db.scalar(select(func.count()).select_from(CampaignRegistration))
-            == esperado
-        )
+        assert db.scalar(select(func.count()).select_from(CampaignRegistration)) == 306
         assert set(db.scalars(select(CampaignRegistration.data_origin))) == {
             "synthetic-demo"
         }
@@ -206,4 +181,4 @@ def test_import_campaign_registration_demo_is_minimized_and_reproducible():
         )
         assert import_run is not None
         assert import_run.status == "succeeded"
-        assert import_run.row_count == esperado
+        assert import_run.row_count == 306

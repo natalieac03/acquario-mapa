@@ -454,7 +454,7 @@ def import_tse_history(args: argparse.Namespace) -> None:
                 state_votes < 0
                 or not 0 <= state_share_pct <= 100
                 or not 1 <= state_rank <= len(raw_candidates)
-                or not 0 <= municipalities_won <= estado.MUNICIPIOS
+                or not 0 <= municipalities_won <= 246
             ):
                 raise SystemExit(f"Totais fora do intervalo em {candidate_id}/{contest_id}.")
             candidate_by_id[candidate_id] = raw_candidate
@@ -562,7 +562,7 @@ def import_tse_history(args: argparse.Namespace) -> None:
         source_ids = {
             str(result["municipality_ibge_code"]) for result in normalized_results
         }
-        if len(municipality_ids) != estado.MUNICIPIOS or municipality_ids != source_ids:
+        if len(municipality_ids) != 246 or municipality_ids != source_ids:
             raise SystemExit(f"Carregue primeiro os {estado.MUNICIPIOS} municípios com seed-municipalities.")
         import_run = ImportRun(
             source="tse_election_history",

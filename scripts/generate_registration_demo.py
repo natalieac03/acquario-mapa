@@ -134,7 +134,7 @@ def main() -> None:
     payload = {
         "metadata": {
             "mode": "synthetic-demo",
-            "state": "RS",
+            "state": "GO",
             "referenceDate": REFERENCE_DATE.date().isoformat(),
             "privacyThreshold": 5,
             "recordCount": len(records),

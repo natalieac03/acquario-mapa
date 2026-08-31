@@ -13,11 +13,11 @@ controle de acesso por perfil. A API não oferece cadastro público.
 - perfis `admin`, `coordinator`, `analyst` e `field`;
 - gestão de usuários restrita a administrador;
 - trilha de auditoria de login, logout, senha e gestão de usuários;
-- catálogo autenticado dos 497 municípios;
+- catálogo autenticado dos 246 municípios;
 - catálogo autenticado de nove indicadores oficiais do IBGE;
 - valores normalizados por município, indicador e ano de referência;
 - oito pleitos oficiais de Presidente e Governador em 2018/2022;
-- candidaturas, totais estaduais e resultados agregados nos 497 municípios;
+- candidaturas, totais estaduais e resultados agregados nos 246 municípios;
 - séries autenticadas por candidatura e histórico completo por município;
 - cadastros geocodificados minimizados, sem CEP completo ou identidade pessoal;
 - listagem sanitizada, resumo agregado, criação, importação e revogação;

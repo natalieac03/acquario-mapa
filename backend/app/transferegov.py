@@ -1,8 +1,6 @@
 from __future__ import annotations
 
 import json
-import re
-import unicodedata
 from collections.abc import Iterator
 from contextlib import contextmanager
 from dataclasses import dataclass
@@ -44,22 +42,6 @@ def _rows(cursor: Any) -> list[dict[str, Any]]:
     return [dict(zip(columns, row, strict=True)) for row in cursor.fetchall()]
 
 
-def _slug_parlamentar(nome: str) -> str:
-    """Espelha o parlamentar_slug do warehouse (core.emendas_relacoes).
-
-    O contrato HTTP continua recebendo o NOME como veio da listagem de
-    parlamentares; o slug é derivado aqui com a mesma regra do acquario-data
-    (minúsculas sem acento, blocos não alfanuméricos viram um hífen), para o
-    filtro sobreviver a diferenças de caixa e acentuação.
-    """
-    sem_acento = "".join(
-        caractere
-        for caractere in unicodedata.normalize("NFD", nome or "")
-        if unicodedata.category(caractere) != "Mn"
-    )
-    return re.sub(r"[^a-z0-9]+", "-", sem_acento.lower()).strip("-")
-
-
 class TransferegovWarehouse:
     """Consultas parametrizadas ao DuckDB analítico, sempre em modo read-only."""
 
@@ -91,8 +73,7 @@ class TransferegovWarehouse:
             # para uma PASTA (um .env truncado num copia-e-cola faz isso).
             raise WarehouseUnavailable(
                 f"TRANSFEREGOV_DUCKDB_PATH aponta para uma pasta ({path}), não para o "
-                "arquivo .duckdb. Complete o caminho até o arquivo do banco "
-                "(ex.: .../current/warehouse-autoria-v2/acquario_rs.duckdb)."
+                "arquivo .duckdb. Complete o caminho até .../warehouse/acquario_go.duckdb."
             )
         if not path.is_file():
             raise WarehouseUnavailable(
@@ -245,32 +226,6 @@ class TransferegovWarehouse:
                 "anterior). Reconstrua-o com a versão atual do acquario-data para "
                 "habilitar o recorte temporal."
             )
-        # O modo parlamentar lê da mart de AUTORIA, que ganhou ano no grão na
-        # mesma leva (warehouse-autoria-v2). Contra um banco mais velho, o
-        # DuckDB estouraria BinderException por coluna inexistente e a tela
-        # veria um 500 cru; aqui vira 503 com a instrução exata.
-        tem_autoria = connection.execute(
-            "SELECT count(*) FROM information_schema.tables "
-            "WHERE table_schema = 'mart' AND table_name = 'emendas_autoria_municipio'"
-        ).fetchone()[0]
-        if not tem_autoria:
-            raise WarehouseUnavailable(
-                "O warehouse não tem as marts de autoria de emendas "
-                "(mart.emendas_autoria_municipio). Reconstrua-o com a versão "
-                "atual do acquario-data (warehouse-autoria-v2 ou posterior)."
-            )
-        tem_ano_autoria = connection.execute(
-            "SELECT count(*) FROM information_schema.columns "
-            "WHERE table_schema = 'mart' AND table_name = 'emendas_autoria_municipio' "
-            "AND column_name = 'ano_emenda'"
-        ).fetchone()[0]
-        if not tem_ano_autoria:
-            raise WarehouseUnavailable(
-                "O warehouse tem as marts de autoria SEM o ano no grão (versão "
-                "anterior à warehouse-autoria-v2). Reconstrua-o com a versão "
-                "atual do acquario-data para habilitar o recorte temporal por "
-                "parlamentar."
-            )
         self._emendas_schema_ok = True
 
     def _janela(self, ano_min: int | None, ano_max: int | None) -> tuple[str, list[Any]]:
@@ -367,17 +322,6 @@ class TransferegovWarehouse:
             )
         sort_column = self.EMENDA_MUNICIPALITY_SORTS[sort_by]
         janela, params = self._janela(ano_min, ano_max)
-        if parlamentar:
-            return self._emendas_municipios_do_parlamentar(
-                parlamentar=parlamentar,
-                q=q,
-                offset=offset,
-                limit=limit,
-                sort_column=sort_column,
-                order=order,
-                janela=janela,
-                params_janela=params,
-            )
         filtros = [janela]
         origem = "api.emendas_municipio"
         colunas_extras = (
@@ -387,6 +331,16 @@ class TransferegovWarehouse:
             origem = "api.emendas_partido_municipio"
             filtros.append("partido = ?")
             params.append(partido.strip().upper())
+            colunas_extras = ""
+        elif parlamentar:
+            origem = """(
+                SELECT cod_municipio_ibge, municipio_proponente,
+                       1 AS quantidade_emendas, ano_emenda,
+                       valor_repasse_emenda AS valor_emendas
+                FROM core.emendas_atribuidas
+                WHERE nome_parlamentar = ?
+            )"""
+            params = [parlamentar.strip(), *params]
             colunas_extras = ""
         if q and q.strip():
             filtros.append("lower(municipio_proponente) LIKE ?")
@@ -408,114 +362,6 @@ class TransferegovWarehouse:
             self._exigir_emendas_por_ano(connection)
             total = int(
                 connection.execute(f"SELECT count(*) FROM ({agregado})", params).fetchone()[0]
-            )
-            items = _rows(
-                connection.execute(
-                    f"""
-                    SELECT * FROM ({agregado})
-                    ORDER BY {sort_column} {order_sql}, municipio_proponente ASC
-                    LIMIT ? OFFSET ?
-                    """,
-                    [*params, limit, offset],
-                )
-            )
-        return {"items": items, "total": total, "offset": offset, "limit": limit}
-
-    def _emendas_municipios_do_parlamentar(
-        self,
-        *,
-        parlamentar: str,
-        q: str | None,
-        offset: int,
-        limit: int,
-        sort_column: str,
-        order: Literal["asc", "desc"],
-        janela: str,
-        params_janela: list[Any],
-    ) -> dict[str, Any]:
-        """Recorte por autor, lido da mart de AUTORIA (api.emendas_autoria_municipio).
-
-        A mart geral não sabe distinguir "destinado AO município" de
-        "destinado a uma entidade estadual sediada nele" — a linhagem de
-        autoria sabe, e é essa distinção que este recorte devolve:
-
-        - `valor_emendas` (e `valor_destinado_municipal`): só o que a
-          classificação territorial confirma como do município. É o valor
-          que o mapa pinta.
-        - `valor_supramunicipal_excluido`: destinado a proponente estadual/
-          regional sediado ali — visível, mas fora da soma municipal.
-        - `categoria_cartografica`: recalculada sobre a janela somada, com a
-          MESMA precedência da mart (valor > zero confirmado > registro
-          supramunicipal > em revisão).
-        - `sem_desembolso_registrado`: booleano apenas — nenhum convênio das
-          propostas emendadas pelo autor neste município tem desembolso
-          registrado (id_proposta -> mart.execucao_por_convenio). Valores e
-          taxa de execução ficam para a camada de execução, de propósito.
-        """
-        slug = _slug_parlamentar(parlamentar)
-        filtro_busca = ""
-        params_busca: list[Any] = []
-        if q and q.strip():
-            filtro_busca = " AND lower(municipio_proponente) LIKE ?"
-            params_busca = [f"%{q.strip().casefold()}%"]
-        recorte = f"""
-            SELECT cod_municipio_ibge,
-                   any_value(municipio_proponente) AS municipio_proponente,
-                   sum(quantidade_relacoes_total)::BIGINT AS quantidade_emendas,
-                   sum(valor_destinado_municipal)::DECIMAL(38, 2) AS valor_emendas,
-                   sum(valor_destinado_municipal)::DECIMAL(38, 2)
-                       AS valor_destinado_municipal,
-                   sum(valor_supramunicipal_excluido)::DECIMAL(38, 2)
-                       AS valor_supramunicipal_excluido,
-                   CASE
-                       WHEN sum(valor_destinado_municipal) > 0 THEN 'valor_positivo'
-                       WHEN sum(relacoes_zero_confirmado) > 0 THEN 'zero_confirmado'
-                       WHEN sum(relacoes_supramunicipais) > 0
-                           THEN 'registro_supramunicipal'
-                       WHEN sum(relacoes_em_revisao) > 0 THEN 'em_revisao'
-                       ELSE 'sem_valor_confirmado'
-                   END AS categoria_cartografica,
-                   min(ano_emenda) AS primeiro_ano,
-                   max(ano_emenda) AS ultimo_ano
-            FROM api.emendas_autoria_municipio
-            WHERE parlamentar_slug = ? AND {janela}{filtro_busca}
-            GROUP BY cod_municipio_ibge
-        """
-        agregado = f"""
-            WITH recorte AS ({recorte}),
-            desembolso AS (
-                SELECT r.cod_municipio_ibge,
-                       coalesce(sum(x.valor_desembolsado), 0) = 0
-                           AS sem_desembolso_registrado
-                FROM core.emendas_relacoes r
-                LEFT JOIN (
-                    SELECT id_proposta,
-                           sum(valor_desembolsado_eventos) AS valor_desembolsado
-                    FROM mart.execucao_por_convenio
-                    GROUP BY id_proposta
-                ) x ON x.id_proposta = r.id_proposta
-                WHERE r.parlamentar_slug = ? AND {janela}
-                GROUP BY r.cod_municipio_ibge
-            )
-            SELECT recorte.*,
-                   coalesce(desembolso.sem_desembolso_registrado, true)
-                       AS sem_desembolso_registrado
-            FROM recorte
-            LEFT JOIN desembolso USING (cod_municipio_ibge)
-        """
-        params = [slug, *params_janela, *params_busca, slug, *params_janela]
-        order_sql = "ASC" if order == "asc" else "DESC"
-        with self.connection() as connection:
-            self._exigir_emendas_por_ano(connection)
-            total = int(
-                connection.execute(
-                    f"""
-                    SELECT count(DISTINCT cod_municipio_ibge)
-                    FROM api.emendas_autoria_municipio
-                    WHERE parlamentar_slug = ? AND {janela}{filtro_busca}
-                    """,
-                    [slug, *params_janela, *params_busca],
-                ).fetchone()[0]
             )
             items = _rows(
                 connection.execute(
