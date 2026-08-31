@@ -18,7 +18,7 @@ import {
 
 /**
  * Camada "Emendas" do mapa: pinta os 246 municípios pelo valor de emendas
- * federais recebidas no recorte escolhido.
+ * federais destinadas no recorte escolhido.
  *
  * Três recortes, espelhando o que o backend oferece:
  *   geral       — todo o parlamento
@@ -32,9 +32,9 @@ import {
  *    somados pelas marts. O navegador só classifica em faixas.
  *
  * 2. AUSÊNCIA NUNCA VIRA ZERO. Município sem emenda NO RECORTE fica fora do
- *    índice → cinza no mapa. Pintá-lo na faixa mais baixa afirmaria "recebeu
- *    pouco", quando a verdade é "não recebeu deste partido/autor" — e num
- *    recorte partidário essa diferença é exatamente a informação.
+ *    índice → cinza no mapa. Pintá-lo na faixa mais baixa afirmaria "pouco
+ *    destinado", quando a verdade é "nada destinado por este partido/autor"
+ *    — e num recorte partidário essa diferença é exatamente a informação.
  *
  * As faixas são quintis DO RECORTE ATUAL, não do total geral: o mapa "só PT"
  * precisa discriminar entre municípios do recorte, e uma escala herdada do
@@ -57,6 +57,27 @@ export type EmendasLayerItem = {
   value: number;
   quantidade: number;
   band: AnalysisBand;
+  /** Nenhum convênio das propostas emendadas aqui tem desembolso (modo parlamentar). */
+  semDesembolso: boolean;
+};
+
+/**
+ * O que o recorte sabe de CADA município, mesmo quando o valor municipal é
+ * zero — Três Palmeiras existe no recorte do autor com R$ 0 municipais e
+ * R$ 716 mil supramunicipais, e sumir com ela do painel afirmaria "nada
+ * aqui", que é falso. O mapa continua pintando só quem tem valor municipal
+ * (`items`); painel e tooltip leem daqui.
+ */
+export type EmendasRegistroMunicipio = {
+  id: string;
+  municipio: string;
+  /** Destinado AO município (a medida que o mapa pinta). */
+  municipal: number;
+  /** Destinado a entidades estaduais/regionais sediadas nele — fora da soma. */
+  supraExcluido: number;
+  /** Categoria cartográfica da linhagem de autoria (modo parlamentar). */
+  categoria: string | null;
+  semDesembolso: boolean;
 };
 
 type RespostaMunicipios = {
@@ -64,7 +85,12 @@ type RespostaMunicipios = {
     cod_municipio_ibge: string;
     municipio_proponente: string;
     quantidade_emendas: number;
-    valor_emendas: number;
+    valor_emendas: number | string;
+    // Presentes só no modo parlamentar, que lê da linhagem de autoria.
+    valor_destinado_municipal?: number | string;
+    valor_supramunicipal_excluido?: number | string;
+    categoria_cartografica?: string;
+    sem_desembolso_registrado?: boolean;
   }>;
   total: number;
 };
@@ -215,9 +241,20 @@ export function useEmendasLayer(enabled: boolean, municipioIbge: string | null =
     const thresholds = calculateQuantileThresholds(valores);
     const bandCounts: Record<AnalysisBand, number> = { 0: 0, 1: 0, 2: 0, 3: 0, 4: 0 };
     const items = new Map<string, EmendasLayerItem>();
+    const registros = new Map<string, EmendasRegistroMunicipio>();
     let total = 0;
     for (const linha of linhas) {
       const valor = Number(linha.valor_emendas);
+      const supraExcluido = Number(linha.valor_supramunicipal_excluido ?? 0);
+      const semDesembolso = linha.sem_desembolso_registrado === true;
+      registros.set(linha.cod_municipio_ibge, {
+        id: linha.cod_municipio_ibge,
+        municipio: linha.municipio_proponente,
+        municipal: Number.isFinite(valor) ? valor : 0,
+        supraExcluido: Number.isFinite(supraExcluido) ? supraExcluido : 0,
+        categoria: linha.categoria_cartografica ?? null,
+        semDesembolso,
+      });
       if (!Number.isFinite(valor) || valor <= 0) continue;
       const band = getAnalysisBand(valor, thresholds);
       bandCounts[band] += 1;
@@ -228,6 +265,7 @@ export function useEmendasLayer(enabled: boolean, municipioIbge: string | null =
         value: valor,
         quantidade: Number(linha.quantidade_emendas),
         band,
+        semDesembolso,
       });
     }
     const rotulo =
@@ -248,6 +286,7 @@ export function useEmendasLayer(enabled: boolean, municipioIbge: string | null =
 
     return {
       items,
+      registros,
       thresholds,
       bandCounts,
       total,

@@ -449,18 +449,40 @@ export function MunicipalityPanel({
     }
 
     if (activeTab === "emendas") {
+      // O registro sabe mais que o item pintado: Três Palmeiras tem R$ 0
+      // municipais e R$ 716 mil supramunicipais — mostrar só o zero (ou
+      // "sem emendas") esconderia a metade que importa.
+      const registro = emendasController.model.registros.get(selectedId);
       const item = emendasController.model.items.get(selectedId);
-      if (!item) return { rotulo: "Emendas", valor: "—", ausente: "Não recebeu emendas neste recorte." };
+      if (!registro && !item)
+        return { rotulo: "Emendas", valor: "—", ausente: "Sem emendas destinadas neste recorte." };
+      const moeda = new Intl.NumberFormat("pt-BR", {
+        style: "currency",
+        currency: "BRL",
+        notation: "compact",
+        maximumFractionDigits: 1,
+      });
+      const notas: string[] = [];
+      if (registro && registro.supraExcluido > 0) {
+        notas.push(
+          `${moeda.format(registro.supraExcluido)} destinados a entidades estaduais/regionais sediadas aqui, fora da soma municipal`,
+        );
+      }
+      if (registro?.categoria === "em_revisao") {
+        notas.push("Classificação territorial em revisão");
+      }
+      if (registro?.semDesembolso) {
+        notas.push("Valor destinado sem desembolso registrado nesta carga");
+      }
       return {
-        rotulo: "Emendas recebidas",
-        valor: new Intl.NumberFormat("pt-BR", {
-          style: "currency",
-          currency: "BRL",
-          notation: "compact",
-          maximumFractionDigits: 1,
-        }).format(item.value),
-        band: item.band,
-        cor: emendasController.model.paleta?.[item.band] ?? null,
+        rotulo:
+          registro?.categoria === "registro_supramunicipal"
+            ? "Emendas destinadas · registro supramunicipal"
+            : "Emendas destinadas",
+        valor: moeda.format(item?.value ?? registro?.municipal ?? 0),
+        band: item?.band ?? null,
+        cor: item ? (emendasController.model.paleta?.[item.band] ?? null) : null,
+        nota: notas.length > 0 ? notas.join(" · ") : undefined,
       };
     }
 

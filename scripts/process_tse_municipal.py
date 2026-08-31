@@ -116,7 +116,7 @@ def parse_args() -> argparse.Namespace:
         default=EXPECTED_MUNICIPALITIES,
         help=(
             "Cobertura municipal exigida. Só mude para rodar sobre o fixture "
-            "sintético de testes; a produção usa 246."
+            f"sintético de testes; a produção usa {EXPECTED_MUNICIPALITIES}."
         ),
     )
     parser.add_argument(

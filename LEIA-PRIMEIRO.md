@@ -98,13 +98,18 @@ Os três pendentes afetam **Oportunidades**, que usa faixa etária e
 escolaridade entre as variáveis de similaridade. Rode-os antes de confiar na
 classificação de território.
 
-### 3. Suíte de testes: 40 falhas de fixture
+### 3. Suíte de testes: 37 falhas de fixture no frontend
 
-`npm test` acusa 40 falhas neste repositório, contra 29 na instalação de
-Goiás. **Nenhuma delas é bug de código** — são fixtures de teste com dados de
-Goiás cravados: "cobrem os 246 municípios", nomes de municípios goianos,
-votos da candidatura anterior. Elas comparam o comportamento com um estado
-que esta instalação não é.
+A suíte do backend está limpa (86 testes, 0 falhas): as fixtures de Goiás dos
+testes de estado, cadastro, CLI e demonstração foram migradas para o RS em
+31/08/2026, e o teste do agente deixou de depender do ambiente da máquina.
+
+`npm test` (frontend) ainda acusa 37 falhas. **Nenhuma delas é bug de
+código** — são testes que comparam os snapshots reais (hoje do RS) com
+expectativas de Goiás cravadas: "cobrem os 246 municípios", quintis do
+eleitorado goiano, totais oficiais dos pleitos de GO e a candidatura
+anterior (feminina; o foco atual é PAULO PIMENTA). Elas comparam o
+comportamento com um estado que esta instalação não é.
 
 O `tsc`, o `build` e a conferência cruzada dos dados passam limpos; a
 aplicação funciona. Migrar as fixtures para dados do RS é trabalho à parte, e
@@ -131,11 +136,14 @@ cp backend/.env.example backend/.env
 
 ### 5. Emendas do RS
 
-O módulo de emendas está no código, mas o warehouse processado é de Goiás.
-Para o RS é preciso rodar o pipeline do `acquario-data` (repositório separado)
-sobre a base nacional do Transferegov com recorte gaúcho — processamento com
-auditoria, não cópia de arquivo. Até lá, deixe o `TRANSFEREGOV_DUCKDB_PATH`
-vazio: a aba avisa que o dado não foi gerado, em vez de mostrar número errado.
+RESOLVIDO em 31/08/2026: o pipeline do `acquario-data` processou o recorte
+gaúcho (run `rs-definitivo-20260825-1926`, warehouse `warehouse-autoria-v2`,
+APPROVED com 0 erros de gate) e o `TRANSFEREGOV_DUCKDB_PATH` aponta para ele
+via symlink `current`. A medida de dinheiro é `valor_emenda_assinada`
+("destinado", nunca "recebido"); o modo por parlamentar lê a linhagem de
+autoria com classificação territorial, e o mapa marca municípios com valor
+destinado e nenhum desembolso registrado. Detalhes no LEIA.md do
+`acquario-data`.
 
 ---
 

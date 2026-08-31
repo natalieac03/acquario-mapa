@@ -1,6 +1,7 @@
 # API Transferegov no Acquario
 
-O módulo consulta o warehouse `acquario_go.duckdb` em modo somente leitura.
+O módulo consulta o warehouse analítico DuckDB (`acquario_rs.duckdb` nesta
+instalação) em modo somente leitura.
 Usuários, sessões e dados operacionais continuam no PostgreSQL/Neon. O banco
 analítico não é copiado para dentro do PostgreSQL e os CSVs RAW não são usados
 pela API.
@@ -26,7 +27,7 @@ O arquivo `final_status.json` precisa ficar ao lado do `.duckdb`:
 
 ```text
 warehouse/
-├── acquario_go.duckdb
+├── acquario_rs.duckdb
 └── final_status.json
 ```
 
@@ -34,7 +35,7 @@ Você pode apontar diretamente para a execução gerada no projeto de dados. No
 `.env` do backend:
 
 ```env
-TRANSFEREGOV_DUCKDB_PATH=/home/pc/Downloads/acquario-data/data/processed/transferegov/go_definitivo/go-definitivo-20260820-1758/warehouse/acquario_go.duckdb
+TRANSFEREGOV_DUCKDB_PATH=/home/pc/Downloads/acquario-data/data/processed/transferegov/rs_definitivo/current/warehouse-autoria-v2/acquario_rs.duckdb
 TRANSFEREGOV_REQUIRE_APPROVED=true
 ```
 
@@ -64,7 +65,7 @@ curl -b cookies.txt \
 
 ## Produção
 
-Não versione o `.duckdb` no Git. No Railway, coloque `acquario_go.duckdb` e
+Não versione o `.duckdb` no Git. No Railway, coloque `acquario_rs.duckdb` e
 `final_status.json` em um volume persistente e configure o caminho absoluto na
 variável `TRANSFEREGOV_DUCKDB_PATH`. Cada processo abre conexões read-only; não
 permita que outro processo reconstrua ou sobrescreva o arquivo em uso.

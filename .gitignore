@@ -1,3 +1,21 @@
 
 # Dados brutos baixados pelo gerar_dados.sh
 dados_tse/
+
+# Bancos SQLite locais (o conftest recria o de teste do zero a cada teste)
+backend/acqr_test.db
+backend/acqr_dev.db
+
+# Dependencias e ambientes
+node_modules/
+backend/.venv/
+.venv/
+__pycache__/
+*.pyc
+
+# Backups locais de sessao
+*.bak-*
+
+# Bancos locais de teste/dev
+backend/acqr_test.db
+backend/acqr_dev.db

@@ -20,7 +20,7 @@ import { ELECTORATE_COLORS } from "../../utils/electorate";
  * selecionado.
  *
  * A leitura muda de aba para aba — em Análise é a métrica escolhida, em
- * Eleições os votos, em Emendas o valor recebido — porque o que interessa
+ * Eleições os votos, em Emendas o valor destinado — porque o que interessa
  * saber sobre Anápolis depende do que se está olhando. Quem calcula esse
  * valor é o painel, que tem todos os modelos à mão; aqui só se exibe.
  */
@@ -38,6 +38,9 @@ export type ContextoDoMunicipio = {
   cor?: string | null;
   /** Frase curta quando a aba não tem número para este município. */
   ausente?: string;
+  /** Ressalva que acompanha o número — o que o valor sozinho não diz
+   *  (ex.: parcela supramunicipal excluída, destinado sem desembolso). */
+  nota?: string;
 };
 
 export function MunicipalityContextBar({
@@ -84,6 +87,9 @@ export function MunicipalityContextBar({
             </strong>
             {contexto.posicao ? (
               <small>{contexto.posicao}º no estado</small>
+            ) : null}
+            {contexto.nota ? (
+              <small className="contexto-municipio__nota">{contexto.nota}</small>
             ) : null}
           </div>
         )

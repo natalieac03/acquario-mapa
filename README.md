@@ -1,7 +1,7 @@
-# PIMENTA — Inteligência territorial de Goiás
+# PIMENTA — Inteligência territorial do Rio Grande do Sul
 
-Plataforma de análise territorial e eleitoral do estado de Goiás. Reúne, num
-mapa único, os 246 municípios com eleitorado do TSE, indicadores
+Plataforma de análise territorial e eleitoral do Rio Grande do Sul. Reúne, num
+mapa único, os 497 municípios com eleitorado do TSE, indicadores
 socioeconômicos e etários do IBGE, resultados eleitorais oficiais, leitura
 ideológica por partido, recorte submunicipal por local de votação, um agente de
 perguntas sobre os dados e um módulo de cadastros de apoiadores com minimização
@@ -41,7 +41,7 @@ com buraco silencioso.
 ## O que a plataforma entrega
 
 ### Mapa e perfil municipal
-Malha oficial dos 246 municípios, busca por município, CEP, bairro ou
+Malha oficial dos 497 municípios, busca por município, CEP, bairro ou
 endereço, e painel com eleitorado, participação estadual, ranking, biometria,
 zonas eleitorais, deficiência cadastrada, faixa etária predominante e
 distribuição por gênero.
@@ -103,7 +103,7 @@ em CSV e exportação do mapa em PNG com legenda e atribuição de fonte.
 
 | Fonte | Uso |
 |---|---|
-| TSE — Eleitorado 2026 | perfil do eleitorado dos 246 municípios |
+| TSE — Eleitorado 2026 | perfil do eleitorado dos 497 municípios |
 | TSE — Votação por seção 2018/2022 | histórico eleitoral e recorte por local de votação |
 | TSE — Votação por partido/município | eleições municipais de 2020 e 2024 |
 | TSE — Eleitorado por local de votação | endereço, bairro e coordenada dos locais |
@@ -223,7 +223,7 @@ As camadas que dependem de dados ainda não gerados aparecem desabilitadas com
 mensagem explicativa; a aplicação funciona normalmente sem elas.
 
 **Locais de votação e turnos.** O cadastro do TSE traz uma linha por seção *por
-turno*, e parte das seções vota em prédios diferentes em cada turno (em Goiás/2022,
+turno*, e parte das seções vota em prédios diferentes em cada turno (na instalação de Goiás/2022,
 21 das 27.429). O `process_tse_sections.py` monta um índice seção → local
 separado para cada turno, de modo que os votos do 2º turno são atribuídos ao
 prédio onde foram de fato depositados, e não ao do 1º. O resumo informa quantas
