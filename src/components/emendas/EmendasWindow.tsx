@@ -231,7 +231,7 @@ export function EmendasWindow({ onClose, municipioIbge = null, municipioNome }: 
       </section>
 
       <section className="emendas-secao">
-        <h3>Municípios que mais receberam</h3>
+        <h3>Municípios com mais valor destinado</h3>
         {/* Os oito maiores mais um agregado: uma rosca com 246 fatias não é
             um gráfico, é ruído. O "demais municípios" existe para a soma
             continuar fechando com o total do estado. */}

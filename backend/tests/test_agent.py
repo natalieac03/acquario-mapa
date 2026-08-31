@@ -128,16 +128,26 @@ def mensagens(texto: str = "Quem ganhou em Canoas em 2022?") -> dict:
 
 
 def test_sem_chave_o_chat_responde_503_e_o_status_diz_desligado(
-    client: TestClient, admin_user: User
+    client: TestClient, admin_user: User, monkeypatch: pytest.MonkeyPatch
 ):
-    login_admin(client)
-    status_response = client.get(STATUS_URL)
-    assert status_response.status_code == 200
-    assert status_response.json() == {"enabled": False, "model": None}
+    # Este teste é sobre a AUSÊNCIA da chave, e a máquina de quem roda a
+    # suíte pode ter um OPENROUTER_API_KEY real no ambiente — que o Settings
+    # leria e ligaria o agente. Remover a variável e limpar o lru_cache do
+    # get_settings (nas duas pontas) garante que o teste nunca dependa do
+    # ambiente local.
+    monkeypatch.delenv("OPENROUTER_API_KEY", raising=False)
+    get_settings.cache_clear()
+    try:
+        login_admin(client)
+        status_response = client.get(STATUS_URL)
+        assert status_response.status_code == 200
+        assert status_response.json() == {"enabled": False, "model": None}
 
-    response = client.post(CHAT_URL, json=mensagens())
-    assert response.status_code == 503
-    assert "OPENROUTER_API_KEY" in response.json()["detail"]
+        response = client.post(CHAT_URL, json=mensagens())
+        assert response.status_code == 503
+        assert "OPENROUTER_API_KEY" in response.json()["detail"]
+    finally:
+        get_settings.cache_clear()
 
 
 def test_status_expoe_o_modelo_quando_configurado(

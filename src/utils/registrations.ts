@@ -534,12 +534,12 @@ export function createRegistrationImportTemplateCsv() {
     [
       [
         "CRM-0001",
-        "74003-010",
+        "90010-150",
         ESTADO.capital.codigoIbge,
         ESTADO.capital.nome,
-        "Setor Central",
-        "-16,679",
-        "-49,255",
+        "Centro Histórico",
+        "-30,030",
+        "-51,230",
         "field",
         "pending",
         "2026-08-14T12:00:00Z",

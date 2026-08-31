@@ -129,6 +129,15 @@ import { loadPollingPlaces, loadPollingVotes } from "../utils/pollingData";
 import { DataAgentChat } from "./DataAgentChat";
 import { TerritorialSearch } from "./TerritorialSearch";
 
+// Formatação da camada de emendas no tooltip e nos marcadores: mesma moeda
+// compacta do painel, para o mapa e a aba falarem o mesmo número.
+const MOEDA_EMENDAS = new Intl.NumberFormat("pt-BR", {
+  style: "currency",
+  currency: "BRL",
+  notation: "compact",
+  maximumFractionDigits: 1,
+});
+
 const electorateData = buildTerritorialDataset(
   electorateJson as ElectorateDataset,
   socioeconomicJson as SocioeconomicDataset,
@@ -1247,6 +1256,33 @@ export function MunicipalityLayer() {
       ? pollingBubbleById.get(hoveredPollingId) ?? null
       : null;
 
+  // Distintivo de desembolso do recorte por autor: um ponto no centro do
+  // município quando NENHUM convênio das propostas emendadas ali tem
+  // desembolso registrado. Só o marcador — valor e taxa de execução ficam
+  // para a camada de execução. Posição vem do centro dos bounds do polígono;
+  // `mapShapes` na dependência garante recálculo depois da malha carregar.
+  const emendasDesembolsoMarkers = useMemo(() => {
+    if (activeLayer !== "emendas" || emendasLayer.state.modo !== "parlamentar") {
+      return [] as Array<{ id: string; nome: string; position: google.maps.LatLngLiteral }>;
+    }
+    const marcadores: Array<{ id: string; nome: string; position: google.maps.LatLngLiteral }> = [];
+    emendasLayer.model.registros.forEach((registro, id) => {
+      if (!registro.semDesembolso) return;
+      const feature = featureByCodeRef.current.get(id);
+      if (!feature) return;
+      const bounds = getFeatureBounds(feature);
+      if (bounds.isEmpty()) return;
+      const centro = bounds.getCenter();
+      marcadores.push({
+        id,
+        nome: registro.municipio,
+        position: { lat: centro.lat(), lng: centro.lng() },
+      });
+    });
+    return marcadores;
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- mapShapes sinaliza a malha carregada
+  }, [activeLayer, emendasLayer.model.registros, emendasLayer.state.modo, mapShapes]);
+
   if (loading) {
     return (
       <div className="map-message" role="status" aria-live="polite">
@@ -1292,6 +1328,28 @@ export function MunicipalityLayer() {
           </div>
         </AdvancedMarker>
       )}
+
+      {activeLayer === "emendas" &&
+        !territorialSelection.mapMode &&
+        emendasDesembolsoMarkers.map((marcador) => (
+          <AdvancedMarker
+            key={marcador.id}
+            position={marcador.position}
+            title="Valor destinado sem desembolso registrado nesta carga"
+            zIndex={7}
+          >
+            <button
+              className="emendas-desembolso-marker"
+              type="button"
+              aria-label={`${marcador.nome}: valor destinado sem desembolso registrado nesta carga`}
+              onClick={(event) => {
+                event.stopPropagation();
+                const feature = featureByCodeRef.current.get(marcador.id);
+                if (feature) focusFeature(feature, "map");
+              }}
+            />
+          </AdvancedMarker>
+        ))}
 
       {activeLayer === "registration" &&
         !territorialSelection.mapMode &&
@@ -1519,6 +1577,28 @@ export function MunicipalityLayer() {
                   return item
                     ? TIPOS_OPORTUNIDADE[item.tipoPrincipal].label
                     : "Sem classificação";
+                })()
+            : activeLayer === "emendas"
+              ? (() => {
+                  // O registro cobre o que o polígono não mostra: município
+                  // cinza pode ter parcela supramunicipal (Três Palmeiras) e
+                  // município pintado pode estar sem desembolso registrado.
+                  const registro = emendasLayer.model.registros.get(hovered.id);
+                  if (!registro) return "Sem emendas destinadas neste recorte";
+                  const partes = [
+                    registro.municipal > 0
+                      ? `${MOEDA_EMENDAS.format(registro.municipal)} destinados`
+                      : "Sem destinação municipal no recorte",
+                  ];
+                  if (registro.supraExcluido > 0) {
+                    partes.push(
+                      `${MOEDA_EMENDAS.format(registro.supraExcluido)} a entidades estaduais/regionais sediadas aqui`,
+                    );
+                  }
+                  if (registro.semDesembolso) {
+                    partes.push("sem desembolso registrado nesta carga");
+                  }
+                  return partes.join(" · ");
                 })()
             : activeLayer === "candidato" && candidateModel
               ? describeCandidateLayerItem(

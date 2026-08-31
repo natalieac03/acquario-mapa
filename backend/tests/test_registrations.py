@@ -9,26 +9,26 @@ from app.models import CampaignRegistration, Municipality, User
 
 
 # Cadastro é a única rota que valida CEP e coordenada contra o estado, então
-# aqui o município precisa ser de Goiás de verdade: CEP começando em 7 e
-# coordenada dentro da caixa de GO. Código do IBGE é real; código do TSE e
-# eleitorado são só valores de teste (nenhuma checagem confere contra a lista
-# oficial, o TSE só precisa ser único).
+# aqui o município precisa ser do Rio Grande do Sul de verdade: CEP começando
+# em 9 e coordenada dentro da caixa do RS. Código do IBGE é real; código do
+# TSE e eleitorado são só valores de teste (nenhuma checagem confere contra a
+# lista oficial, o TSE só precisa ser único).
 def seed_municipalities() -> None:
     with SessionLocal() as db:
         db.add_all(
             [
                 Municipality(
-                    ibge_code="5208707",
+                    ibge_code="4314902",
                     tse_code="90000",
-                    name="Goiânia",
-                    uf="GO",
+                    name="Porto Alegre",
+                    uf="RS",
                     electorate_2026=1_100_000,
                 ),
                 Municipality(
-                    ibge_code="5201108",
+                    ibge_code="4304606",
                     tse_code="90001",
-                    name="Anápolis",
-                    uf="GO",
+                    name="Canoas",
+                    uf="RS",
                     electorate_2026=280_000,
                 ),
             ]
@@ -36,14 +36,14 @@ def seed_municipalities() -> None:
         db.commit()
 
 
-def payload(reference: str, *, neighborhood: str = "Setor Central") -> dict:
+def payload(reference: str, *, neighborhood: str = "Centro Histórico") -> dict:
     return {
         "external_reference": reference,
-        "municipality_ibge_code": "5208707",
-        "cep": "74003-010",
+        "municipality_ibge_code": "4314902",
+        "cep": "90010-150",
         "neighborhood": neighborhood,
-        "latitude": -16.6869,
-        "longitude": -49.2648,
+        "latitude": -30.0301,
+        "longitude": -51.2301,
         "geocode_precision": "cep_centroid",
         "source": "field",
         "follow_up_status": "pending",
@@ -70,11 +70,11 @@ def test_registration_crud_minimizes_location_and_revokes_consent(
         )
         assert response.status_code == 201
         body = response.json()
-        assert body["cep_prefix"] == "74003"
+        assert body["cep_prefix"] == "90010"
         assert "cep" not in body
         assert "external_reference" not in body
         # Minimização de localização: a coordenada é arredondada para 3 casas.
-        assert body["latitude"] == -16.687
+        assert body["latitude"] == -30.03
         created_ids.append(body["id"])
 
     duplicate = client.post(
@@ -128,11 +128,11 @@ def test_registration_import_is_atomic_and_audited(
     second = payload("IMPORT-2")
     second.update(
         {
-            "municipality_ibge_code": "5201108",
-            "cep": "75024-020",
+            "municipality_ibge_code": "4304606",
+            "cep": "92010-260",
             "neighborhood": "Centro",
-            "latitude": -16.3267,
-            "longitude": -48.9528,
+            "latitude": -29.9178,
+            "longitude": -51.1844,
             "source": "event",
         }
     )
