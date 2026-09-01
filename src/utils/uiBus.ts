@@ -60,3 +60,50 @@ export function assinarAbrirJanela(
   assinantesJanela.add(assinante);
   return () => assinantesJanela.delete(assinante);
 }
+
+
+// ---------------------------------------------------------------------------
+// Busca de emendas: a aba do painel abre a janela ☰ JÁ FILTRADA.
+//
+// Canal próprio, e não um `JanelaId` a mais, porque este pedido carrega
+// carga: "abra a busca com o recorte que está na aba agora". Sem isso, quem
+// está no modo "Por partido · PT" e clica em Buscar cairia numa busca do
+// estado inteiro e teria de refazer o filtro na mão — que é exatamente o
+// trabalho que o botão existe para poupar.
+// ---------------------------------------------------------------------------
+
+export type PedidoDeBuscaEmendas = {
+  /** Nome do autor, quando a aba está num recorte por parlamentar. */
+  parlamentar?: string | null;
+  partido?: string | null;
+  ibgeCode?: string | null;
+  /** Piso da janela temporal escolhida na aba. */
+  anoMin?: number;
+};
+
+type AssinanteBusca = (pedido: PedidoDeBuscaEmendas) => void;
+
+const assinantesBusca = new Set<AssinanteBusca>();
+
+/** Pedido feito antes de o assinante montar, entregue na assinatura. */
+let buscaPendente: PedidoDeBuscaEmendas | null = null;
+
+export function pedirBuscarEmendas(pedido: PedidoDeBuscaEmendas): void {
+  if (assinantesBusca.size === 0) {
+    buscaPendente = pedido;
+    return;
+  }
+  for (const assinante of assinantesBusca) assinante(pedido);
+}
+
+export function assinarBuscarEmendas(assinante: AssinanteBusca): () => void {
+  assinantesBusca.add(assinante);
+  if (buscaPendente !== null) {
+    const pedido = buscaPendente;
+    buscaPendente = null;
+    assinante(pedido);
+  }
+  return () => {
+    assinantesBusca.delete(assinante);
+  };
+}

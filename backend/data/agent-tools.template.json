@@ -236,14 +236,14 @@
     },
     {
       "name": "votacao_da_candidata",
-      "description": "Use SEMPRE que a pergunta for sobre a votação da PRÓPRIA {{NOME_COMPLETO}}: 'quais os três bairros que mais votam {{NELA}} em {{CAPITAL}}', 'quantos votos {{ELA}} teve em outro município do estado', 'onde {{ELA}} foi mais forte', 'quantos votos {{ELA}} fez em cada eleição'. Lê a trajetória de votação nominal {{DELA}} processada do TSE — a mesma que a aba da candidata no painel mostra. Três recortes: 'municipios' devolve a votação {{DELA}} município a município num pleito (padrão); 'bairros' devolve os bairros mais votados dentro de UM município (informe o município — o recorte submunicipal existe nos municípios em que houve pleito municipal disputado com cadastro de locais processado); 'trajetoria' devolve a votação de cada eleição, com ano, cargo, turno, partido e resultado. Votos de eleições diferentes NUNCA se somam. Município sem votação apurada {{DELA}} não vira zero: a resposta diz, com todas as letras, que não há voto apurado ali. Se a trajetória ainda não tiver sido processada, a ferramenta devolve ok:false explicando a pendência — nesse caso diga que o dado não foi gerado nesta instalação, jamais que ele não existe.",
+      "description": "Use SEMPRE que a pergunta for sobre a votação da PRÓPRIA {{NOME_COMPLETO}}: 'quais os três bairros que mais votam {{NELA}} em {{CAPITAL}}', 'quantos votos {{ELA}} teve em outro município do estado', 'onde {{ELA}} foi mais forte', 'quantos votos {{ELA}} fez em cada eleição'. Lê a trajetória de votação nominal {{DELA}} processada do TSE — a mesma que a aba {{DELA}} no painel mostra. Três recortes: 'municipios' devolve a votação {{DELA}} município a município num pleito (padrão); 'bairros' devolve os bairros mais votados dentro de UM município (informe o município — o recorte submunicipal existe nos municípios em que houve pleito municipal disputado com cadastro de locais processado); 'trajetoria' devolve a votação de cada eleição, com ano, cargo, turno, partido e resultado. Votos de eleições diferentes NUNCA se somam. Município sem votação apurada {{DELA}} não vira zero: a resposta diz, com todas as letras, que não há voto apurado ali. Se a trajetória ainda não tiver sido processada, a ferramenta devolve ok:false explicando a pendência — nesse caso diga que o dado não foi gerado nesta instalação, jamais que ele não existe.",
       "parameters": {
         "$schema": "http://json-schema.org/draft-07/schema#",
         "type": "object",
         "properties": {
           "recorte": {
             "type": "string",
-            "description": "'municipios' (padrão) lista a votação dela por município no pleito; 'bairros' lista os bairros mais votados dentro do município informado (use para 'quais bairros de {{CAPITAL}} votam mais nela'); 'trajetoria' lista a votação dela em cada eleição, do pleito mais antigo ao mais recente.",
+            "description": "'municipios' (padrão) lista a votação {{DELA}} por município no pleito; 'bairros' lista os bairros mais votados dentro do município informado (use para 'quais bairros de {{CAPITAL}} votam mais {{NELA}}'); 'trajetoria' lista a votação {{DELA}} em cada eleição, do pleito mais antigo ao mais recente.",
             "enum": [
               "municipios",
               "bairros",
@@ -252,7 +252,7 @@
           },
           "municipio": {
             "type": "string",
-            "description": "Município analisado: nome (aceita sem acento e parcial), código IBGE de 7 dígitos ou código TSE. Obrigatório no recorte 'bairros' (ex.: {{CAPITAL}}). No recorte 'municipios' é opcional: informado sem pleito, devolve o que ela fez ali na eleição mais recente de cada universo de disputa (municipal e estadual/federal), que não se somam."
+            "description": "Município analisado: nome (aceita sem acento e parcial), código IBGE de 7 dígitos ou código TSE. Obrigatório no recorte 'bairros' (ex.: {{CAPITAL}}). No recorte 'municipios' é opcional: informado sem pleito, devolve o que {{ELA}} fez ali na eleição mais recente de cada universo de disputa (municipal e estadual/federal), que não se somam."
           },
           "pleito": {
             "type": "string",
@@ -260,7 +260,7 @@
           },
           "metrica": {
             "type": "string",
-            "description": "Como ordenar e medir o recorte 'municipios': votos (votos nominais absolutos, padrão), percentualValidos (fatia dos votos válidos do cargo no município), percentualPartido (quanto do voto do partido no município foi nominalmente dela), votosPorMilEleitores (densidade sobre o eleitorado apto, compara cidades de tamanhos diferentes). O recorte 'bairros' é sempre por votos absolutos.",
+            "description": "Como ordenar e medir o recorte 'municipios': votos (votos nominais absolutos, padrão), percentualValidos (fatia dos votos válidos do cargo no município), percentualPartido (quanto do voto do partido no município foi nominalmente {{DELA}}), votosPorMilEleitores (densidade sobre o eleitorado apto, compara cidades de tamanhos diferentes). O recorte 'bairros' é sempre por votos absolutos.",
             "enum": [
               "votos",
               "percentualValidos",
@@ -270,7 +270,7 @@
           },
           "ordem": {
             "type": "string",
-            "description": "'maiores' = da maior votação para a menor (padrão, responde 'onde ela é mais forte'); 'menores' = da menor para a maior ('onde ela é mais fraca'). Não se aplica ao recorte 'trajetoria', que sai sempre em ordem cronológica.",
+            "description": "'maiores' = da maior votação para a menor (padrão, responde 'onde {{ELA}} é mais forte'); 'menores' = da menor para a maior ('onde {{ELA}} é mais fraca'). Não se aplica ao recorte 'trajetoria', que sai sempre em ordem cronológica.",
             "enum": [
               "maiores",
               "menores"
@@ -278,9 +278,60 @@
           },
           "limite": {
             "type": "integer",
-            "description": "Quantas linhas devolver, de 1 a 50. Padrão: 10. Para 'os três bairros que mais votam nela', peça 3.",
+            "description": "Quantas linhas devolver, de 1 a 50. Padrão: 10. Para 'os três bairros que mais votam {{NELA}}', peça 3.",
             "minimum": 1,
             "maximum": 50
+          }
+        },
+        "required": [],
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "emendas_da_candidatura",
+      "description": "Use SEMPRE que a pergunta for sobre EMENDAS PARLAMENTARES {{DELA}}: 'quanto {{ELA}} destinou em emendas', 'quantas emendas {{ELA}} tem desde 2022', 'quanto saiu do papel', 'quais municípios mais receberam emendas {{DELA}}', 'quanto {{ELA}} destinou para tal cidade', 'como {{ELA}} se compara aos outros parlamentares'. Lê a linhagem de AUTORIA do Transferegov/SICONV no warehouse — a mesma da aba Emendas do painel. \n\nDUAS MEDIDAS, NUNCA A MESMA COISA. 'destinado' é o valor da emenda assinada por {{NOME_COMPLETO}}; 'desembolsado pela União' é o quanto o cofre federal já pagou nos convênios dessas propostas. Destinado NÃO é executado, e desembolsado não é 'recebido' nem 'aplicado na ponta': o dado afirma a saída do dinheiro da União, não a chegada na obra. Diga sempre as duas palavras exatas. Quando responder um total destinado, diga também o desembolsado: destinar sem desembolsar é metade da história. \n\nQuatro recortes. 'total' (padrão) devolve destinado e desembolsado na janela, mais quantas emendas, quantas propostas e quantos municípios foram alcançados — é o recorte de 'quanto' e de 'quantas'. 'municipios' devolve o ranking dos municípios por valor destinado. 'municipio' devolve o que foi destinado a UM município (informe o município). 'parlamentares' devolve o ranking de TODOS os parlamentares do estado, para comparação — leia os avisos dele antes de comparar, porque esse ranking mede só destinado, mistura autor individual com bancada, comissão e relator geral, e a territorialização dele não é a mesma dos outros recortes. \n\nCONTAGEM: a base tem dois números distintos e eles não são intercambiáveis — registros de emenda em propostas (uma emenda que rega três propostas conta três vezes) e emendas distintas. A resposta traz os dois nomeados; use o que a pergunta pediu e diga qual é. \n\nA linhagem cobre AUTORIA e nada além disso: emenda que {{ELA}} apenas apoiou, solicitou ou assinou em conjunto sem constar como autor NÃO está aqui, e número dessas nunca se soma a este. DESEMBOLSO SÓ EXISTE NO RECORTE 'total'. Nos recortes municipais não há valor nem percentual desembolsado por município — o rateio do desembolso é por autor e por proposta, não por município. Lá o campo 'desembolso' é uma frase que só diz se há ou não convênio com desembolso registrado; nunca a converta em número e nunca repita o valor destinado do município como se fosse o desembolsado dele. Município sem valor destinado não vira zero: a resposta diz o motivo (zero confirmado, registro supramunicipal ou classificação em revisão). Valor destinado a entidade estadual ou regional apenas SEDIADA num município sai separado, em 'valorSupramunicipalExcluido', e nunca entra na soma do município. Se o warehouse não estiver disponível nesta sessão, a ferramenta devolve ok:false com o motivo — nesse caso diga que não conseguiu consultar, jamais que o dado não existe.",
+      "parameters": {
+        "type": "object",
+        "properties": {
+          "recorte": {
+            "type": "string",
+            "enum": [
+              "total",
+              "municipios",
+              "municipio",
+              "parlamentares"
+            ],
+            "description": "'total' (padrão): destinado, desembolsado pela União e contagens na janela — é o ÚNICO recorte com valor de desembolso — use para 'quanto' e para 'quantas emendas'. 'municipios': ranking dos municípios por valor destinado. 'municipio': o destinado a UM município (exige o argumento municipio). 'parlamentares': ranking de todos os parlamentares do estado, para comparação."
+          },
+          "municipio": {
+            "type": "string",
+            "description": "Município analisado: nome (aceita sem acento e parcial), código IBGE de 7 dígitos ou código TSE. Obrigatório no recorte 'municipio' (ex.: {{CAPITAL}}); ignorado nos demais."
+          },
+          "anoMinimo": {
+            "type": "integer",
+            "minimum": 2010,
+            "maximum": 2030,
+            "description": "Primeiro ano da janela. Padrão: 2018. As três janelas da aba Emendas são: série completa = 2010, desde 2018 = 2018, legislatura atual = 2023. Pergunta com outro marco usa esse ano: 'desde 2022' = 2022."
+          },
+          "anoMaximo": {
+            "type": "integer",
+            "minimum": 2010,
+            "maximum": 2030,
+            "description": "Último ano da janela. Sem ele a janela vai até o ano mais recente da base. Use junto com anoMinimo para um ano só: 'quanto em 2024' = anoMinimo 2024 e anoMaximo 2024."
+          },
+          "ordem": {
+            "type": "string",
+            "enum": [
+              "maiores",
+              "menores"
+            ],
+            "description": "Ordem dos recortes 'municipios' e 'parlamentares': 'maiores' = do maior valor destinado para o menor (padrão); 'menores' = o inverso. Não se aplica a 'total' nem a 'municipio'."
+          },
+          "limite": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 50,
+            "description": "Quantas linhas devolver nos recortes 'municipios' e 'parlamentares', de 1 a 50. Padrão: 10."
           }
         },
         "required": [],

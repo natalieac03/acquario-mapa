@@ -188,9 +188,14 @@ if [[ -f "$BACKEND_APLICADOR" ]]; then
   fi
 elif [[ -f "$TEMPLATE" ]]; then
   echo "aviso: backend/ ausente nesta arvore — so o contrato em shared/ sera gerado."
+  # Oito argumentos, na ordem do gerador. Faltavam ESTADO_NOME e CAPITAL, e
+  # como o gerador exige a contagem exata, este ramo morria com a mensagem de
+  # uso em vez de gerar o contrato — sintoma que só aparecia numa árvore sem
+  # backend/, que é onde ninguém olha.
   python3 "$RAIZ/scripts/gerar_agent_tools.py" "$TEMPLATE" \
     "$RAIZ/shared/agent-tools.json" \
-    "$CANDIDATA_NOME_COMPLETO" "$FX_ELA" "$FX_DELA" "$FX_NELA"
+    "$CANDIDATA_NOME_COMPLETO" "$FX_ELA" "$FX_DELA" "$FX_NELA" \
+    "$ESTADO_NOME" "$ESTADO_CAPITAL_NOME"
   echo "gerado: shared/agent-tools.json"
 else
   echo "aviso: sem backend/ e sem template — contrato do agente nao regenerado."

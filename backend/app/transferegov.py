@@ -210,6 +210,47 @@ class TransferegovWarehouse:
         "quantidade": "quantidade_emendas",
     }
 
+    #: Ordenações da busca. As chaves são o contrato HTTP; os valores são
+    #: colunas da CTE `linhas` (ver `_sql_linhas_de_emenda`).
+    EMENDA_BUSCA_SORTS = {
+        "valor": "valor_destinado",
+        "desembolsado": "valor_desembolsado_uniao",
+        "ano": "ano_emenda",
+        "municipio": "municipio_proponente",
+        "parlamentar": "nome_parlamentar",
+        "partido": "partido",
+        "emenda": "numero_emenda",
+        "proposta": "id_proposta",
+    }
+
+    #: Teto de UMA exportação da busca, em linhas.
+    #:
+    #: 5.000 não é um número redondo escolhido no olho: é o que cobre TODO
+    #: recorte que nomeia alguma coisa. No RS, o maior município são 1.064
+    #: registros (Porto Alegre), o maior partido 3.514 (PT), o maior
+    #: parlamentar 959 (Paulo Paim), o maior ano 1.706 (2012) e a legislatura
+    #: atual inteira 3.557. Todos passam com folga. O que não passa são os
+    #: recortes que não recortam nada — a base inteira (18.706) e a situação
+    #: "Plano de Trabalho Aprovados" (15.291) —, e nesses o certo é o usuário
+    #: refinar, não receber um arquivo cortado. Em bytes: ~4,8 MB de JSON numa
+    #: requisição, ~1,3 MB de CSV.
+    #:
+    #: A API NUNCA trunca em silêncio: `limit` acima do teto é 422, e a tela
+    #: declara o teto antes de exportar.
+    TETO_EXPORTACAO_BUSCA = 5000
+
+    #: Quantas emendas candidatas a busca lista para o usuário escolher.
+    #:
+    #: Existe por causa de uma armadilha do dado: `numero_emenda` NÃO
+    #: identifica emenda. `20230001` casa 22 chaves e 116 registros no RS —
+    #: paginados de 50 em 50, as 22 candidatas nunca aparecem juntas, e quem
+    #: procurou não tem como escolher qual delas queria. A lista de candidatas
+    #: resolve isso mostrando as chaves distintas ANTES das linhas.
+    #:
+    #: 60 cobre com folga o pior caso conhecido (22) sem virar um segundo
+    #: resultado: acima disso o que ajuda é refinar, não rolar.
+    LIMITE_CANDIDATAS = 60
+
     _emendas_schema_ok: bool = False
 
     def _exigir_emendas_por_ano(self, connection: Any) -> None:
@@ -541,6 +582,23 @@ class TransferegovWarehouse:
         - `valor_destinado`: soma das emendas assinadas do autor na janela
           (core.emendas_relacoes.valor_emenda_assinada) — a mesma medida da
           mart de parlamentares, então o total fecha com a listagem.
+
+        As CONTAGENS vêm junto porque "quanto" e "quantas" são a mesma
+        pergunta feita de dois jeitos, e responder uma sem a outra empurra
+        quem lê a dividir valor por emenda na mão. São três números
+        diferentes, e por isso são três campos com nome próprio em vez de um
+        `quantidade` ambíguo:
+
+        - `quantidade_registros`: linhas emenda x proposta. É o que a mart de
+          parlamentares chama de `quantidade_emendas`, e é maior que o número
+          de emendas quando uma emenda rega várias propostas.
+        - `quantidade_emendas_distintas`: `chave_emenda` distintas.
+        - `quantidade_propostas`: propostas distintas alcançadas.
+
+        `municipios_alcancados` e `municipios_sem_desembolso` saem da MESMA
+        origem que o ranking municipal por autor (`core.emendas_relacoes` +
+        `mart.execucao_por_convenio`), para o total do cabeçalho nunca
+        divergir da contagem de linhas que a outra rota devolve.
         - `valor_desembolsado_uniao`: desembolso da União nos convênios das
           propostas emendadas pelo autor (id_proposta ->
           mart.execucao_por_convenio), RATEADO proporcionalmente à
@@ -558,16 +616,23 @@ class TransferegovWarehouse:
         janela, params_janela = self._janela(ano_min, ano_max)
         with self.connection() as connection:
             self._exigir_emendas_por_ano(connection)
-            # Warehouses anteriores à medida assinada não têm a coluna; sem
+            # Warehouses anteriores à medida assinada não têm as colunas; sem
             # esta guarda a falha seria BinderException crua virando 500.
-            tem_assinada = connection.execute(
-                "SELECT count(*) FROM information_schema.columns "
-                "WHERE table_schema = 'core' AND table_name = 'emendas_relacoes' "
-                "AND column_name = 'valor_emenda_assinada'"
-            ).fetchone()[0]
-            if not tem_assinada:
+            # `chave_emenda` entra na lista porque as contagens dependem dela:
+            # sem a checagem, um banco velho quebraria só ao pedir "quantas
+            # emendas", com um 500 sem corpo.
+            colunas = {
+                linha[0]
+                for linha in connection.execute(
+                    "SELECT column_name FROM information_schema.columns "
+                    "WHERE table_schema = 'core' AND table_name = 'emendas_relacoes' "
+                    "AND column_name IN ('valor_emenda_assinada', 'chave_emenda')"
+                ).fetchall()
+            }
+            faltando = {"valor_emenda_assinada", "chave_emenda"} - colunas
+            if faltando:
                 raise WarehouseUnavailable(
-                    "O warehouse não tem valor_emenda_assinada em "
+                    f"O warehouse não tem {', '.join(sorted(faltando))} em "
                     "core.emendas_relacoes (versão anterior à medida assinada). "
                     "Reconstrua-o com a versão atual do acquario-data."
                 )
@@ -592,6 +657,29 @@ class TransferegovWarehouse:
                         FROM core.emendas_relacoes
                         WHERE parlamentar_slug = ? AND {janela}
                         GROUP BY id_proposta
+                    ),
+                    -- Um município por linha, com a marca de "nenhum convênio
+                    -- das propostas emendadas aqui tem desembolso registrado".
+                    -- Mesma consulta do ranking municipal por autor.
+                    municipios_do_autor AS (
+                        SELECT r.cod_municipio_ibge,
+                               coalesce(sum(d.valor_desembolsado), 0) = 0
+                                   AS sem_desembolso_registrado
+                        FROM core.emendas_relacoes r
+                        LEFT JOIN desembolso_proposta d USING (id_proposta)
+                        WHERE r.parlamentar_slug = ? AND {janela}
+                        GROUP BY r.cod_municipio_ibge
+                    ),
+                    contagens AS (
+                        SELECT count(*)::BIGINT AS quantidade_registros,
+                               count(DISTINCT chave_emenda)::BIGINT
+                                   AS quantidade_emendas_distintas,
+                               count(DISTINCT id_proposta)::BIGINT
+                                   AS quantidade_propostas,
+                               min(ano_emenda) AS primeiro_ano,
+                               max(ano_emenda) AS ultimo_ano
+                        FROM core.emendas_relacoes
+                        WHERE parlamentar_slug = ? AND {janela}
                     )
                     SELECT
                         (SELECT coalesce(sum(valor_emenda_assinada), 0)::DECIMAL(38, 2)
@@ -604,9 +692,25 @@ class TransferegovWarehouse:
                          FROM assinado_autor a
                          JOIN assinado_proposta t USING (id_proposta)
                          JOIN desembolso_proposta d USING (id_proposta))
-                            AS valor_desembolsado_uniao
+                            AS valor_desembolsado_uniao,
+                        contagens.quantidade_registros,
+                        contagens.quantidade_emendas_distintas,
+                        contagens.quantidade_propostas,
+                        contagens.primeiro_ano,
+                        contagens.ultimo_ano,
+                        (SELECT count(*)::BIGINT FROM municipios_do_autor)
+                            AS municipios_alcancados,
+                        (SELECT count(*)::BIGINT FROM municipios_do_autor
+                         WHERE sem_desembolso_registrado)
+                            AS municipios_sem_desembolso
+                    FROM contagens
                     """,
-                    [slug, *params_janela, slug, *params_janela],
+                    [
+                        slug, *params_janela,  # assinado_autor
+                        slug, *params_janela,  # municipios_do_autor
+                        slug, *params_janela,  # contagens
+                        slug, *params_janela,  # valor_destinado
+                    ],
                 )
             )
         if len(linhas) != 1:
@@ -615,6 +719,581 @@ class TransferegovWarehouse:
             **linhas[0],
             # A tela repete o critério para o leitor; a API o declara para
             # que trocar a regra de rateio nunca seja silencioso.
+            "criterio_rateio": "proporcional_emenda_assinada_por_proposta",
+        }
+
+    # ------------------------------------------------------------------ busca
+    #
+    # A busca é a única rota de emendas que devolve o GRÃO, e não um agregado:
+    # uma linha por (emenda x proposta), que é onde `core.emendas_relacoes`
+    # mora. Todo o resto do módulo soma; aqui a gente localiza.
+
+    def _sql_linhas_de_emenda(self) -> str:
+        """A CTE compartilhada por busca e detalhe: o grão emenda x proposta.
+
+        Três decisões de dado estão cravadas aqui, e é de propósito que estejam
+        num lugar só — busca e detalhe divergirem seria pior que qualquer uma
+        delas estar errada:
+
+        1. `estado_desembolso` tem TRÊS valores, não dois. "Proposta sem
+           convênio" (3.381 registros no RS) e "convênio sem desembolso
+           registrado" (3.116) são coisas diferentes, e nenhuma das duas é
+           R$ 0,00. Por isso `valor_desembolsado_uniao` fica NULL nos dois
+           casos: um zero com cara de dado afirmaria uma execução que ninguém
+           apurou.
+
+        2. O rateio é o MESMO de `emendas_execucao_parlamentar` — desembolso
+           da proposta vezes a participação da linha nas emendas assinadas
+           dela —, só que com o numerador no grão da emenda em vez do grão do
+           autor. Conferido contra o warehouse do RS: a soma das linhas bate
+           com o desembolso das propostas emendadas até o arredondamento.
+
+        3. `rateio_estimado` marca quando esse rateio é de fato uma
+           estimativa. A fonte só registra desembolso por CONVÊNIO, nunca por
+           emenda: quando a proposta tem uma emenda só (17.966 dos 18.706
+           registros no RS), o rateio é identidade e o número é o do convênio;
+           quando tem mais de uma (740 registros), é repartição proporcional,
+           e a tela precisa dizer isso.
+        """
+        return """
+        WITH desembolso_proposta AS (
+            SELECT id_proposta,
+                   sum(valor_desembolsado_eventos) AS valor_desembolsado
+            FROM mart.execucao_por_convenio
+            GROUP BY id_proposta
+        ),
+        assinado_proposta AS (
+            SELECT id_proposta,
+                   sum(valor_emenda_assinada) AS valor_assinado_total,
+                   count(*) AS registros_na_proposta
+            FROM core.emendas_relacoes
+            GROUP BY id_proposta
+        ),
+        linhas AS (
+            SELECT r.registro_id,
+                   r.chave_emenda,
+                   r.numero_emenda,
+                   r.codigo_programa_emenda,
+                   r.ano_emenda,
+                   r.id_proposta,
+                   r.numero_proposta,
+                   r.nome_parlamentar,
+                   r.tipo_parlamentar,
+                   r.parlamentar_slug,
+                   a.partido,
+                   a.origem_do_partido,
+                   r.cod_municipio_ibge,
+                   r.municipio_proponente,
+                   r.nome_proponente,
+                   r.identificador_proponente,
+                   r.natureza_proponente,
+                   r.abrangencia_territorial,
+                   r.impositiva,
+                   r.valor_emenda_assinada::DECIMAL(38, 2) AS valor_destinado,
+                   p.situacao_proposta,
+                   p.objeto_proposta,
+                   c.numero_convenio,
+                   c.situacao_convenio,
+                   t.registros_na_proposta,
+                   CASE
+                       WHEN c.numero_convenio IS NULL THEN 'sem_convenio'
+                       WHEN coalesce(d.valor_desembolsado, 0) = 0
+                           THEN 'sem_desembolso'
+                       ELSE 'com_desembolso'
+                   END AS estado_desembolso,
+                   CASE
+                       WHEN c.numero_convenio IS NOT NULL
+                            AND coalesce(d.valor_desembolsado, 0) > 0
+                       THEN (d.valor_desembolsado * r.valor_emenda_assinada
+                             / nullif(t.valor_assinado_total, 0))::DECIMAL(38, 2)
+                   END AS valor_desembolsado_uniao,
+                   coalesce(t.registros_na_proposta, 1) > 1 AS rateio_estimado
+            FROM core.emendas_relacoes r
+            JOIN core.emendas_atribuidas a
+              ON a.id_proposta = r.id_proposta
+             AND a.numero_emenda = r.numero_emenda
+            JOIN core.propostas p ON p.id_proposta = r.id_proposta
+            LEFT JOIN core.convenios c ON c.id_proposta = r.id_proposta
+            LEFT JOIN desembolso_proposta d ON d.id_proposta = r.id_proposta
+            LEFT JOIN assinado_proposta t ON t.id_proposta = r.id_proposta
+        )
+        """
+
+    _busca_schema_ok: bool = False
+
+    def _exigir_busca_de_emendas(self, connection: Any) -> None:
+        """Guarda de esquema da busca, no mesmo espírito de `_exigir_emendas_por_ano`.
+
+        A busca desce ao grão e por isso depende de MAIS coisa que os
+        agregados: das colunas de identificação de `core.emendas_relacoes`
+        (que só existem a partir da linhagem de autoria) e das tabelas de
+        proposta e convênio para situação e desembolso. Contra um warehouse
+        anterior, o DuckDB devolveria BinderException — 500 cru, que na tela
+        vira "status 500" e não aponta para nada. Aqui vira 503 com a
+        instrução exata, porque a causa não é indisponibilidade: é o banco ser
+        mais velho que a API.
+        """
+        if self._busca_schema_ok:
+            return
+        tabelas_exigidas = {
+            ("core", "emendas_relacoes"),
+            ("core", "emendas_atribuidas"),
+            ("core", "propostas"),
+            ("core", "convenios"),
+            ("mart", "execucao_por_convenio"),
+        }
+        presentes = {
+            (linha[0], linha[1])
+            for linha in connection.execute(
+                "SELECT table_schema, table_name FROM information_schema.tables "
+                "WHERE table_schema IN ('core', 'mart')"
+            ).fetchall()
+        }
+        faltando_tabelas = tabelas_exigidas - presentes
+        if faltando_tabelas:
+            nomes = ", ".join(f"{schema}.{nome}" for schema, nome in sorted(faltando_tabelas))
+            raise WarehouseUnavailable(
+                f"A busca de emendas precisa de {nomes}, que este warehouse não tem. "
+                "Reconstrua-o com a versão atual do acquario-data: rm -rf .../warehouse "
+                "&& acquario-data build-warehouse transferegov --run-dir ... "
+                "--production --update-current"
+            )
+        colunas_exigidas = {
+            "registro_id",
+            "chave_emenda",
+            "numero_emenda",
+            "codigo_programa_emenda",
+            "numero_proposta",
+            "identificador_proponente",
+            "nome_proponente",
+            "abrangencia_territorial",
+            "natureza_proponente",
+            "valor_emenda_assinada",
+        }
+        colunas = {
+            linha[0]
+            for linha in connection.execute(
+                "SELECT column_name FROM information_schema.columns "
+                "WHERE table_schema = 'core' AND table_name = 'emendas_relacoes'"
+            ).fetchall()
+        }
+        faltando = colunas_exigidas - colunas
+        if faltando:
+            raise WarehouseUnavailable(
+                f"core.emendas_relacoes não tem {', '.join(sorted(faltando))} — este "
+                "warehouse é anterior à linhagem de autoria, e sem essas colunas a "
+                "busca não consegue identificar uma emenda. Reconstrua-o com a versão "
+                "atual do acquario-data (warehouse-autoria-v2 ou posterior)."
+            )
+        self._busca_schema_ok = True
+
+    #: Rótulo em português de cada campo que a busca sabe reconhecer. Fica aqui
+    #: e não na tela porque quem decide a leitura do termo é o motor: a tela só
+    #: mostra o que ele declara ter entendido.
+    ROTULO_DO_CAMPO = {
+        "chave_emenda": "Chave da emenda",
+        "numero_emenda": "Número da emenda",
+        "codigo_programa_emenda": "Código do programa",
+        "numero_proposta": "Número da proposta",
+        "id_proposta": "Código da proposta",
+        "numero_convenio": "Número do convênio",
+        "cod_municipio_ibge": "Código IBGE do município",
+        "identificador_proponente": "CNPJ do proponente",
+        "registro_id": "Identificador do registro",
+        "texto": "Texto livre",
+    }
+
+    def _candidatos_do_termo(self, termo: str) -> list[tuple[str, str, list[Any]]]:
+        """Leituras POSSÍVEIS do termo, pelo formato. Quem decide é o dado.
+
+        Devolve `(campo, predicado, params)`. A função não escolhe: ela
+        propõe, e `emendas_busca` conta quantas linhas cada leitura casa e
+        aplica TODAS as que casam alguma. É por isso que um número de 6 ou 7
+        dígitos não vira silenciosamente "código da proposta": no RS, 304
+        números de convênio coincidem com um id_proposta, e escolher um dos
+        dois escondendo o outro faria a busca mentir sem avisar.
+
+        A leitura por código IBGE também entra pelo dado, não por prefixo de
+        UF cravado: o candidato é proposto e confirmado pela contagem, então
+        a regra funciona igual em qualquer estado.
+        """
+        termo = termo.strip()
+        if not termo:
+            return []
+        if "|" in termo:
+            return [("chave_emenda", "chave_emenda = ?", [termo])]
+        if re.fullmatch(r"\d+/\d{4}", termo):
+            return [("numero_proposta", "numero_proposta = ?", [termo])]
+        if re.fullmatch(r"[0-9a-fA-F]{32}", termo):
+            return [("registro_id", "registro_id = ?", [termo.lower()])]
+        if not termo.isdigit():
+            return []
+        por_tamanho: dict[int, list[str]] = {
+            6: ["id_proposta", "numero_convenio"],
+            7: ["cod_municipio_ibge", "id_proposta", "numero_convenio"],
+            8: ["numero_emenda"],
+            13: ["codigo_programa_emenda"],
+            14: ["identificador_proponente"],
+        }
+        return [
+            (campo, f"{campo} = ?", [termo])
+            for campo in por_tamanho.get(len(termo), [])
+        ]
+
+    #: Busca por texto livre: os campos em que faz sentido procurar uma
+    #: palavra. `strip_accents` dos dois lados porque 181 dos 497 municípios do
+    #: RS têm acento no cadastro ("TRÊS PASSOS") e ninguém digita o circunflexo
+    #: numa caixa de busca.
+    _CAMPOS_TEXTO_LIVRE = (
+        "municipio_proponente",
+        "nome_proponente",
+        "nome_parlamentar",
+        "objeto_proposta",
+    )
+
+    def _predicado_texto_livre(self, termo: str) -> tuple[str, list[Any]]:
+        alvo = f"%{termo.strip().casefold()}%"
+        partes = [
+            f"strip_accents(lower(coalesce({campo}, ''))) LIKE strip_accents(?)"
+            for campo in self._CAMPOS_TEXTO_LIVRE
+        ]
+        return f"({' OR '.join(partes)})", [alvo] * len(self._CAMPOS_TEXTO_LIVRE)
+
+    def _filtros_da_busca(
+        self,
+        *,
+        ano_min: int | None,
+        ano_max: int | None,
+        ibge_code: str | None,
+        parlamentar: str | None,
+        partido: str | None,
+        tipo_parlamentar: str | None,
+        situacao_proposta: str | None,
+        situacao_convenio: str | None,
+        abrangencia: str | None,
+        desembolso: str | None,
+        impositiva: bool | None,
+        valor_min: float | None,
+        valor_max: float | None,
+    ) -> tuple[list[str], list[Any]]:
+        clausulas: list[str] = []
+        params: list[Any] = []
+        janela, params_janela = self._janela(ano_min, ano_max)
+        clausulas.append(f"({janela})")
+        params.extend(params_janela)
+        if ibge_code:
+            clausulas.append("cod_municipio_ibge = ?")
+            params.append(ibge_code.strip())
+        if parlamentar and parlamentar.strip():
+            clausulas.append("parlamentar_slug = ?")
+            params.append(_slug_parlamentar(parlamentar))
+        if partido and partido.strip():
+            clausulas.append("partido = ?")
+            params.append(partido.strip().upper())
+        if tipo_parlamentar and tipo_parlamentar.strip():
+            clausulas.append("tipo_parlamentar = ?")
+            params.append(tipo_parlamentar.strip().upper())
+        if situacao_proposta and situacao_proposta.strip():
+            clausulas.append("lower(situacao_proposta) = ?")
+            params.append(situacao_proposta.strip().casefold())
+        if situacao_convenio and situacao_convenio.strip():
+            clausulas.append("lower(coalesce(situacao_convenio, '')) = ?")
+            params.append(situacao_convenio.strip().casefold())
+        if abrangencia and abrangencia.strip():
+            clausulas.append("abrangencia_territorial = ?")
+            params.append(abrangencia.strip())
+        if desembolso and desembolso.strip():
+            clausulas.append("estado_desembolso = ?")
+            params.append(desembolso.strip())
+        if impositiva is not None:
+            clausulas.append("impositiva = ?")
+            params.append(impositiva)
+        if valor_min is not None:
+            clausulas.append("valor_destinado >= ?")
+            params.append(valor_min)
+        if valor_max is not None:
+            clausulas.append("valor_destinado <= ?")
+            params.append(valor_max)
+        return clausulas, params
+
+    def emendas_busca(
+        self,
+        *,
+        q: str | None = None,
+        ano_min: int | None = None,
+        ano_max: int | None = None,
+        ibge_code: str | None = None,
+        parlamentar: str | None = None,
+        partido: str | None = None,
+        tipo_parlamentar: str | None = None,
+        situacao_proposta: str | None = None,
+        situacao_convenio: str | None = None,
+        abrangencia: str | None = None,
+        desembolso: str | None = None,
+        impositiva: bool | None = None,
+        valor_min: float | None = None,
+        valor_max: float | None = None,
+        offset: int = 0,
+        limit: int = 50,
+        sort_by: str = "valor",
+        order: Literal["asc", "desc"] = "desc",
+    ) -> dict[str, Any]:
+        """Localiza emendas no grão, com o termo lido pelo formato.
+
+        A resposta declara COMO o termo foi lido (`termo.interpretacoes`, com
+        a contagem de cada leitura) e cada linha declara por qual campo casou
+        (`casou_por`). As duas coisas existem pela mesma razão: uma busca que
+        decide sozinha entre "código da proposta" e "número do convênio", e
+        não conta o que decidiu, devolve um resultado que ninguém consegue
+        conferir.
+        """
+        if sort_by not in self.EMENDA_BUSCA_SORTS:
+            raise WarehouseQueryError(f"Ordenação de busca inválida: {sort_by}")
+        coluna = self.EMENDA_BUSCA_SORTS[sort_by]
+        order_sql = "ASC" if order == "asc" else "DESC"
+        termo = (q or "").strip()
+        clausulas, params_filtros = self._filtros_da_busca(
+            ano_min=ano_min,
+            ano_max=ano_max,
+            ibge_code=ibge_code,
+            parlamentar=parlamentar,
+            partido=partido,
+            tipo_parlamentar=tipo_parlamentar,
+            situacao_proposta=situacao_proposta,
+            situacao_convenio=situacao_convenio,
+            abrangencia=abrangencia,
+            desembolso=desembolso,
+            impositiva=impositiva,
+            valor_min=valor_min,
+            valor_max=valor_max,
+        )
+        base = self._sql_linhas_de_emenda()
+        onde_filtros = " AND ".join(clausulas)
+
+        with self.connection() as connection:
+            self._exigir_emendas_por_ano(connection)
+            self._exigir_busca_de_emendas(connection)
+
+            # Quais leituras do termo o DADO confirma. Uma passada só sobre o
+            # recorte já filtrado: contar leitura por leitura em consultas
+            # separadas daria os mesmos números por mais tempo.
+            candidatos = self._candidatos_do_termo(termo) if termo else []
+            aplicadas: list[tuple[str, str, list[Any]]] = []
+            interpretacoes: list[dict[str, Any]] = []
+            if candidatos:
+                colunas_contagem = ", ".join(
+                    f"count(*) FILTER (WHERE {predicado}) AS leitura_{indice}"
+                    for indice, (_, predicado, _) in enumerate(candidatos)
+                )
+                params_contagem = [
+                    valor for _, _, valores in candidatos for valor in valores
+                ]
+                contagens = connection.execute(
+                    f"{base} SELECT {colunas_contagem} FROM linhas WHERE {onde_filtros}",
+                    [*params_contagem, *params_filtros],
+                ).fetchone()
+                for indice, candidato in enumerate(candidatos):
+                    total_leitura = int(contagens[indice])
+                    if total_leitura == 0:
+                        continue
+                    aplicadas.append(candidato)
+                    interpretacoes.append(
+                        {
+                            "campo": candidato[0],
+                            "rotulo": self.ROTULO_DO_CAMPO.get(candidato[0], candidato[0]),
+                            "total": total_leitura,
+                        }
+                    )
+
+            # Nenhuma leitura por formato casou (ou o termo nem tem formato de
+            # identificador): cai para texto livre. É o caminho de "santa
+            # maria", "hospital", "pimenta" — e também o de um número que
+            # simplesmente não existe no cadastro, que assim ainda tem chance
+            # de aparecer no objeto da proposta.
+            texto_livre = bool(termo) and not aplicadas
+            if texto_livre:
+                predicado, valores = self._predicado_texto_livre(termo)
+                aplicadas = [("texto", predicado, valores)]
+
+            clausulas_termo = [predicado for _, predicado, _ in aplicadas]
+            params_termo = [valor for _, _, valores in aplicadas for valor in valores]
+            onde = onde_filtros
+            if clausulas_termo:
+                onde = f"{onde} AND ({' OR '.join(clausulas_termo)})"
+
+            # `casou_por` só faz sentido quando há mais de uma leitura viva —
+            # é a coluna que separa, na tela, a linha que veio por proposta da
+            # que veio por convênio.
+            if aplicadas:
+                marcas = ", ".join(
+                    f"CASE WHEN {predicado} THEN '{campo}' END"
+                    for campo, predicado, _ in aplicadas
+                )
+                selecao_casou = (
+                    f"list_filter([{marcas}], x -> x IS NOT NULL) AS casou_por"
+                )
+                params_casou = params_termo
+            else:
+                selecao_casou = "[]::VARCHAR[] AS casou_por"
+                params_casou = []
+
+            # As duas contagens saem da MESMA passada: registros (linhas
+            # emenda x proposta) e emendas distintas. São números diferentes —
+            # uma emenda que rega 15 propostas são 15 registros — e mostrar só
+            # o primeiro faria "116 resultados" parecer 116 emendas.
+            contagem = connection.execute(
+                f"{base} SELECT count(*), count(DISTINCT chave_emenda) "
+                f"FROM linhas WHERE {onde}",
+                [*params_filtros, *params_termo],
+            ).fetchone()
+            total = int(contagem[0])
+            emendas_distintas = int(contagem[1])
+
+            # Candidatas: as emendas distintas que o termo casou, para o
+            # usuário escolher qual quer. Só quando a busca foi por
+            # IDENTIFICADOR — em texto livre ("hospital") a lista de chaves não
+            # é uma escolha, é outro resultado.
+            candidatas: list[dict[str, Any]] = []
+            if aplicadas and not texto_livre and 2 <= emendas_distintas <= self.LIMITE_CANDIDATAS:
+                candidatas = _rows(
+                    connection.execute(
+                        f"""
+                        {base}
+                        SELECT chave_emenda,
+                               any_value(numero_emenda) AS numero_emenda,
+                               any_value(codigo_programa_emenda)
+                                   AS codigo_programa_emenda,
+                               any_value(nome_parlamentar) AS nome_parlamentar,
+                               any_value(tipo_parlamentar) AS tipo_parlamentar,
+                               any_value(partido) AS partido,
+                               min(ano_emenda) AS primeiro_ano,
+                               max(ano_emenda) AS ultimo_ano,
+                               count(*)::BIGINT AS quantidade_registros,
+                               count(DISTINCT cod_municipio_ibge)::BIGINT
+                                   AS quantidade_municipios,
+                               sum(valor_destinado)::DECIMAL(38, 2)
+                                   AS valor_destinado
+                        FROM linhas WHERE {onde}
+                        GROUP BY chave_emenda
+                        ORDER BY valor_destinado DESC, chave_emenda ASC
+                        """,
+                        [*params_filtros, *params_termo],
+                    )
+                )
+            items = _rows(
+                connection.execute(
+                    f"""
+                    {base}
+                    SELECT linhas.*, {selecao_casou}
+                    FROM linhas WHERE {onde}
+                    ORDER BY {coluna} {order_sql} NULLS LAST, registro_id ASC
+                    LIMIT ? OFFSET ?
+                    """,
+                    [
+                        *params_casou,
+                        *params_filtros,
+                        *params_termo,
+                        limit,
+                        offset,
+                    ],
+                )
+            )
+        if texto_livre:
+            interpretacoes = [
+                {
+                    "campo": "texto",
+                    "rotulo": self.ROTULO_DO_CAMPO["texto"],
+                    "total": total,
+                }
+            ]
+        return {
+            "items": items,
+            "total": total,
+            "emendas_distintas": emendas_distintas,
+            "candidatas": candidatas,
+            "offset": offset,
+            "limit": limit,
+            "termo": {
+                "texto": termo or None,
+                "interpretacoes": interpretacoes,
+                "texto_livre": texto_livre,
+            },
+            "teto_exportacao": self.TETO_EXPORTACAO_BUSCA,
+            "criterio_rateio": "proporcional_emenda_assinada_por_proposta",
+        }
+
+    def emenda_detalhe(self, chave_emenda: str) -> dict[str, Any] | None:
+        """Uma emenda inteira: cabeçalho, totais e as propostas que ela rega.
+
+        O grão é `chave_emenda`, e não `numero_emenda`, porque só a chave
+        identifica uma emenda: no RS há 1.428 números para 4.635 emendas, e o
+        mesmo número reaparece em até 22 chaves e 14 anos. Quem chega aqui já
+        escolheu na lista qual das chaves quer.
+
+        Os três estados de desembolso viram três CONTAGENS, e o total sai como
+        NULL — não zero — quando nenhuma proposta tem desembolso registrado.
+        """
+        chave = (chave_emenda or "").strip()
+        if not chave:
+            return None
+        base = self._sql_linhas_de_emenda()
+        with self.connection() as connection:
+            self._exigir_emendas_por_ano(connection)
+            self._exigir_busca_de_emendas(connection)
+            cabecalho = _rows(
+                connection.execute(
+                    f"""
+                    {base}
+                    SELECT any_value(chave_emenda) AS chave_emenda,
+                           any_value(numero_emenda) AS numero_emenda,
+                           any_value(codigo_programa_emenda) AS codigo_programa_emenda,
+                           any_value(nome_parlamentar) AS nome_parlamentar,
+                           any_value(tipo_parlamentar) AS tipo_parlamentar,
+                           any_value(parlamentar_slug) AS parlamentar_slug,
+                           any_value(partido) AS partido,
+                           any_value(origem_do_partido) AS origem_do_partido,
+                           bool_or(impositiva) AS impositiva,
+                           min(ano_emenda) AS primeiro_ano,
+                           max(ano_emenda) AS ultimo_ano,
+                           sum(valor_destinado)::DECIMAL(38, 2) AS valor_destinado,
+                           -- NULL, e não zero, quando nenhuma proposta desta
+                           -- emenda tem desembolso registrado: sum() de um
+                           -- conjunto todo nulo já devolve NULL, e é isso que
+                           -- a tela precisa receber para dizer "não há".
+                           sum(valor_desembolsado_uniao)::DECIMAL(38, 2)
+                               AS valor_desembolsado_uniao,
+                           count(*)::BIGINT AS quantidade_registros,
+                           count(DISTINCT id_proposta)::BIGINT AS quantidade_propostas,
+                           count(DISTINCT cod_municipio_ibge)::BIGINT
+                               AS quantidade_municipios,
+                           count(*) FILTER (WHERE estado_desembolso = 'com_desembolso')
+                               ::BIGINT AS registros_com_desembolso,
+                           count(*) FILTER (WHERE estado_desembolso = 'sem_desembolso')
+                               ::BIGINT AS registros_sem_desembolso,
+                           count(*) FILTER (WHERE estado_desembolso = 'sem_convenio')
+                               ::BIGINT AS registros_sem_convenio,
+                           count(*) FILTER (WHERE rateio_estimado)::BIGINT
+                               AS registros_rateio_estimado
+                    FROM linhas WHERE chave_emenda = ?
+                    """,
+                    [chave],
+                )
+            )
+            if not cabecalho or cabecalho[0]["quantidade_registros"] == 0:
+                return None
+            propostas = _rows(
+                connection.execute(
+                    f"""
+                    {base}
+                    SELECT * FROM linhas WHERE chave_emenda = ?
+                    ORDER BY valor_destinado DESC, registro_id ASC
+                    """,
+                    [chave],
+                )
+            )
+        return {
+            **cabecalho[0],
+            "propostas": propostas,
             "criterio_rateio": "proporcional_emenda_assinada_por_proposta",
         }
 

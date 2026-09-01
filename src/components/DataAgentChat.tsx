@@ -17,11 +17,18 @@ import { formatarRespostaAgente, type TrechoAgente } from "../utils/agentText";
 
 /*
  * Sugestões prontas: apenas o estado configurado e apenas o que o contrato
- * (shared/agent-tools.json) respondem, incluindo comparação de até 3 municípios.
+ * (shared/agent-tools.json) responde, incluindo comparação de até 3 municípios
+ * e as emendas parlamentares da candidatura.
+ *
+ * As duas de emenda usam o vocabulário exato do dado — "destinou" e
+ * "desembolsado pela União". A sugestão é a primeira frase que o usuário lê:
+ * se ela disser "recebeu", ensina a pergunta errada e a conversa inteira
+ * herda o vício.
  */
 const SUGESTOES = [
   `Quais os três bairros que mais votam ${FLEXAO.na} ${CANDIDATA.nomeTratamento} em ${ESTADO.capital.nome}?`,
-  `Em ${ESTADO.capital.nome}, quais bairros votaram mais à esquerda no último pleito?`,
+  `Quanto ${CANDIDATA.nomeTratamento} destinou em emendas e quanto foi desembolsado pela União?`,
+  `Para quais municípios de ${ESTADO.nome} ${FLEXAO.ela} mais destinou emendas?`,
   `Qual o retrato de ${ESTADO.capital.nome}?`,
   `Quais os maiores municípios de ${ESTADO.nome} em eleitorado?`,
   `Onde o índice ideológico é mais à esquerda em ${ESTADO.nome}?`,

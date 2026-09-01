@@ -125,6 +125,7 @@ import { MunicipalityPanel } from "./MunicipalityPanel";
 import { PollingLegend } from "./PollingLegend";
 import { RegistrationLegend } from "./RegistrationLegend";
 import { SpectrumLegend } from "./SpectrumLegend";
+import { carregarEmendasDaApi } from "../utils/emendasApi";
 import { loadPollingPlaces, loadPollingVotes } from "../utils/pollingData";
 import { DataAgentChat } from "./DataAgentChat";
 import { TerritorialSearch } from "./TerritorialSearch";
@@ -471,6 +472,11 @@ export function MunicipalityLayer() {
       },
       carregarLocais: loadPollingPlaces,
       carregarVotosPorLocal: loadPollingVotes,
+      // Emendas não estão em src/data: vêm do warehouse pela API autenticada.
+      // O motor de consultas não pode importar o cliente HTTP (ele lê
+      // import.meta.env e só existe no navegador), então quem tem sessão
+      // injeta o carregador — o mesmo desenho dos locais de votação.
+      carregarEmendas: carregarEmendasDaApi,
     }),
     [registrations.records, registrations.referenceDate, registrations.privacyThreshold],
   );

@@ -52,6 +52,78 @@ export type RespostaFerramenta<T = Record<string, unknown>> =
 
 export type ArgumentosFerramenta = Record<string, unknown>;
 
+/* --------------------------------------------------------------------------
+ * Emendas parlamentares: contrato entre o painel e o motor de consultas.
+ *
+ * Diferente de todo o resto do agente, emenda NÃO está em src/data: mora no
+ * warehouse DuckDB, atrás da API autenticada. Por isso a consulta entra como
+ * CARREGADOR INJETADO, no mesmo desenho de `carregarLocais` — o motor não
+ * pode importar `src/auth/api.ts`, que lê `import.meta.env` e só existe no
+ * navegador. Sem carregador (teste, script, Node), a ferramenta responde com
+ * aviso de pendência, nunca com zero e nunca com erro.
+ *
+ * Os nomes dos campos são os da API, em snake_case, de propósito: renomear no
+ * meio do caminho criaria um segundo vocabulário para os mesmos números.
+ * ------------------------------------------------------------------------ */
+
+/** Valores monetários chegam como número ou string, conforme o serializador. */
+export type ValorApi = number | string | null;
+
+export type ExecucaoEmendasApi = {
+  valor_destinado: ValorApi;
+  valor_desembolsado_uniao: ValorApi;
+  quantidade_registros: number | null;
+  quantidade_emendas_distintas: number | null;
+  quantidade_propostas: number | null;
+  primeiro_ano: number | null;
+  ultimo_ano: number | null;
+  municipios_alcancados: number | null;
+  municipios_sem_desembolso: number | null;
+  /** Regra de rateio do desembolso, declarada pela API. */
+  criterio_rateio: string;
+};
+
+export type MunicipioEmendasApi = {
+  cod_municipio_ibge: string;
+  municipio_proponente: string;
+  quantidade_emendas: number | null;
+  valor_emendas: ValorApi;
+  valor_destinado_municipal?: ValorApi;
+  valor_supramunicipal_excluido?: ValorApi;
+  categoria_cartografica?: string;
+  sem_desembolso_registrado?: boolean;
+  primeiro_ano?: number | null;
+  ultimo_ano?: number | null;
+};
+
+export type ParlamentarEmendasApi = {
+  nome_parlamentar: string | null;
+  tipo_parlamentar: string;
+  partido: string;
+  origem_do_partido?: string;
+  quantidade_emendas: number | null;
+  valor_emendas: ValorApi;
+};
+
+export type ConsultaEmendas =
+  | { recorte: "execucao"; parlamentar: string; anoMinimo: number; anoMaximo?: number }
+  | { recorte: "municipios"; parlamentar: string; anoMinimo: number; anoMaximo?: number }
+  | { recorte: "parlamentares"; anoMinimo: number; anoMaximo?: number };
+
+export type RespostaEmendasApi =
+  | { recorte: "execucao"; execucao: ExecucaoEmendasApi }
+  | { recorte: "municipios"; municipios: MunicipioEmendasApi[]; total: number }
+  | { recorte: "parlamentares"; parlamentares: ParlamentarEmendasApi[]; total: number };
+
+/**
+ * Lança quando a consulta falha. Engolir o erro e devolver lista vazia faria
+ * "não consegui perguntar" virar "não há emenda" — a confusão que a regra 3
+ * do prompt existe para impedir.
+ */
+export type CarregadorEmendas = (
+  consulta: ConsultaEmendas,
+) => Promise<RespostaEmendasApi>;
+
 /** Subconjunto de JSON Schema draft-07 que o validador próprio entende. */
 export type EsquemaJson = {
   type?: string;
@@ -115,6 +187,8 @@ export type ContextoAgente = {
   carregarVotosPorLocal?: (
     idPleito: string,
   ) => Promise<PollingVotesDataset | null>;
+  /** Consulta de emendas no warehouse; ausente fora do navegador. */
+  carregarEmendas?: CarregadorEmendas;
 };
 
 /* --------------------------------------------------------------------------

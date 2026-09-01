@@ -1,4 +1,4 @@
-import { Landmark, LoaderCircle } from "lucide-react";
+import { Landmark, LoaderCircle, Search } from "lucide-react";
 import type { AnalysisBand } from "../types/analysis";
 import { ALL_ANALYSIS_BANDS } from "../utils/analysis";
 import { ELECTORATE_COLORS } from "../utils/electorate";
@@ -8,6 +8,7 @@ import type { EmendasLayerController } from "../hooks/useEmendasLayer";
 import type { EmendaPartido } from "../hooks/useEmendas";
 import { JANELAS, SEM_LEGENDA, rotularPartido } from "../hooks/useEmendas";
 import { RoscaComposicao } from "./emendas/RoscaComposicao";
+import { pedirBuscarEmendas } from "../utils/uiBus";
 
 /**
  * Controles da camada de emendas (aba do painel) e a legenda que flutua no
@@ -261,6 +262,43 @@ export function EmendasTab({
           </button>
         ))}
       </div>
+
+      {/*
+        A aba pinta o mapa por AGREGADO; localizar uma emenda é outra
+        pergunta, e ela mora na janela ☰, que tem largura para a tabela. O
+        botão leva o recorte atual junto: quem está em "Por partido · PT"
+        chega na busca já filtrada por PT, em vez de ter de refazer o filtro
+        na mão — que é o trabalho que este botão existe para poupar.
+      */}
+      <button
+        type="button"
+        className="emendas-aba__buscar"
+        onClick={() =>
+          pedirBuscarEmendas({
+            anoMin:
+              JANELAS.find((item) => item.id === state.janela)?.anoMin ?? 2018,
+            partido: state.modo === "partido" ? state.partido : null,
+            parlamentar:
+              state.modo === "parlamentar"
+                ? state.parlamentar
+                : state.modo === "candidatura"
+                  ? CANDIDATA.nomeCompleto
+                  : null,
+          })
+        }
+      >
+        <Search size={14} aria-hidden />
+        Buscar emendas
+        <small>
+          {state.modo === "partido" && state.partido
+            ? `no recorte ${state.partido}`
+            : state.modo === "parlamentar" && state.parlamentar
+              ? `nas emendas de ${state.parlamentar}`
+              : state.modo === "candidatura"
+                ? `nas emendas ${FLEXAO.dela}`
+                : "no estado inteiro"}
+        </small>
+      </button>
 
       {erro && (
         <p className="emendas-aba__erro" role="alert">

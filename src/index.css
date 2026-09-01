@@ -7341,3 +7341,467 @@ select:focus-visible {
   white-space: normal;
   line-height: 1.25;
 }
+
+/* ==========================================================================
+   Busca de emendas (janela ☰, modo "Buscar emendas").
+   
+   A tabela tem nove colunas e rolagem horizontal PRÓPRIA: a janela é de
+   largura cheia, mas num notebook de 13" a coluna de proponente ainda
+   estoura. Rolar o corpo da página inteira para ler uma célula seria pior —
+   o cabeçalho da busca sairia de vista junto.
+   ========================================================================== */
+
+.emendas-modo { display: flex; gap: 6px; padding: 12px 24px 0; }
+.emendas-modo button {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 6px 14px;
+  border: 1px solid var(--linha, #e6e0dd);
+  border-radius: 999px;
+  background: transparent;
+  font-size: 0.78rem;
+  cursor: pointer;
+}
+.emendas-modo button.is-active {
+  background: #2f2a27;
+  border-color: #2f2a27;
+  color: #fff;
+}
+
+.emendas-busca {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding: 16px 24px 24px;
+  min-height: 0;
+}
+
+.emendas-busca__topo {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+}
+.emendas-busca__campo {
+  flex: 1 1 380px;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 12px;
+  border: 1px solid var(--linha, #e6e0dd);
+  border-radius: 8px;
+  background: #fdfcfb;
+}
+.emendas-busca__campo input {
+  flex: 1;
+  border: none;
+  background: transparent;
+  font-size: 0.85rem;
+  outline: none;
+  min-width: 0;
+}
+.emendas-busca__limpar {
+  border: none;
+  background: transparent;
+  color: #857a74;
+  cursor: pointer;
+  display: flex;
+  padding: 0;
+}
+
+.emendas-busca__escopo { display: flex; gap: 4px; }
+.emendas-busca__escopo button,
+.emendas-busca__janela button,
+.emendas-busca__filtros-toggle {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 5px 12px;
+  border: 1px solid var(--linha, #e6e0dd);
+  border-radius: 999px;
+  background: transparent;
+  font-size: 0.75rem;
+  cursor: pointer;
+}
+.emendas-busca__escopo button.is-active,
+.emendas-busca__janela button.is-active,
+.emendas-busca__filtros-toggle.is-active {
+  background: #2f2a27;
+  border-color: #2f2a27;
+  color: #fff;
+}
+.emendas-busca__filtros-toggle small {
+  padding: 0 5px;
+  border-radius: 999px;
+  background: #c0562f;
+  color: #fff;
+  font-size: 0.65rem;
+}
+.emendas-busca__janela { display: flex; gap: 6px; }
+
+.emendas-busca__filtros {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: 10px;
+  padding: 12px;
+  border: 1px solid var(--linha, #e6e0dd);
+  border-radius: 8px;
+  background: #fbf9f8;
+}
+.emendas-busca__filtros label {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  font-size: 0.68rem;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  color: #857a74;
+}
+.emendas-busca__filtros select,
+.emendas-busca__filtros input {
+  padding: 5px 8px;
+  border: 1px solid var(--linha, #e6e0dd);
+  border-radius: 6px;
+  background: #fff;
+  font-size: 0.78rem;
+  text-transform: none;
+  letter-spacing: 0;
+  color: #201b1a;
+}
+.emendas-busca__limpar-filtros {
+  padding: 5px 12px;
+  border: 1px solid var(--linha, #e6e0dd);
+  border-radius: 999px;
+  background: transparent;
+  font-size: 0.72rem;
+  cursor: pointer;
+}
+.emendas-busca__recorte-ativo {
+  margin: 0;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 0.72rem;
+  color: #554e4c;
+}
+.emendas-busca__recorte-ativo button {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  border: none;
+  background: transparent;
+  color: #c0562f;
+  font-size: 0.72rem;
+  cursor: pointer;
+}
+
+.emendas-busca__resumo { display: flex; flex-direction: column; gap: 3px; }
+.emendas-busca__resumo p { margin: 0; font-size: 0.8rem; color: #554e4c; }
+.emendas-busca__leitura { color: #857a74 !important; font-size: 0.75rem !important; }
+
+.emendas-busca__erro {
+  margin: 0;
+  padding: 8px 12px;
+  border-radius: 6px;
+  background: #fdf0ec;
+  color: #a33f1c;
+  font-size: 0.8rem;
+}
+.emendas-busca__vazio,
+.emendas-busca__carregando {
+  margin: 0;
+  padding: 16px 0;
+  font-size: 0.82rem;
+  color: #857a74;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.emendas-busca__tabela-rolagem { overflow-x: auto; }
+.emendas-busca__tabela,
+.emendas-busca__propostas {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 0.78rem;
+}
+.emendas-busca__tabela th,
+.emendas-busca__propostas th {
+  padding: 6px 8px;
+  text-align: left;
+  font-size: 0.66rem;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  color: #857a74;
+  border-bottom: 1px solid var(--linha, #e6e0dd);
+  white-space: nowrap;
+}
+.emendas-busca__tabela th button {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  border: none;
+  background: transparent;
+  font: inherit;
+  color: inherit;
+  text-transform: inherit;
+  letter-spacing: inherit;
+  cursor: pointer;
+  padding: 0;
+}
+.emendas-busca__tabela td,
+.emendas-busca__propostas td {
+  padding: 7px 8px;
+  border-bottom: 1px solid #f2eeec;
+  vertical-align: top;
+}
+.emendas-busca__tabela tr.is-aberta { background: #fbf6f3; }
+.emendas-busca__tabela small,
+.emendas-busca__propostas small {
+  display: block;
+  color: #a9a09a;
+  font-size: 0.68rem;
+}
+.emendas-busca__valor { text-align: right; white-space: nowrap; }
+.emendas-busca__valor small { text-align: right; }
+.emendas-busca__proponente {
+  max-width: 240px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.emendas-busca__situacao { max-width: 200px; }
+.emendas-busca__chave {
+  border: none;
+  background: transparent;
+  padding: 0;
+  font: inherit;
+  color: #c0562f;
+  cursor: pointer;
+  text-align: left;
+}
+.emendas-busca__casou { color: #857a74 !important; font-style: italic; }
+
+/* Ausência de dado tem cara PRÓPRIA e nunca cara de número: itálico, cinza e
+   sem alinhamento de moeda. É o que impede "sem convênio registrado" de ser
+   lido de relance como se fosse mais um valor na coluna. */
+.emendas-busca .is-ausente {
+  color: #a9a09a;
+  font-style: italic;
+  font-size: 0.72rem;
+}
+/* Estimativa fica visualmente marcada, e não só no title: quem bate o olho
+   na coluna precisa ver que aquele número é repartição, não medição. */
+.emendas-busca .is-estimativa {
+  color: #b07a1f !important;
+  font-style: italic;
+  cursor: help;
+}
+
+.emendas-busca__paginacao {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 14px;
+  font-size: 0.78rem;
+  color: #554e4c;
+}
+.emendas-busca__paginacao button {
+  padding: 5px 14px;
+  border: 1px solid var(--linha, #e6e0dd);
+  border-radius: 999px;
+  background: transparent;
+  font-size: 0.75rem;
+  cursor: pointer;
+}
+.emendas-busca__paginacao button:disabled { opacity: 0.4; cursor: default; }
+
+.emendas-busca__exportar {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding-top: 12px;
+  border-top: 1px solid var(--linha, #e6e0dd);
+}
+.emendas-busca__exportar > div {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+.emendas-busca__exportar button {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 7px 16px;
+  border: 1px solid #2f2a27;
+  border-radius: 999px;
+  background: #2f2a27;
+  color: #fff;
+  font-size: 0.78rem;
+  cursor: pointer;
+  flex-shrink: 0;
+}
+.emendas-busca__exportar button:disabled {
+  background: transparent;
+  color: #a9a09a;
+  border-color: var(--linha, #e6e0dd);
+  cursor: default;
+}
+.emendas-busca__teto {
+  margin: 0;
+  font-size: 0.74rem;
+  color: #857a74;
+  flex: 1 1 320px;
+}
+.emendas-busca__teto.is-bloqueado { color: #a33f1c; }
+
+/* Detalhe da emenda: painel lateral, não modal centrado. A lista continua
+   visível ao lado porque a pergunta "é esta?" se responde comparando, e um
+   modal por cima obrigaria a fechar para conferir a próxima candidata. */
+.emendas-busca__detalhe {
+  position: fixed;
+  top: 0;
+  right: 0;
+  bottom: 0;
+  width: min(680px, 92vw);
+  z-index: 70;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  padding: 18px 22px;
+  background: #fff;
+  border-left: 1px solid var(--linha, #e6e0dd);
+  box-shadow: -12px 0 32px rgba(32, 26, 25, 0.12);
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+.emendas-busca__detalhe header {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+}
+.emendas-busca__detalhe header strong { display: block; font-size: 0.95rem; }
+.emendas-busca__detalhe header span {
+  font-size: 0.72rem;
+  color: #857a74;
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+}
+.emendas-busca__detalhe header button {
+  border: none;
+  background: transparent;
+  color: #554e4c;
+  cursor: pointer;
+  display: flex;
+  padding: 0;
+}
+
+.emendas-busca__ficha {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(160px, 1fr));
+  gap: 12px;
+  margin: 0;
+}
+.emendas-busca__ficha dt {
+  font-size: 0.65rem;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  color: #857a74;
+  margin-bottom: 2px;
+}
+.emendas-busca__ficha dd { margin: 0; font-size: 0.85rem; }
+.emendas-busca__ficha dd.is-ausente {
+  color: #a9a09a;
+  font-style: italic;
+  font-size: 0.78rem;
+}
+.emendas-busca__destaque { font-weight: 600; font-size: 0.95rem !important; }
+
+.emendas-busca__estados {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.emendas-busca__estados li {
+  flex: 1 1 150px;
+  padding: 8px 10px;
+  border: 1px solid var(--linha, #e6e0dd);
+  border-radius: 6px;
+  background: #fbf9f8;
+}
+.emendas-busca__estados strong { display: block; font-size: 1.05rem; }
+.emendas-busca__estados span { font-size: 0.68rem; color: #857a74; }
+
+.emendas-busca__nota {
+  margin: 0;
+  font-size: 0.74rem;
+  line-height: 1.5;
+  color: #554e4c;
+}
+
+/* Botão "Buscar emendas" da aba do painel. */
+.emendas-aba__buscar {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  padding: 8px 12px;
+  border: 1px solid var(--linha, #e6e0dd);
+  border-radius: 8px;
+  background: #fbf9f8;
+  font-size: 0.78rem;
+  cursor: pointer;
+  text-align: left;
+}
+.emendas-aba__buscar small { color: #a9a09a; font-size: 0.68rem; }
+
+/* Escolha entre emendas que compartilham o mesmo número. Fica ACIMA da
+   tabela porque é a pergunta que vem antes: "qual das 22 você quer?". */
+.emendas-busca__candidatas {
+  border: 1px solid #e7d9b8;
+  border-radius: 8px;
+  background: #fdf9ef;
+  padding: 12px;
+}
+.emendas-busca__candidatas > p {
+  margin: 0 0 8px;
+  font-size: 0.78rem;
+  line-height: 1.5;
+  color: #554e4c;
+}
+.emendas-busca__candidatas ul {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(260px, 1fr));
+  gap: 6px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  max-height: 240px;
+  overflow-y: auto;
+}
+.emendas-busca__candidatas button {
+  width: 100%;
+  display: grid;
+  grid-template-columns: 1fr auto auto auto;
+  align-items: center;
+  gap: 10px;
+  padding: 7px 10px;
+  border: 1px solid var(--linha, #e6e0dd);
+  border-radius: 6px;
+  background: #fff;
+  font-size: 0.76rem;
+  text-align: left;
+  cursor: pointer;
+}
+.emendas-busca__candidatas button:hover { border-color: #c0562f; }
+.emendas-busca__candidatas small { display: block; color: #a9a09a; font-size: 0.66rem; }
+.emendas-busca__candidata-ano,
+.emendas-busca__candidata-alcance { color: #857a74; white-space: nowrap; }
+.emendas-busca__candidata-valor { text-align: right; white-space: nowrap; font-weight: 600; }
+.emendas-busca__candidata-valor small { font-weight: 400; text-align: right; }

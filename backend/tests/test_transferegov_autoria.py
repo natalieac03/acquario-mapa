@@ -69,7 +69,7 @@ def _warehouse_autoria(tmp_path: Path, *, com_ano_na_autoria: bool = True) -> Pa
         CREATE TABLE core.emendas_relacoes (
             parlamentar_slug VARCHAR, id_proposta VARCHAR,
             cod_municipio_ibge VARCHAR, ano_emenda INTEGER,
-            valor_emenda_assinada DECIMAL(38,2)
+            valor_emenda_assinada DECIMAL(38,2), chave_emenda VARCHAR
         )
         """
     )
@@ -95,11 +95,13 @@ def _warehouse_autoria(tmp_path: Path, *, com_ano_na_autoria: bool = True) -> Pa
     connection.execute(
         """
         INSERT INTO core.emendas_relacoes VALUES
-        ('paulo-pimenta', 'P1', '4321857', 2026, 716250.00),
-        ('paulo-pimenta', 'P2', '4314902', 2020, 200000.00),
+        -- A MESMA emenda (E1) rega as duas propostas: é o caso que separa
+        -- "registros" de "emendas distintas" — 2 registros, 1 emenda.
+        ('paulo-pimenta', 'P1', '4321857', 2026, 716250.00, 'E1'),
+        ('paulo-pimenta', 'P2', '4314902', 2020, 200000.00, 'E1'),
         -- Coautora na MESMA proposta: exercita o rateio do desembolso —
         -- sem ele, os 150 mil do convênio contariam inteiros para os dois.
-        ('outra-autora', 'P2', '4314902', 2019, 100000.00)
+        ('outra-autora', 'P2', '4314902', 2019, 100000.00, 'E2')
         """
     )
     # Só a proposta de Porto Alegre tem desembolso: Três Palmeiras deve
@@ -216,3 +218,63 @@ def test_execucao_de_autor_sem_emendas_volta_zerada(tmp_path: Path) -> None:
     )
     assert execucao["valor_destinado"] == Decimal("0.00")
     assert execucao["valor_desembolsado_uniao"] == Decimal("0.00")
+
+
+def test_execucao_separa_registros_de_emendas_distintas(tmp_path: Path) -> None:
+    """"Quantas emendas" tem duas respostas certas e elas não são a mesma.
+
+    A emenda E1 rega P1 e P2: são 2 REGISTROS e 1 EMENDA distinta. Devolver um
+    número só obrigaria quem lê a adivinhar qual — e o erro cai sempre para o
+    lado de inflar o número de emendas.
+    """
+    warehouse = TransferegovWarehouse(_warehouse_autoria(tmp_path), require_approved=True)
+    execucao = warehouse.emendas_execucao_parlamentar(
+        parlamentar="PAULO PIMENTA", ano_min=2010
+    )
+    assert execucao["quantidade_registros"] == 2
+    assert execucao["quantidade_emendas_distintas"] == 1
+    assert execucao["quantidade_propostas"] == 2
+    assert execucao["primeiro_ano"] == 2020
+    assert execucao["ultimo_ano"] == 2026
+
+
+def test_execucao_conta_municipios_alcancados_e_sem_desembolso(tmp_path: Path) -> None:
+    """As duas contagens municipais precisam bater com o ranking por autor.
+
+    Se divergirem, o cabeçalho da resposta ("164 municípios, 35 sem
+    desembolso") contradiz a lista logo abaixo — e quem lê não tem como saber
+    qual dos dois está certo.
+    """
+    database = _warehouse_autoria(tmp_path)
+    warehouse = TransferegovWarehouse(database, require_approved=True)
+    execucao = warehouse.emendas_execucao_parlamentar(
+        parlamentar="PAULO PIMENTA", ano_min=2010
+    )
+    ranking = warehouse.emendas_municipios(
+        q=None, offset=0, limit=500, sort_by="valor", order="desc",
+        ano_min=2010, partido=None, parlamentar="PAULO PIMENTA",
+    )
+    assert execucao["municipios_alcancados"] == ranking["total"]
+    assert execucao["municipios_sem_desembolso"] == sum(
+        1 for linha in ranking["items"] if linha["sem_desembolso_registrado"]
+    )
+    # Três Palmeiras não tem convênio com desembolso; Porto Alegre tem.
+    assert execucao["municipios_alcancados"] == 2
+    assert execucao["municipios_sem_desembolso"] == 1
+
+
+def test_execucao_sem_chave_emenda_vira_503_instrutivo(tmp_path: Path) -> None:
+    """Warehouse anterior à medida assinada avisa o que reconstruir.
+
+    Sem esta guarda a falta da coluna estouraria BinderException e chegaria na
+    tela como 500 sem corpo, que não aponta para solução nenhuma.
+    """
+    database = _warehouse_autoria(tmp_path)
+    connection = duckdb.connect(str(database))
+    connection.execute("ALTER TABLE core.emendas_relacoes DROP COLUMN chave_emenda")
+    connection.close()
+    warehouse = TransferegovWarehouse(database, require_approved=True)
+    with pytest.raises(WarehouseUnavailable) as erro:
+        warehouse.emendas_execucao_parlamentar(parlamentar="PAULO PIMENTA", ano_min=2010)
+    assert "chave_emenda" in str(erro.value)
+    assert "acquario-data" in str(erro.value)

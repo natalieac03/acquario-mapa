@@ -6,7 +6,12 @@ import { useAuth } from "./auth/context";
 import { LoginScreen } from "./components/auth/LoginScreen";
 import { UserMenu } from "./components/auth/UserMenu";
 import { CENTRO_DO_ESTADO, LIMITES_DO_ESTADO } from "./config/map";
-import { assinarAbrirJanela, pedirAbrirAba } from "./utils/uiBus";
+import {
+  assinarAbrirJanela,
+  assinarBuscarEmendas,
+  pedirAbrirAba,
+} from "./utils/uiBus";
+import type { FiltrosBusca } from "./utils/emendasBusca";
 
 /**
  * Lazy: a camada territorial arrasta mais de 1,4 MB de JSON e monta o dataset
@@ -64,6 +69,31 @@ export default function App() {
     [],
   );
   const [emendasAbertas, setEmendasAbertas] = useState(false);
+
+  /**
+   * Filtro com que a janela de emendas deve nascer, quando o pedido vem do
+   * botão "Buscar emendas" da aba. `null` = aberta pelo ☰, no panorama.
+   *
+   * Mora aqui e não no uiBus porque é ESTADO da janela, não evento: se ficasse
+   * só no barramento, reabrir a janela depois de fechá-la a traria sem o
+   * recorte, e o botão pareceria ter esquecido o que o usuário pediu.
+   */
+  const [buscaDeEmendas, setBuscaDeEmendas] = useState<
+    Partial<FiltrosBusca> | undefined
+  >(undefined);
+  useEffect(
+    () =>
+      assinarBuscarEmendas((pedido) => {
+        setBuscaDeEmendas({
+          ...(pedido.anoMin !== undefined ? { anoMin: pedido.anoMin } : {}),
+          parlamentar: pedido.parlamentar ?? null,
+          partido: pedido.partido ?? null,
+          ibgeCode: pedido.ibgeCode ?? null,
+        });
+        setEmendasAbertas(true);
+      }),
+    [],
+  );
   const apiKey = import.meta.env.VITE_GOOGLE_MAPS_API_KEY;
   const mapId = import.meta.env.VITE_GOOGLE_MAPS_MAP_ID || "DEMO_MAP_ID";
 
@@ -95,7 +125,12 @@ export default function App() {
             <HeaderMenu
               onAbrirEstatisticas={() => setEstatisticasAbertas(true)}
               onAbrirOportunidades={() => setOportunidadesAbertas(true)}
-              onAbrirEmendas={() => setEmendasAbertas(true)}
+              onAbrirEmendas={() => {
+                // Pelo ☰ a janela abre no panorama: sem isto, ela reabriria na
+                // busca com o recorte de um clique anterior na aba.
+                setBuscaDeEmendas(undefined);
+                setEmendasAbertas(true);
+              }}
             />
             <div>
               <strong>{CANDIDATA.nomeAba}</strong>
@@ -169,7 +204,10 @@ export default function App() {
               </div>
             }
           >
-            <EmendasWindow onClose={() => setEmendasAbertas(false)} />
+            <EmendasWindow
+              onClose={() => setEmendasAbertas(false)}
+              buscaInicial={buscaDeEmendas}
+            />
           </Suspense>
         )}
 

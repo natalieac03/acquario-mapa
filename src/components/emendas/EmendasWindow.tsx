@@ -1,7 +1,9 @@
-import { Landmark, LoaderCircle, X } from "lucide-react";
+import { Landmark, LoaderCircle, Search, X } from "lucide-react";
 import { useEffect, useMemo, useState } from "react";
 import { apiRequest } from "../../auth/api";
 import { CANDIDATA, FLEXAO } from "../../config/campanha";
+import type { FiltrosBusca } from "../../utils/emendasBusca";
+import { BuscaEmendas } from "./BuscaEmendas";
 import { RoscaComposicao } from "./RoscaComposicao";
 import {
   type EmendaPartido,
@@ -50,6 +52,12 @@ type Props = {
   /** Município selecionado no mapa, quando houver. */
   municipioIbge?: string | null;
   municipioNome?: string | null;
+  /**
+   * Quando a janela é aberta pelo botão "Buscar emendas" da aba, ela já nasce
+   * na busca e com o recorte que estava na aba. Vindo do menu ☰, é `undefined`
+   * e a janela abre no panorama, como sempre abriu.
+   */
+  buscaInicial?: Partial<FiltrosBusca>;
 };
 
 type ExecucaoDaCandidatura = {
@@ -57,7 +65,21 @@ type ExecucaoDaCandidatura = {
   valorDesembolsadoUniao: number;
 };
 
-export function EmendasWindow({ onClose, municipioIbge = null, municipioNome }: Props) {
+export function EmendasWindow({
+  onClose,
+  municipioIbge = null,
+  municipioNome,
+  buscaInicial,
+}: Props) {
+  /**
+   * Panorama e busca são MODOS, não seções empilhadas: a busca precisa da
+   * largura inteira da janela para uma tabela de nove colunas, e empurrá-la
+   * para o fim de uma página de roscas a esconderia justamente de quem abriu a
+   * janela para procurar alguma coisa.
+   */
+  const [modo, setModo] = useState<"panorama" | "busca">(
+    buscaInicial ? "busca" : "panorama",
+  );
   const [recorteMunicipal, setRecorteMunicipal] = useState(Boolean(municipioIbge));
   const [janela, setJanela] = useState<JanelaId>("2018");
   const ibge = recorteMunicipal ? municipioIbge : null;
@@ -104,7 +126,9 @@ export function EmendasWindow({ onClose, municipioIbge = null, municipioNome }: 
 
   const maiorValorMunicipio = municipios[0]?.valor_emendas ?? 0;
 
-  if (carregando) {
+  // A espera é do PANORAMA, não da janela: quem abriu para procurar uma
+  // emenda não tem por que esperar as roscas do estado carregarem.
+  if (carregando && modo === "panorama") {
     return (
       <div className="stats-window stats-window--loading" role="status" aria-live="polite">
         <LoaderCircle className="spin" size={18} />
@@ -132,6 +156,41 @@ export function EmendasWindow({ onClose, municipioIbge = null, municipioNome }: 
         </button>
       </header>
 
+      <div className="emendas-modo" role="group" aria-label="Modo da janela">
+        <button
+          type="button"
+          className={modo === "panorama" ? "is-active" : ""}
+          aria-pressed={modo === "panorama"}
+          onClick={() => setModo("panorama")}
+        >
+          Panorama
+        </button>
+        <button
+          type="button"
+          className={modo === "busca" ? "is-active" : ""}
+          aria-pressed={modo === "busca"}
+          onClick={() => setModo("busca")}
+        >
+          <Search size={14} aria-hidden />
+          Buscar emendas
+        </button>
+      </div>
+
+      {modo === "busca" && (
+        <BuscaEmendas
+          filtroInicial={{
+            anoMin,
+            ...(municipioIbge && recorteMunicipal
+              ? { ibgeCode: municipioIbge }
+              : {}),
+            ...buscaInicial,
+          }}
+          municipioNome={municipioNome}
+        />
+      )}
+
+      {modo === "panorama" && (
+      <>
       {/*
         O seletor fica no topo, antes de qualquer número: a janela temporal
         muda TODOS os valores da tela, então precisa estar visível junto deles
@@ -399,6 +458,8 @@ export function EmendasWindow({ onClose, municipioIbge = null, municipioNome }: 
         </table>
       </section>
 
+      </>
+      )}
       </>
       )}
 

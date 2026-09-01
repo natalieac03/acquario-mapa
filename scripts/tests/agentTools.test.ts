@@ -19,6 +19,7 @@ import {
   formatAnalysisMetricValue,
   getAnalysisMetricValue,
 } from "../../src/utils/analysis.ts";
+import { CANDIDATA } from "../../src/config/campanha.ts";
 import {
   criarContextoAgente,
   executarFerramenta,
@@ -774,4 +775,313 @@ test("toda resposta ok traz fonte com recorte temporal e lista de avisos", { ski
     assert.ok(resposta.dados.length <= 50, `${nome}: estourou o teto de linhas`);
     assert.ok(resposta.total >= resposta.dados.length);
   }
+});
+
+// ---------------------------------------------------------------------------
+// emendas_da_candidatura
+//
+// Emenda é a única família de números que não mora em src/data: vem do
+// warehouse, pela API autenticada. O carregador é injetado, e é por isso que
+// dá para testar a EPISTEMOLOGIA aqui — ausência que não vira zero, aviso que
+// carrega o significado, recusa quando as duas linhagens não fecham — sem
+// subir backend nenhum.
+// ---------------------------------------------------------------------------
+
+/** Números reais do warehouse RS para a candidatura, série completa. */
+const EXECUCAO_FIXTURE = {
+  valor_destinado: "86497319.46",
+  valor_desembolsado_uniao: "58578727.08",
+  quantidade_registros: 402,
+  quantidade_emendas_distintas: 108,
+  quantidade_propostas: 402,
+  primeiro_ano: 2010,
+  ultimo_ano: 2026,
+  municipios_alcancados: 164,
+  municipios_sem_desembolso: 35,
+  criterio_rateio: "proporcional_emenda_assinada_por_proposta",
+};
+
+const MUNICIPIOS_FIXTURE = [
+  {
+    cod_municipio_ibge: "4316907",
+    municipio_proponente: "SANTA MARIA",
+    quantidade_emendas: 20,
+    valor_emendas: "7143451.31",
+    valor_destinado_municipal: "7143451.31",
+    valor_supramunicipal_excluido: "0.00",
+    categoria_cartografica: "valor_positivo",
+    sem_desembolso_registrado: false,
+    primeiro_ano: 2012,
+    ultimo_ano: 2026,
+  },
+  {
+    cod_municipio_ibge: "4321857",
+    municipio_proponente: "TRÊS PALMEIRAS",
+    quantidade_emendas: 1,
+    valor_emendas: "0.00",
+    valor_destinado_municipal: "0.00",
+    valor_supramunicipal_excluido: "716000.00",
+    categoria_cartografica: "registro_supramunicipal",
+    sem_desembolso_registrado: true,
+    primeiro_ano: 2019,
+    ultimo_ano: 2019,
+  },
+];
+
+/**
+ * Ranking da mart geral. O valor da candidatura BATE com o de autoria — é a
+ * condição que a ferramenta confere antes de aceitar comparar.
+ */
+const PARLAMENTARES_FIXTURE = [
+  {
+    nome_parlamentar: "BANCADA DO RIO GRANDE DO SUL",
+    tipo_parlamentar: "BANCADA",
+    partido: "SEM PARTIDO ATRIBUIVEL",
+    quantidade_emendas: 255,
+    valor_emendas: "1296066408.62",
+  },
+  {
+    nome_parlamentar: "PAULO PAIM",
+    tipo_parlamentar: "INDIVIDUAL",
+    partido: "PT",
+    quantidade_emendas: 959,
+    valor_emendas: "226771003.30",
+  },
+  {
+    nome_parlamentar: CANDIDATA.nomeCompleto.toUpperCase(),
+    tipo_parlamentar: "INDIVIDUAL",
+    partido: CANDIDATA.partido,
+    quantidade_emendas: 402,
+    valor_emendas: "86497319.46",
+  },
+];
+
+type Sobrescritas = {
+  execucao?: Record<string, unknown>;
+  municipios?: unknown[];
+  parlamentares?: unknown[];
+};
+
+function contextoComEmendas(sobrescritas: Sobrescritas = {}) {
+  return criarContexto({
+    carregarEmendas: async (consulta) => {
+      if (consulta.recorte === "execucao") {
+        return {
+          recorte: "execucao",
+          execucao: {
+            ...EXECUCAO_FIXTURE,
+            ...(sobrescritas.execucao ?? {}),
+          },
+        } as never;
+      }
+      if (consulta.recorte === "municipios") {
+        const itens = sobrescritas.municipios ?? MUNICIPIOS_FIXTURE;
+        return { recorte: "municipios", municipios: itens, total: itens.length } as never;
+      }
+      const itens = sobrescritas.parlamentares ?? PARLAMENTARES_FIXTURE;
+      return { recorte: "parlamentares", parlamentares: itens, total: itens.length } as never;
+    },
+  });
+}
+
+test("emendas: recorte total traz destinado, desembolsado e as duas contagens", { skip: BASE_PENDENTE ? INSTRUCAO_GERAR : false }, async () => {
+  const resposta = exigirOk(
+    await executarFerramenta(
+      "emendas_da_candidatura",
+      { recorte: "total", anoMinimo: 2010 },
+      contextoComEmendas(),
+    ),
+  );
+  const linha = resposta.dados[0] as Record<string, unknown>;
+  assert.equal(linha.valorDestinado, 86497319.46);
+  assert.equal(linha.valorDesembolsadoUniao, 58578727.08);
+  // As duas contagens saem separadas e nomeadas: 402 registros não são 108
+  // emendas, e responder "402 emendas" seria falso.
+  assert.equal(linha.registros, 402);
+  assert.equal(linha.emendasDistintas, 108);
+  assert.equal(linha.municipiosAlcancados, 164);
+  assert.equal(linha.municipiosSemDesembolsoRegistrado, 35);
+  assert.equal(linha.criterioRateio, "proporcional_emenda_assinada_por_proposta");
+
+  const avisos = resposta.avisos.join(" ");
+  assert.match(avisos, /desembolsado pela União/);
+  assert.match(avisos, /Destinado não é executado/);
+  assert.match(avisos, /35 dos 164 municípios/);
+  assert.match(avisos, /rateado/, "o critério de rateio precisa estar dito");
+  // O aviso cita "recebido" e "aplicado" só para PROIBI-LOS. O que o teste
+  // cobra é que a proibição esteja lá, escrita, e não que as palavras sumam.
+  assert.match(
+    avisos,
+    /nem 'recebido', nem 'aplicado'/,
+    "o aviso precisa proibir o vocabulário errado com todas as letras",
+  );
+});
+
+test("emendas: janela sem registro devolve ausência declarada, nunca zero", { skip: BASE_PENDENTE ? INSTRUCAO_GERAR : false }, async () => {
+  const contexto = contextoComEmendas({
+    execucao: {
+      valor_destinado: "0.00",
+      valor_desembolsado_uniao: "0.00",
+      quantidade_registros: 0,
+      quantidade_emendas_distintas: 0,
+      quantidade_propostas: 0,
+      primeiro_ano: null,
+      ultimo_ano: null,
+      municipios_alcancados: 0,
+      municipios_sem_desembolso: 0,
+    },
+  });
+  const resposta = exigirOk(
+    await executarFerramenta(
+      "emendas_da_candidatura",
+      { recorte: "total", anoMinimo: 2029 },
+      contexto,
+    ),
+  );
+  assert.equal(resposta.total, 0);
+  assert.equal(resposta.dados.length, 0);
+  assert.equal(resposta.resumo?.temEmendaNoRecorte, false);
+  assert.ok(
+    resposta.avisos.some((aviso) => aviso.includes("ausência de registro NESTA janela")),
+    "a ausência precisa dizer que é da janela, não da vida inteira",
+  );
+});
+
+test("emendas: município fora do recorte não vira R$ 0", { skip: BASE_PENDENTE ? INSTRUCAO_GERAR : false }, async () => {
+  const resposta = exigirOk(
+    await executarFerramenta(
+      "emendas_da_candidatura",
+      { recorte: "municipio", municipio: "Gravataí", anoMinimo: 2010 },
+      contextoComEmendas(),
+    ),
+  );
+  assert.equal(resposta.dados.length, 0);
+  assert.equal(resposta.resumo?.temEmendaNoRecorte, false);
+  assert.ok(
+    resposta.avisos.some((aviso) => aviso.includes("não escreva R$ 0".toLowerCase()) ||
+      aviso.includes("Não escreva R$ 0")),
+    "precisa proibir o zero explicitamente",
+  );
+});
+
+test("emendas: município no recorte separa municipal de supramunicipal", { skip: BASE_PENDENTE ? INSTRUCAO_GERAR : false }, async () => {
+  const resposta = exigirOk(
+    await executarFerramenta(
+      "emendas_da_candidatura",
+      { recorte: "municipio", municipio: "Três Palmeiras", anoMinimo: 2010 },
+      contextoComEmendas(),
+    ),
+  );
+  const linha = resposta.dados[0] as Record<string, unknown>;
+  // Zero municipal COM 716 mil supramunicipais: os dois campos existem
+  // separados justamente para ninguém somá-los.
+  assert.equal(linha.valorDestinadoMunicipal, 0);
+  assert.equal(linha.valorSupramunicipalExcluido, 716000);
+  assert.equal(linha.categoriaCartografica, "registro_supramunicipal");
+  assert.match(resposta.avisos.join(" "), /valorSupramunicipalExcluido/);
+});
+
+test("emendas: comparação só sai quando as duas linhagens fecham", { skip: BASE_PENDENTE ? INSTRUCAO_GERAR : false }, async () => {
+  const ok = exigirOk(
+    await executarFerramenta(
+      "emendas_da_candidatura",
+      { recorte: "parlamentares", anoMinimo: 2010, limite: 2 },
+      contextoComEmendas(),
+    ),
+  );
+  // Truncado em 2, mas a linha da candidatura entra assim mesmo: ranking de
+  // comparação sem a pessoa comparada não compara nada.
+  assert.ok(
+    (ok.dados as Array<Record<string, unknown>>).some((linha) => linha.eACandidatura),
+    "a linha da candidatura precisa sobreviver ao truncamento",
+  );
+  assert.equal(ok.resumo?.posicaoGeral, 3);
+  assert.equal(ok.resumo?.posicaoEntreIndividuais, 2);
+  const avisos = ok.avisos.join(" ");
+  assert.match(avisos, /BANCADA/, "o erro de categoria precisa estar avisado");
+  assert.match(avisos, /não tem coluna de desembolso/);
+
+  // Mart geral divergindo da autoria: a ferramenta RECUSA em vez de entregar
+  // uma posição que parece comparável e não é.
+  const divergente = await executarFerramenta(
+    "emendas_da_candidatura",
+    { recorte: "parlamentares", anoMinimo: 2010 },
+    contextoComEmendas({
+      parlamentares: PARLAMENTARES_FIXTURE.map((item) =>
+        item.tipo_parlamentar === "INDIVIDUAL" &&
+        item.nome_parlamentar === CANDIDATA.nomeCompleto.toUpperCase()
+          ? { ...item, valor_emendas: "99999999.99" }
+          : item,
+      ),
+    }),
+  );
+  assert.equal(divergente.ok, false);
+  if (!divergente.ok) {
+    assert.match(divergente.motivo, /Recuso a comparação direta/);
+    assert.match(divergente.motivo, /duas medidas distintas/);
+  }
+});
+
+test("emendas: falha de consulta não vira 'o dado não existe'", { skip: BASE_PENDENTE ? INSTRUCAO_GERAR : false }, async () => {
+  const contexto = criarContexto({
+    carregarEmendas: async () => {
+      throw new Error("Warehouse Transferegov indisponível.");
+    },
+  });
+  const resposta = await executarFerramenta(
+    "emendas_da_candidatura",
+    { recorte: "total" },
+    contexto,
+  );
+  assert.equal(resposta.ok, false);
+  if (!resposta.ok) {
+    assert.match(resposta.motivo, /Warehouse Transferegov indisponível/);
+    assert.match(resposta.motivo, /NÃO ausência do dado/);
+  }
+});
+
+test("emendas: sem carregador injetado a resposta é pendência, não zero", { skip: BASE_PENDENTE ? INSTRUCAO_GERAR : false }, async () => {
+  // Fora do navegador o import preguiçoso do cliente HTTP falha; o contrato é
+  // que isso vire motivo legível, nunca exceção nem lista vazia silenciosa.
+  const resposta = await executarFerramenta(
+    "emendas_da_candidatura",
+    { recorte: "total" },
+    criarContexto(),
+  );
+  assert.equal(resposta.ok, false);
+  if (!resposta.ok) {
+    assert.match(resposta.motivo, /NÃO ausência do dado/);
+  }
+});
+
+test("emendas: recorte municipal não oferece número de desembolso para inventar", { skip: BASE_PENDENTE ? INSTRUCAO_GERAR : false }, async () => {
+  // Regressão de um erro observado com o modelo real: com um booleano
+  // `semDesembolsoRegistrado: false` na linha, ele escreveu "desembolsado
+  // pela União R$ 3.115.304,70, 100% do destinado" — copiou o valor
+  // destinado e chamou de desembolso. Desembolso é rateado por autor e por
+  // proposta; no grão municipal ele não existe. A linha não pode conter nada
+  // que se pareça com esse número, e o aviso precisa proibir a conversão.
+  const resposta = exigirOk(
+    await executarFerramenta(
+      "emendas_da_candidatura",
+      { recorte: "municipios", anoMinimo: 2010 },
+      contextoComEmendas(),
+    ),
+  );
+  for (const linha of resposta.dados as Array<Record<string, unknown>>) {
+    assert.equal(
+      typeof linha.desembolso,
+      "string",
+      "o indicador de desembolso precisa ser frase, não booleano",
+    );
+    for (const [campo, valor] of Object.entries(linha)) {
+      assert.ok(
+        !(/desembols/i.test(campo) && typeof valor === "number"),
+        `${campo} é numérico e fala de desembolso — convite a inventar valor`,
+      );
+    }
+  }
+  const avisos = resposta.avisos.join(" ");
+  assert.match(avisos, /NÃO TEM VALOR DE DESEMBOLSO/);
+  assert.match(avisos, /NUNCA escreva valor ou porcentagem de desembolso/);
 });

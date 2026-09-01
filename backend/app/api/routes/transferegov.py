@@ -34,6 +34,37 @@ class PaginatedResult(BaseModel):
     limit: int
 
 
+class TermoDaBusca(BaseModel):
+    """Como o motor LEU o termo — parte da resposta, não metadado opcional.
+
+    Uma busca que decide sozinha entre "código da proposta" e "número do
+    convênio" e não conta o que decidiu devolve um resultado que ninguém
+    consegue conferir. `interpretacoes` traz cada leitura confirmada pelo
+    dado com sua contagem; `texto_livre` diz que nenhuma casou e a procura
+    foi por palavra.
+    """
+
+    texto: str | None
+    interpretacoes: list[dict[str, Any]]
+    texto_livre: bool
+
+
+class BuscaEmendasResult(PaginatedResult):
+    termo: TermoDaBusca
+    #: Emendas distintas (`chave_emenda`) em TODO o resultado, não só na
+    #: página. `total` conta registros emenda x proposta, e os dois divergem
+    #: sempre que uma emenda rega mais de uma proposta.
+    emendas_distintas: int
+    #: As emendas candidatas, quando o termo foi lido como identificador e
+    #: casou mais de uma. É o que torna possível escolher: `numero_emenda`
+    #: não identifica emenda, e sem esta lista as candidatas ficariam
+    #: espalhadas pelas páginas de registros.
+    candidatas: list[dict[str, Any]]
+    #: Teto de linhas de uma exportação. A tela declara antes de exportar.
+    teto_exportacao: int
+    criterio_rateio: str
+
+
 def get_warehouse(settings: Annotated[Settings, Depends(get_settings)]) -> TransferegovWarehouse:
     return TransferegovWarehouse(
         settings.transferegov_duckdb_path,
@@ -224,6 +255,100 @@ def emendas_execucao_parlamentar(
             parlamentar=parlamentar, ano_min=ano_min, ano_max=ano_max
         )
     )
+
+
+@router.get("/emendas/busca", response_model=BuscaEmendasResult)
+def emendas_busca(
+    _context: Annotated[AuthContext, Depends(get_auth_context)],
+    warehouse: Annotated[TransferegovWarehouse, Depends(get_warehouse)],
+    q: str | None = Query(default=None, max_length=200),
+    ano_min: int | None = Query(default=None, ge=2000, le=2100),
+    ano_max: int | None = Query(default=None, ge=2000, le=2100),
+    ibge_code: str | None = Query(default=None, min_length=7, max_length=7),
+    parlamentar: str | None = Query(default=None, max_length=120),
+    partido: str | None = Query(default=None, max_length=40),
+    tipo_parlamentar: str | None = Query(default=None, max_length=40),
+    situacao_proposta: str | None = Query(default=None, max_length=200),
+    situacao_convenio: str | None = Query(default=None, max_length=200),
+    abrangencia: str | None = Query(default=None, max_length=40),
+    desembolso: Literal["com_desembolso", "sem_desembolso", "sem_convenio"] | None = None,
+    impositiva: bool | None = Query(default=None),
+    valor_min: float | None = Query(default=None, ge=0),
+    valor_max: float | None = Query(default=None, ge=0),
+    offset: int = Query(default=0, ge=0),
+    limit: int = Query(
+        default=50, ge=1, le=TransferegovWarehouse.TETO_EXPORTACAO_BUSCA
+    ),
+    sort_by: str = Query(default="valor"),
+    order: Literal["asc", "desc"] = "desc",
+) -> dict[str, Any]:
+    """Localiza emendas no GRÃO — uma linha por (emenda x proposta).
+
+    É a única rota de emendas que não agrega. `q` é lido pelo FORMATO
+    (chave, número da emenda, código ou número da proposta, CNPJ, código
+    IBGE) e, quando o formato é ambíguo, TODAS as leituras que o dado
+    confirma são aplicadas: a resposta traz `termo.interpretacoes` com a
+    contagem de cada uma, e cada linha traz `casou_por`. Sem formato
+    reconhecido, cai para texto livre em município, proponente, parlamentar
+    e objeto da proposta, sem acento.
+
+    `limit` vai até o teto de exportação (`teto_exportacao` na resposta) e
+    NUNCA trunca em silêncio: pedir mais que isso é 422, e cabe a quem chama
+    comparar `total` com o teto antes de exportar.
+    """
+    if sort_by not in TransferegovWarehouse.EMENDA_BUSCA_SORTS:
+        raise HTTPException(status_code=422, detail=f"sort_by inválido: {sort_by}")
+    if valor_min is not None and valor_max is not None and valor_min > valor_max:
+        raise HTTPException(
+            status_code=422, detail="valor_min não pode ser maior que valor_max."
+        )
+    return _safe_call(
+        lambda: warehouse.emendas_busca(
+            q=q,
+            ano_min=ano_min,
+            ano_max=ano_max,
+            ibge_code=ibge_code,
+            parlamentar=parlamentar,
+            partido=partido,
+            tipo_parlamentar=tipo_parlamentar,
+            situacao_proposta=situacao_proposta,
+            situacao_convenio=situacao_convenio,
+            abrangencia=abrangencia,
+            desembolso=desembolso,
+            impositiva=impositiva,
+            valor_min=valor_min,
+            valor_max=valor_max,
+            offset=offset,
+            limit=limit,
+            sort_by=sort_by,
+            order=order,
+        )
+    )
+
+
+@router.get("/emendas/{chave_emenda}", response_model=dict[str, Any])
+def emenda_detalhe(
+    chave_emenda: str,
+    _context: Annotated[AuthContext, Depends(get_auth_context)],
+    warehouse: Annotated[TransferegovWarehouse, Depends(get_warehouse)],
+) -> dict[str, Any]:
+    """Detalhe de UMA emenda, pela chave (`codigo_programa|numero_emenda`).
+
+    A chave, e não o número: o número da emenda se repete — no RS são 1.428
+    números para 4.635 emendas, e o mesmo número reaparece em até 22 chaves.
+    Quem chega aqui já escolheu na lista qual delas quer.
+
+    Declarada DEPOIS das rotas de nome fixo (`/emendas/resumo`,
+    `/emendas/municipios`, `/emendas/partidos`, `/emendas/parlamentares`,
+    `/emendas/busca`) de propósito: como o parâmetro casa qualquer segmento,
+    declarar antes engoliria todas elas.
+    """
+    if len(chave_emenda) > 60:
+        raise HTTPException(status_code=422, detail="Chave de emenda inválida.")
+    resultado = _safe_call(lambda: warehouse.emenda_detalhe(chave_emenda))
+    if resultado is None:
+        raise HTTPException(status_code=404, detail="Emenda não encontrada.")
+    return resultado
 
 
 @router.get("/propostas", response_model=PaginatedResult)

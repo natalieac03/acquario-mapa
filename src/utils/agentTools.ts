@@ -1,4 +1,5 @@
 import contratoJson from "../../shared/agent-tools.json" with { type: "json" };
+import { CANDIDATA } from "../config/campanha.ts";
 import { ESTADO } from "../config/estado.ts";
 import type { AgeStructureDataset } from "../types/ageStructure";
 import type {
@@ -7,6 +8,7 @@ import type {
 } from "../types/analysis";
 import type {
   ArgumentosFerramenta,
+  CarregadorEmendas,
   ContextoAgente,
   ContratoFerramentas,
   DefinicaoFerramenta,
@@ -14,6 +16,7 @@ import type {
   FonteFerramenta,
   OrdemFerramenta,
   RespostaFerramenta,
+  ValorApi,
 } from "../types/agent";
 import type {
   CandidateContest,
@@ -256,6 +259,12 @@ export type EntradaContextoAgente = {
   carregarVotosPorLocal?: (
     idPleito: string,
   ) => Promise<PollingVotesDataset | null>;
+  /**
+   * Consulta de emendas no warehouse. Injetada porque emenda não mora em
+   * src/data: vem da API autenticada, e o motor não pode importar
+   * `src/auth/api.ts` sem quebrar fora do navegador.
+   */
+  carregarEmendas?: CarregadorEmendas;
 };
 
 /**
@@ -304,6 +313,7 @@ export function criarContextoAgente(
       : null,
     carregarLocais: entrada.carregarLocais,
     carregarVotosPorLocal: entrada.carregarVotosPorLocal,
+    carregarEmendas: entrada.carregarEmendas,
   };
 }
 
@@ -1876,7 +1886,573 @@ async function executarVotacaoDaCandidata(
 }
 
 // ---------------------------------------------------------------------------
-// 8. cadastros_agregados (com k-anonimato)
+// 8. emendas_da_candidatura (Transferegov/SICONV, linhagem de autoria)
+// ---------------------------------------------------------------------------
+
+/**
+ * Piso padrão da janela, o MESMO da aba Emendas (`JANELAS` em useEmendas.ts):
+ * as duas últimas legislaturas. A série inteira começa em 2010 e continua no
+ * warehouse — quem quiser alcançá-la pede anoMinimo 2010, e é isso que a
+ * descrição da ferramenta manda o modelo fazer.
+ */
+const ANO_MINIMO_EMENDAS = 2018;
+
+/**
+ * Dois motivos distintos de indisponibilidade, pelo mesmo princípio da
+ * trajetória: "não tenho como consultar" e "não existe" não podem se
+ * confundir. Nenhum dos dois texto afirma ausência de emenda.
+ */
+const MOTIVO_EMENDAS_SEM_CARREGADOR =
+  "Não consigo consultar as emendas nesta sessão: o painel não entregou o " +
+  "carregador do warehouse e o módulo de API não está disponível fora do " +
+  "navegador. Isso é limitação desta sessão do agente, NÃO ausência do dado — " +
+  "as emendas continuam no warehouse e na aba Emendas do painel.";
+
+function motivoEmendasFalhou(erro: unknown) {
+  const detalhe = erro instanceof Error ? erro.message : String(erro);
+  return (
+    "A consulta de emendas ao warehouse falhou: " +
+    `${detalhe} ` +
+    "Isso é falha de consulta, NÃO ausência do dado: não afirme que a emenda " +
+    "não existe nem que o valor é zero."
+  );
+}
+
+/**
+ * Carregador de emendas. Injetado pelo painel (que é quem tem sessão
+ * autenticada); fora do navegador, o `import()` preguiçoso falha na avaliação
+ * de `../auth/api` e a ferramenta responde com pendência, como o
+ * espectro_submunicipal faz com os locais de votação.
+ */
+async function obterCarregadorEmendas(
+  contexto: ContextoAgente,
+): Promise<CarregadorEmendas | null> {
+  if (contexto.carregarEmendas) return contexto.carregarEmendas;
+  try {
+    const modulo = await import("./emendasApi.ts");
+    return modulo.carregarEmendasDaApi;
+  } catch {
+    return null;
+  }
+}
+
+/** Número da API, que chega como number ou string. Ausência é null, nunca 0. */
+function valorEmendas(valor: ValorApi | undefined): number | null {
+  if (valor === null || valor === undefined) return null;
+  const numero = typeof valor === "number" ? valor : Number(valor);
+  return Number.isFinite(numero) ? numero : null;
+}
+
+/**
+ * A epistemologia que TODA resposta de emenda carrega. Não é rodapé: o
+ * system prompt obriga o modelo a repetir o aviso, e sem estas frases o
+ * número vira "o que a candidatura entregou" — leitura que o dado não
+ * autoriza, porque destinar e desembolsar não são entregar.
+ */
+const AVISO_DESTINADO_NAO_EXECUTADO =
+  "Destinado não é executado. 'Destinado' é o valor da emenda assinada; " +
+  "'desembolsado pela União' é quanto o cofre federal já pagou nos convênios " +
+  "das propostas emendadas. Escreva as duas expressões com essas palavras: " +
+  "nem 'recebido', nem 'aplicado', nem 'investido' — o dado afirma a saída do " +
+  "dinheiro da União, não a chegada na ponta nem a obra pronta. Troque a " +
+  "frase inteira e não só a palavra: 'o município que mais recebeu' vira 'o " +
+  "município para o qual mais destinou'. Quem destina é o sujeito do verbo.";
+
+const AVISO_SOMENTE_AUTORIA =
+  `Só autoria. A base conta as emendas em que ${CANDIDATA.nomeCompleto} consta ` +
+  "como AUTOR. Emenda apenas apoiada, solicitada ou assinada em conjunto sem " +
+  "constar a autoria não está aqui, e número dessas nunca se soma a este.";
+
+function avisoRateio(criterio: string) {
+  return (
+    "O desembolso é rateado entre os autores de cada proposta, " +
+    "proporcionalmente ao valor de emenda assinada por cada um (critério " +
+    `declarado pela API: ${criterio}). Sem o rateio, um convênio ` +
+    "cofinanciado por vários parlamentares entraria inteiro na conta de cada " +
+    "um. Explique isso se perguntarem como o número foi apurado."
+  );
+}
+
+const AVISO_CONTAGENS_EMENDAS =
+  "As contagens não são intercambiáveis: 'registros' são linhas emenda x " +
+  "proposta (uma emenda que rega três propostas conta três vezes), " +
+  "'emendasDistintas' são emendas diferentes e 'propostas' são propostas " +
+  "alcançadas. Diga qual delas está usando.";
+
+const AVISO_SUPRAMUNICIPAL =
+  "Valor destinado a entidade estadual ou regional apenas SEDIADA no " +
+  "município sai em 'valorSupramunicipalExcluido' e não entra em " +
+  "'valorDestinadoMunicipal'. Somar os dois inventaria destinação municipal " +
+  "que a classificação territorial não confirma.";
+
+/**
+ * O recorte municipal NÃO tem valor de desembolso, e essa ausência precisa
+ * ser dita com todas as letras.
+ *
+ * O aviso nasceu de um erro observado: com um booleano
+ * `semDesembolsoRegistrado: false` na linha, o modelo escreveu "desembolsado
+ * pela União R$ 3.115.304,70, 100% do destinado" — copiou o valor destinado
+ * e chamou de desembolso. O rateio do desembolso é por AUTOR e por proposta,
+ * não por município; descer esse número ao grão municipal exigiria uma
+ * segunda regra de rateio que ninguém definiu. Então aqui não há valor, e
+ * o campo textual existe para não sobrar um booleano que pareça número.
+ */
+const AVISO_SEM_VALOR_DE_DESEMBOLSO_MUNICIPAL =
+  "ESTE RECORTE NÃO TEM VALOR DE DESEMBOLSO. Não existe, em município nenhum " +
+  "desta lista, quantia nem percentual desembolsado — o desembolso só é " +
+  "apurado agregado por autor, no recorte 'total'. NUNCA escreva valor ou " +
+  "porcentagem de desembolso para um município, e NUNCA repita o valor " +
+  "destinado como se fosse o desembolsado.";
+
+const AVISO_SEM_DESEMBOLSO =
+  "O campo 'desembolso' de cada linha é uma FRASE, não um número: diz apenas " +
+  "se existe ou não algum convênio com desembolso registrado ali. 'Nenhum " +
+  "convênio com desembolso registrado' é ausência de registro, não prova de " +
+  "que nada foi pago; 'há desembolso registrado em pelo menos um convênio' " +
+  "não quer dizer integral, nem quase integral, nem 100%.";
+
+const AVISO_CATEGORIA_CARTOGRAFICA =
+  "Município no recorte com valor municipal zerado não é município que 'não " +
+  "recebeu': 'categoriaCartografica' diz o porquê — zero_confirmado (a emenda " +
+  "existe e vale zero), registro_supramunicipal (o valor é de entidade sediada " +
+  "ali), em_revisao (a classificação territorial ainda não foi revisada).";
+
+/** Envelope de ausência: 0 linhas, motivo por extenso, nunca zero fingido. */
+function semEmendas(
+  fonte: FonteFerramenta,
+  avisos: string[],
+  motivo: string,
+  resumo: Record<string, unknown>,
+): RespostaFerramenta {
+  return {
+    ok: true,
+    tipo: "emendas_da_candidatura",
+    total: 0,
+    dados: [],
+    fonte,
+    avisos: [...avisos, motivo],
+    resumo: { ...resumo, temEmendaNoRecorte: false },
+  };
+}
+
+function fonteEmendas(
+  anoMinimo: number,
+  anoMaximo: number | undefined,
+  primeiroAno?: number | null,
+  ultimoAno?: number | null,
+): FonteFerramenta {
+  const ate = anoMaximo === undefined ? "em diante" : `a ${anoMaximo}`;
+  const observado =
+    primeiroAno && ultimoAno ? ` — anos com registro: ${primeiroAno} a ${ultimoAno}` : "";
+  return {
+    descricao:
+      "Transferegov/SICONV — emendas parlamentares, linhagem de autoria " +
+      `(warehouse acquario-data); janela ${anoMinimo} ${ate}${observado}`,
+    ano: ultimoAno ?? anoMaximo ?? undefined,
+  };
+}
+
+async function executarEmendasDaCandidatura(
+  argumentos: ArgumentosFerramenta,
+  contexto: ContextoAgente,
+): Promise<RespostaFerramenta> {
+  // ---- indisponibilidade antes de tudo -----------------------------------
+  const carregar = await obterCarregadorEmendas(contexto);
+  if (!carregar) return { ok: false, motivo: MOTIVO_EMENDAS_SEM_CARREGADOR };
+
+  const recorte =
+    argumentos.recorte === "municipios"
+      ? "municipios"
+      : argumentos.recorte === "municipio"
+        ? "municipio"
+        : argumentos.recorte === "parlamentares"
+          ? "parlamentares"
+          : "total";
+  const anoMinimo =
+    typeof argumentos.anoMinimo === "number"
+      ? Math.floor(argumentos.anoMinimo)
+      : ANO_MINIMO_EMENDAS;
+  const anoMaximo =
+    typeof argumentos.anoMaximo === "number"
+      ? Math.floor(argumentos.anoMaximo)
+      : undefined;
+  if (anoMaximo !== undefined && anoMaximo < anoMinimo) {
+    return {
+      ok: false,
+      motivo: `Janela inválida: anoMaximo (${anoMaximo}) é anterior a anoMinimo (${anoMinimo}).`,
+    };
+  }
+  const ordem = resolverOrdem(argumentos.ordem);
+  const limite = resolverLimite(argumentos.limite);
+  const parlamentar = CANDIDATA.nomeCompleto;
+  const avisos: string[] = [];
+
+  if (recorte === "parlamentares") {
+    return executarComparacaoDeParlamentares(
+      { anoMinimo, anoMaximo, ordem, limite, parlamentar },
+      carregar,
+    );
+  }
+
+  // ---- resolução tolerante de município, ANTES de ir à rede ---------------
+  let alvo: MunicipioResolvido | null = null;
+  if (recorte === "municipio") {
+    if (typeof argumentos.municipio !== "string" || !argumentos.municipio.trim()) {
+      return {
+        ok: false,
+        motivo:
+          "O recorte 'municipio' exige o argumento municipio (nome, código IBGE " +
+          "de 7 dígitos ou código TSE).",
+      };
+    }
+    alvo = resolverMunicipio(contexto, argumentos.municipio);
+    if (!alvo) {
+      return {
+        ok: false,
+        motivo: `Município não encontrado em ${ESTADO.nome}: "${String(argumentos.municipio)}".`,
+      };
+    }
+    if (alvo.aproximado) {
+      avisos.push(
+        `Município resolvido por aproximação de nome: "${String(argumentos.municipio)}" foi lido como ${alvo.municipio.name}.`,
+      );
+    }
+  }
+
+  // ---- cálculo delegado: quem soma é o warehouse --------------------------
+  if (recorte === "total") {
+    let resposta;
+    try {
+      resposta = await carregar({ recorte: "execucao", parlamentar, anoMinimo, anoMaximo });
+    } catch (erro) {
+      return { ok: false, motivo: motivoEmendasFalhou(erro) };
+    }
+    if (resposta.recorte !== "execucao") {
+      return { ok: false, motivo: "Resposta de emendas fora do formato esperado." };
+    }
+    const e = resposta.execucao;
+    const destinado = valorEmendas(e.valor_destinado);
+    const desembolsado = valorEmendas(e.valor_desembolsado_uniao);
+    const fonte = fonteEmendas(anoMinimo, anoMaximo, e.primeiro_ano, e.ultimo_ano);
+    const resumoBase = {
+      parlamentar,
+      anoMinimo,
+      anoMaximo: anoMaximo ?? null,
+      criterioRateio: e.criterio_rateio,
+    };
+
+    avisos.push(
+      AVISO_DESTINADO_NAO_EXECUTADO,
+      AVISO_SOMENTE_AUTORIA,
+      avisoRateio(e.criterio_rateio),
+      AVISO_CONTAGENS_EMENDAS,
+    );
+
+    // Ausência nunca vira zero: sem registro na janela, o envelope diz isso.
+    if (!e.quantidade_registros) {
+      return semEmendas(
+        fonte,
+        avisos,
+        `Nenhuma emenda com autoria de ${parlamentar} registrada na janela a ` +
+          `partir de ${anoMinimo}${anoMaximo === undefined ? "" : ` até ${anoMaximo}`}. ` +
+          "Isso é ausência de registro NESTA janela, não afirmação de que ele " +
+          "nunca teve emenda: peça outra janela antes de concluir qualquer coisa.",
+        resumoBase,
+      );
+    }
+
+    const semDesembolso = e.municipios_sem_desembolso;
+    const alcancados = e.municipios_alcancados;
+    if (semDesembolso !== null && alcancados) {
+      avisos.push(
+        `${semDesembolso} dos ${alcancados} municípios alcançados não têm ` +
+          "nenhum desembolso registrado nos convênios das propostas emendadas ali. " +
+          AVISO_SEM_DESEMBOLSO,
+      );
+    }
+
+    return {
+      ok: true,
+      tipo: "emendas_da_candidatura",
+      total: 1,
+      dados: [
+        {
+          parlamentar,
+          janela: {
+            anoMinimo,
+            anoMaximo: anoMaximo ?? null,
+            primeiroAnoComRegistro: e.primeiro_ano,
+            ultimoAnoComRegistro: e.ultimo_ano,
+          },
+          valorDestinado: destinado,
+          valorDesembolsadoUniao: desembolsado,
+          // Percentual derivado de dois números da MESMA resposta, não de duas
+          // consultas: divisão entre janelas diferentes seria conta errada.
+          percentualDesembolsado:
+            destinado && desembolsado !== null
+              ? arredondar((100 * desembolsado) / destinado, 1)
+              : null,
+          registros: e.quantidade_registros,
+          emendasDistintas: e.quantidade_emendas_distintas,
+          propostas: e.quantidade_propostas,
+          municipiosAlcancados: alcancados,
+          municipiosSemDesembolsoRegistrado: semDesembolso,
+          criterioRateio: e.criterio_rateio,
+        },
+      ],
+      fonte,
+      avisos,
+      resumo: { ...resumoBase, temEmendaNoRecorte: true },
+    };
+  }
+
+  // ---- recortes municipais: ranking e município único ---------------------
+  let resposta;
+  try {
+    resposta = await carregar({ recorte: "municipios", parlamentar, anoMinimo, anoMaximo });
+  } catch (erro) {
+    return { ok: false, motivo: motivoEmendasFalhou(erro) };
+  }
+  if (resposta.recorte !== "municipios") {
+    return { ok: false, motivo: "Resposta de emendas fora do formato esperado." };
+  }
+
+  // O warehouse já devolve ordenado por valor destinado, decrescente. A
+  // posição no ranking é lida daí, e não recalculada, para bater com o mapa.
+  const linhas = resposta.municipios.map((item, indice) => ({
+    posicao: indice + 1,
+    codigoIbge: item.cod_municipio_ibge,
+    municipio: item.municipio_proponente,
+    valorDestinadoMunicipal: valorEmendas(
+      item.valor_destinado_municipal ?? item.valor_emendas,
+    ),
+    valorSupramunicipalExcluido: valorEmendas(item.valor_supramunicipal_excluido),
+    registros: item.quantidade_emendas,
+    categoriaCartografica: item.categoria_cartografica ?? null,
+    // Frase, e não booleano: `semDesembolsoRegistrado: false` na linha já foi
+    // lido como "100% desembolsado" e virou um valor inventado na resposta.
+    // Texto que se explica sozinho não vira número por descuido.
+    desembolso:
+      item.sem_desembolso_registrado === undefined
+        ? "não informado neste recorte"
+        : item.sem_desembolso_registrado
+          ? "nenhum convênio com desembolso registrado (sem valor apurado neste recorte)"
+          : "há desembolso registrado em pelo menos um convênio (sem valor apurado neste recorte)",
+    primeiroAno: item.primeiro_ano ?? null,
+    ultimoAno: item.ultimo_ano ?? null,
+  }));
+  const fonte = fonteEmendas(anoMinimo, anoMaximo);
+  const resumoBase = {
+    parlamentar,
+    anoMinimo,
+    anoMaximo: anoMaximo ?? null,
+    municipiosNoRecorte: resposta.total,
+  };
+  avisos.push(
+    AVISO_DESTINADO_NAO_EXECUTADO,
+    AVISO_SOMENTE_AUTORIA,
+    AVISO_SEM_VALOR_DE_DESEMBOLSO_MUNICIPAL,
+    AVISO_SUPRAMUNICIPAL,
+    AVISO_CATEGORIA_CARTOGRAFICA,
+    AVISO_SEM_DESEMBOLSO,
+  );
+
+  if (recorte === "municipio" && alvo) {
+    const linha = linhas.find(
+      (item) => item.codigoIbge === alvo.municipio.ibgeCode,
+    );
+    if (!linha) {
+      // Fora do recorte NÃO é zero: é ausência de emenda com autoria dele ali.
+      return semEmendas(
+        fonte,
+        avisos,
+        `${alvo.municipio.name} não aparece no recorte de autoria de ${parlamentar} ` +
+          `a partir de ${anoMinimo}: não há emenda dele registrada para este ` +
+          "município nesta janela. Não escreva R$ 0 como se fosse um valor apurado, " +
+          "e não conclua nada sobre outras janelas nem sobre emendas de outros autores.",
+        { ...resumoBase, municipio: alvo.municipio.name, codigoIbge: alvo.municipio.ibgeCode },
+      );
+    }
+    return {
+      ok: true,
+      tipo: "emendas_da_candidatura",
+      total: 1,
+      dados: [linha],
+      fonte,
+      avisos,
+      resumo: {
+        ...resumoBase,
+        municipio: alvo.municipio.name,
+        posicaoNoRanking: linha.posicao,
+        temEmendaNoRecorte: true,
+      },
+    };
+  }
+
+  if (linhas.length === 0) {
+    return semEmendas(
+      fonte,
+      avisos,
+      `Nenhum município com emenda de autoria de ${parlamentar} na janela a partir ` +
+        `de ${anoMinimo}. Ausência de registro nesta janela, não ausência de emenda.`,
+      resumoBase,
+    );
+  }
+
+  const ordenadas = ordem === "menores" ? [...linhas].reverse() : linhas;
+  const mostradas = truncar(ordenadas, limite, avisos, "municípios");
+  return {
+    ok: true,
+    tipo: "emendas_da_candidatura",
+    total: linhas.length,
+    dados: mostradas,
+    fonte,
+    avisos,
+    resumo: { ...resumoBase, ordem, temEmendaNoRecorte: true },
+  };
+}
+
+/**
+ * Comparação com os demais parlamentares do estado.
+ *
+ * Vem da mart GERAL de atribuição (`valor_repasse_emenda`), que é outra
+ * linhagem: os recortes municipais desta ferramenta leem a de autoria
+ * (`valor_emenda_assinada`). No total estadual por parlamentar as duas
+ * costumam coincidir — mas "costumam" não serve de garantia, então a
+ * ferramenta CONFERE antes de entregar: busca o total de autoria da
+ * candidatura e compara com a linha dela no ranking. Divergiu, recusa a
+ * comparação e explica a diferença, em vez de devolver um número que só
+ * parece comparável. Número enganoso é pior que resposta ausente.
+ */
+async function executarComparacaoDeParlamentares(
+  opcoes: {
+    anoMinimo: number;
+    anoMaximo?: number;
+    ordem: OrdemFerramenta;
+    limite: number;
+    parlamentar: string;
+  },
+  carregar: CarregadorEmendas,
+): Promise<RespostaFerramenta> {
+  const { anoMinimo, anoMaximo, ordem, limite, parlamentar } = opcoes;
+  let ranking;
+  let execucao;
+  try {
+    [ranking, execucao] = await Promise.all([
+      carregar({ recorte: "parlamentares", anoMinimo, anoMaximo }),
+      carregar({ recorte: "execucao", parlamentar, anoMinimo, anoMaximo }),
+    ]);
+  } catch (erro) {
+    return { ok: false, motivo: motivoEmendasFalhou(erro) };
+  }
+  if (ranking.recorte !== "parlamentares" || execucao.recorte !== "execucao") {
+    return { ok: false, motivo: "Resposta de emendas fora do formato esperado." };
+  }
+
+  const chave = normalizeSearchText(parlamentar);
+  const linhas = ranking.parlamentares.map((item, indice) => ({
+    posicao: indice + 1,
+    parlamentar: item.nome_parlamentar,
+    tipo: item.tipo_parlamentar,
+    partido: item.partido,
+    valorDestinado: valorEmendas(item.valor_emendas),
+    registros: item.quantidade_emendas,
+    eACandidatura:
+      !!item.nome_parlamentar && normalizeSearchText(item.nome_parlamentar) === chave,
+  }));
+  const linhaDaCandidatura = linhas.find((item) => item.eACandidatura) ?? null;
+  const destinadoAutoria = valorEmendas(execucao.execucao.valor_destinado);
+  const fonte: FonteFerramenta = {
+    descricao:
+      "Transferegov/SICONV — ranking de parlamentares pela mart geral de " +
+      `atribuição (valor_repasse_emenda); janela ${anoMinimo}` +
+      `${anoMaximo === undefined ? " em diante" : ` a ${anoMaximo}`}`,
+    ano: anoMaximo ?? undefined,
+  };
+
+  // A trava: as duas linhagens precisam bater no total estadual da
+  // candidatura para a posição dela no ranking querer dizer alguma coisa.
+  if (!linhaDaCandidatura || linhaDaCandidatura.valorDestinado === null) {
+    return {
+      ok: false,
+      motivo:
+        `${parlamentar} não aparece no ranking da mart geral nesta janela ` +
+        `(a partir de ${anoMinimo}), então não há como situá-lo entre os demais ` +
+        "sem inventar posição. Responda com o total de autoria dele (recorte " +
+        "'total') e diga que a comparação direta não foi possível nesta janela.",
+    };
+  }
+  if (
+    destinadoAutoria === null ||
+    Math.abs(linhaDaCandidatura.valorDestinado - destinadoAutoria) > 0.01
+  ) {
+    return {
+      ok: false,
+      motivo:
+        "Recuso a comparação direta: nesta janela as duas linhagens medem " +
+        `coisas diferentes para ${parlamentar}. A linhagem de autoria ` +
+        `(valor_emenda_assinada) dá ${destinadoAutoria ?? "sem valor"} e a mart ` +
+        `geral de atribuição (valor_repasse_emenda) dá ${linhaDaCandidatura.valorDestinado} ` +
+        "para a mesma janela. Números que não fecham entre si não podem ser " +
+        "postos lado a lado num ranking. Explique ao usuário que são duas " +
+        "medidas distintas e responda o total de autoria pelo recorte 'total'.",
+    };
+  }
+
+  const avisos = [
+    "COMPARAÇÃO ENTRE MEDIDAS. Este ranking sai da mart geral de atribuição " +
+      "(valor_repasse_emenda); os recortes municipais desta ferramenta saem da " +
+      "linhagem de autoria (valor_emenda_assinada). No total estadual por " +
+      `parlamentar as duas coincidem nesta janela — conferido: ${destinadoAutoria} ` +
+      "nas duas —, e é só por isso que a posição no ranking é legítima.",
+    "A territorialização das duas linhagens NÃO coincide: aqui o valor " +
+      "destinado a entidade estadual sediada num município é lançado nesse " +
+      "município, e no recorte 'municipios' ele fica de fora, em " +
+      "'valorSupramunicipalExcluido'. Nunca troque o valor desta linha pelos " +
+      "valores municipais dos outros recortes, nem os some.",
+    "Este ranking mede SÓ destinado: não tem coluna de desembolso. Ele não diz " +
+      "quem entregou, diz quem assinou. " +
+      AVISO_DESTINADO_NAO_EXECUTADO,
+    "O ranking mistura autor INDIVIDUAL com BANCADA, COMISSAO e RELATOR GERAL, " +
+      "que são coletivos e não pertencem a parlamentar nenhum. Comparar um " +
+      "parlamentar com a bancada do estado é erro de categoria: compare " +
+      "individual com individual, e diga o tipo de cada linha que citar.",
+  ];
+
+  const ordenadas = ordem === "menores" ? [...linhas].reverse() : linhas;
+  const mostradas = truncar(ordenadas, limite, avisos, "parlamentares");
+  // A linha da candidatura entra mesmo quando o truncamento a deixaria de
+  // fora: um ranking pedido para comparar, sem a pessoa comparada, é inútil.
+  const comACandidatura = mostradas.some((item) => item.eACandidatura)
+    ? mostradas
+    : [...mostradas, linhaDaCandidatura];
+  const individuais = linhas.filter((item) => item.tipo === "INDIVIDUAL");
+  const posicaoEntreIndividuais =
+    individuais.findIndex((item) => item.eACandidatura) + 1 || null;
+
+  return {
+    ok: true,
+    tipo: "emendas_da_candidatura",
+    total: linhas.length,
+    dados: comACandidatura,
+    fonte,
+    avisos,
+    resumo: {
+      parlamentar,
+      anoMinimo,
+      anoMaximo: anoMaximo ?? null,
+      ordem,
+      posicaoGeral: linhaDaCandidatura.posicao,
+      parlamentaresNoRanking: linhas.length,
+      posicaoEntreIndividuais,
+      individuaisNoRanking: individuais.length,
+      temEmendaNoRecorte: true,
+    },
+  };
+}
+
+// ---------------------------------------------------------------------------
+// 9. cadastros_agregados (com k-anonimato)
 // ---------------------------------------------------------------------------
 
 function limiarPrivacidade(contexto: ContextoAgente) {
@@ -2089,6 +2665,7 @@ const EXECUTORES: Record<string, ExecutorFerramenta> = {
   resultado_eleicao: executarResultadoEleicao,
   comparar_municipios: executarCompararMunicipios,
   votacao_da_candidata: executarVotacaoDaCandidata,
+  emendas_da_candidatura: executarEmendasDaCandidatura,
   cadastros_agregados: executarCadastrosAgregados,
 };
 

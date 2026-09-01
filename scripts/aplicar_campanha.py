@@ -31,7 +31,6 @@ que alguém editou um arquivo gerado à mão.
 from __future__ import annotations
 
 import argparse
-import json
 import re
 import shlex
 import sys
@@ -39,6 +38,12 @@ from pathlib import Path
 
 RAIZ = Path(__file__).resolve().parent.parent
 CONF = RAIZ / "campanha.conf"
+
+# Uma implementação só da resolução do template, importada — não copiada.
+# Copiá-la aqui recriaria a divergência silenciosa que motivou
+# scripts/gerar_agent_tools.py a existir como arquivo próprio.
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+from gerar_agent_tools import resolver as resolver_agent_tools  # noqa: E402
 
 AVISO_TS = """/**
  * ARQUIVO GERADO por scripts/aplicar_campanha.sh a partir do campanha.conf.
@@ -443,27 +448,41 @@ def gerar_caddyfile(c: dict[str, str], atual: str) -> str:
     return _trocar_marca(atual, c)
 
 
-def gerar_agent_tools(c: dict[str, str], atual: str) -> str:
-    """Troca a marca nas descrições do contrato de ferramentas do agente.
+TEMPLATE_AGENTE = RAIZ / "shared/agent-tools.template.json"
 
-    Reescreve preservando estrutura e ordem: o agente valida contra este
-    arquivo, e reordenar chaves viraria diff gigante a cada aplicação.
+
+def gerar_agent_tools(c: dict[str, str]) -> str:
+    """Contrato do agente RESOLVIDO A PARTIR DO TEMPLATE.
+
+    ANTES ESTA FUNÇÃO ERA O BURACO DO VERIFICADOR. Ela recebia o arquivo
+    concreto que já estava em disco e só trocava as variantes de marca nele.
+    Consequência: tudo que o template ganhasse depois (ferramenta nova,
+    correção de texto) nunca chegava ao arquivo, e tudo que apodrecesse nele
+    — "Goiás" no estado, "Goiânia" na capital, "dela" numa instalação
+    masculina — permanecia, porque nenhuma dessas coisas é variante de marca.
+    O `--conferir` comparava o arquivo podre com ele mesmo passado pelo
+    troca-marca e anunciava "OK: tudo em dia".
+
+    Agora o esperado vem do template, pela MESMA função que os outros dois
+    caminhos de geração usam (`scripts/gerar_agent_tools.py`). Divergência
+    entre template resolvido e arquivo concreto passa a ser exatamente o que
+    o `--conferir` enxerga.
     """
-    try:
-        dados = json.loads(atual)
-    except json.JSONDecodeError:
-        return atual
-
-    def trocar(valor):
-        if isinstance(valor, str):
-            return _trocar_marca(valor, c)
-        if isinstance(valor, list):
-            return [trocar(item) for item in valor]
-        if isinstance(valor, dict):
-            return {chave: trocar(item) for chave, item in valor.items()}
-        return valor
-
-    return json.dumps(trocar(dados), ensure_ascii=False, indent=2) + "\n"
+    f = FLEXOES[c["CANDIDATA_GENERO"]]
+    if not TEMPLATE_AGENTE.is_file():
+        sys.exit(
+            f"ERRO: {TEMPLATE_AGENTE.relative_to(RAIZ)} não encontrado — sem ele "
+            "não há como gerar nem conferir o contrato do agente."
+        )
+    return resolver_agent_tools(
+        TEMPLATE_AGENTE.read_text(encoding="utf-8"),
+        nome=c["CANDIDATA_NOME_COMPLETO"],
+        ela=f["ela"],
+        dela=f["dela"],
+        nela=f["nela"],
+        estado_nome=c["ESTADO_NOME"],
+        capital=c["ESTADO_CAPITAL_NOME"],
+    )
 
 
 # ------------------------------------------------------------------- escrita --
@@ -487,11 +506,27 @@ def alvos(c: dict[str, str]) -> list[tuple[Path, str]]:
         (RAIZ / "index.html", gerar_index_html),
         (RAIZ / "Caddyfile", gerar_caddyfile),
         (RAIZ / "Caddyfile.railway", gerar_caddyfile),
-        (RAIZ / "shared/agent-tools.json", gerar_agent_tools),
-        (RAIZ / "backend/data/agent-tools.json", gerar_agent_tools),
     ):
         if caminho.is_file():
             lista.append((caminho, funcao(c, caminho.read_text(encoding="utf-8"))))
+
+    # Contrato do agente: vem do TEMPLATE, não do arquivo em disco. As duas
+    # cópias concretas recebem o MESMO texto — backend/data/ é espelho de
+    # shared/ (backend/tests/test_agent.py cobra isso) porque no Railway o
+    # serviço `api` sobe com Root Directory backend/ e não enxerga shared/.
+    if TEMPLATE_AGENTE.is_file():
+        contrato = gerar_agent_tools(c)
+        lista.append((RAIZ / "shared/agent-tools.json", contrato))
+        lista.append((RAIZ / "backend/data/agent-tools.json", contrato))
+        # O template também é espelhado, pelo mesmo motivo. Sem isto, os dois
+        # templates podiam divergir e o caminho "backend sozinho" passaria a
+        # gerar um contrato diferente do da raiz, de novo em silêncio.
+        lista.append(
+            (
+                RAIZ / "backend/data/agent-tools.template.json",
+                TEMPLATE_AGENTE.read_text(encoding="utf-8"),
+            )
+        )
 
     return lista
 
