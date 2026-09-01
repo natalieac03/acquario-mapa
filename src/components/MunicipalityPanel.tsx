@@ -226,10 +226,10 @@ type SidebarTabDefinition = {
   icon: typeof LayoutDashboard;
 };
 
-// Duas fileiras de seis com hierarquia: a primeira concentra as abas de
-// análise (o dia a dia da leitura territorial), a segunda as de operação e
-// utilitário — o CSS trata a segunda fileira como secundária via nth-child,
-// então a ordem aqui É a hierarquia.
+// Três fileiras de quatro com hierarquia: as duas primeiras concentram as
+// abas de análise (o dia a dia da leitura territorial), a terceira as de
+// operação e utilitário — o CSS trata a terceira fileira como secundária via
+// nth-child(n + 9), então a ordem aqui É a hierarquia.
 const tabs: SidebarTabDefinition[] = [
   { id: "overview", label: "Resumo", icon: LayoutDashboard },
   { id: "analysis", label: "Análise", icon: BarChart3 },

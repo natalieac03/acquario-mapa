@@ -1,5 +1,7 @@
 import { Landmark, LoaderCircle, X } from "lucide-react";
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
+import { apiRequest } from "../../auth/api";
+import { CANDIDATA, FLEXAO } from "../../config/campanha";
 import { RoscaComposicao } from "./RoscaComposicao";
 import {
   type EmendaPartido,
@@ -50,6 +52,11 @@ type Props = {
   municipioNome?: string | null;
 };
 
+type ExecucaoDaCandidatura = {
+  valorDestinado: number;
+  valorDesembolsadoUniao: number;
+};
+
 export function EmendasWindow({ onClose, municipioIbge = null, municipioNome }: Props) {
   const [recorteMunicipal, setRecorteMunicipal] = useState(Boolean(municipioIbge));
   const [janela, setJanela] = useState<JanelaId>("2018");
@@ -57,6 +64,38 @@ export function EmendasWindow({ onClose, municipioIbge = null, municipioNome }: 
   const anoMin = JANELAS.find((item) => item.id === janela)?.anoMin ?? 2018;
   const { carregando, erro, resumo, municipios, partidos, parlamentares } =
     useEmendas(ibge, anoMin);
+
+  /**
+   * Execução da candidatura, do mesmo endpoint que alimenta a guia dela no
+   * painel do mapa — a guia continua lá; aqui é só a leitura de detalhe.
+   * Sempre estadual (a janela ☰ não recorta execução por município — essa
+   * regra de rateio no grão municipal ainda não foi decidida). Falha ou
+   * ausência fica null e a seção some: R$ 0 com cara de dado afirmaria um
+   * total que ninguém calculou.
+   */
+  const [execucaoCandidatura, setExecucaoCandidatura] =
+    useState<ExecucaoDaCandidatura | null>(null);
+  useEffect(() => {
+    const controle = new AbortController();
+    void (async () => {
+      try {
+        const resposta = await apiRequest<{
+          valor_destinado: number | string;
+          valor_desembolsado_uniao: number | string;
+        }>(
+          `/transferegov/emendas/parlamentares/execucao?ano_min=${anoMin}&parlamentar=${encodeURIComponent(CANDIDATA.nomeCompleto)}`,
+        );
+        if (controle.signal.aborted) return;
+        setExecucaoCandidatura({
+          valorDestinado: Number(resposta.valor_destinado),
+          valorDesembolsadoUniao: Number(resposta.valor_desembolsado_uniao),
+        });
+      } catch {
+        if (!controle.signal.aborted) setExecucaoCandidatura(null);
+      }
+    })();
+    return () => controle.abort();
+  }, [anoMin]);
 
   const totalDoRecorte = useMemo(
     () => partidos.reduce((soma, item) => soma + Number(item.valor_emendas), 0),
@@ -164,6 +203,30 @@ export function EmendasWindow({ onClose, municipioIbge = null, municipioNome }: 
             )}
           </p>
         </>
+      )}
+
+      {!erro && execucaoCandidatura && (
+        <section className="emendas-secao">
+          <h3>Destinado vs desembolsado · {CANDIDATA.nomeTratamento}</h3>
+          <div className="emendas-totais">
+            <article>
+              <span>Destinado em emendas assinadas {FLEXAO.dela}</span>
+              <strong>{moeda(execucaoCandidatura.valorDestinado)}</strong>
+              <small>estado inteiro, no período escolhido</small>
+            </article>
+            <article>
+              <span>Desembolsado pela União</span>
+              <strong>{moeda(execucaoCandidatura.valorDesembolsadoUniao)}</strong>
+              <small>nos convênios correspondentes</small>
+            </article>
+          </div>
+          <p className="emendas-cobertura">
+            Convênio com mais de um autor entra na proporção das emendas
+            assinadas por {FLEXAO.ela} — o desembolso não é dupla-contado
+            entre coautores. Para o mapa e o ranking municipal {FLEXAO.dela},
+            use a guia {CANDIDATA.rotuloAba} da aba Emendas do painel.
+          </p>
+        </section>
       )}
 
       {municipioIbge && !erro && (

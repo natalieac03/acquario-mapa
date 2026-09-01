@@ -164,3 +164,27 @@ dois `agent-tools.json`.
 
 `bash aplicar_campanha.sh --conferir` não escreve nada e acusa se alguém
 editou um arquivo gerado à mão.
+
+## Convenção permanente: grafia do nome da candidatura
+
+O sobrenome é nome próprio e leva maiúscula SEMPRE — em qualquer posição da
+frase, em qualquer rótulo, título, tooltip, aria-label, placeholder ou
+mensagem. Correto: "Pimenta", "Paulo Pimenta", "Emendas destinadas por
+Pimenta". Errado: "pimenta", "emendas do pimenta", "aba pimenta".
+
+Como a regra se sustenta no código:
+
+- Todo texto de interface usa os campos do conf **verbatim**
+  (`CANDIDATA.nomeCompleto`, `nomeTratamento`, `rotuloAba`, `nomeAba`, via a
+  fachada `src/config/campanha.ts`). Nunca aplique `.toLowerCase()`,
+  `.toUpperCase()` ou `text-transform` sobre esses campos.
+- A capitalização correta mora no `campanha.conf`; os geradores
+  (`scripts/aplicar_campanha.sh`, `backend/scripts/aplicar_campanha.py`) a
+  preservam byte a byte. Se um rótulo sair errado, o lugar de corrigir é o
+  conf — nunca o arquivo gerado.
+- Exceção legítima: slugs internos (`parlamentar_slug = "paulo-pimenta"`)
+  são minúsculos por contrato do warehouse e nunca chegam à tela.
+- Atenção ao fallback de `CANDIDATA_ROTULO_ABA` no gerador: derivado da
+  marca, ele rebaixa tudo depois da primeira letra ("ZÉ MARIA" viraria
+  "Zé maria"). Para marca de mais de uma palavra, declare o
+  `CANDIDATA_ROTULO_ABA` explicitamente no conf.

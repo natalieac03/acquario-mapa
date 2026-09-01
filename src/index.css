@@ -953,16 +953,20 @@ select:focus-visible {
   background: rgba(255, 255, 255, 0.93);
 }
 
-/* Doze abas em duas fileiras de seis. Seis colunas dão ~48px por botão e
-   cabem os rótulos inteiros em 10.5px; com sete colunas sobravam 41px e
-   "Cadastros", "Comparar" e "Anúncios" transbordavam. A primeira fileira é a
-   principal (análise); a segunda (operação/utilitário, nth-child ≥ 7) é mais
-   baixa e mais apagada — a hierarquia vem da ordem do array de abas. */
+/* Doze abas em três fileiras de quatro. Com seis colunas o botão ficava com
+   ~44–55px úteis (menos ainda com o botão de fechar visível) e "Eleições",
+   "Emendas", "Cadastros", "Anúncios" e "Comparar" truncavam em reticências;
+   quatro colunas dão ~82px por botão no painel de 360px — todo rótulo cabe
+   inteiro, em qualquer largura de tela (no mobile o painel ocupa a janela).
+   As duas primeiras fileiras são as de análise; a terceira
+   (operação/utilitário, nth-child ≥ 9) é mais baixa e mais apagada — a
+   hierarquia vem da ordem do array de abas. O ellipsis do span continua só
+   como paraquedas para um rótulo de candidatura excepcionalmente longo. */
 .sidebar-tabs {
   min-width: 0;
   flex: 1;
   display: grid;
-  grid-template-columns: repeat(6, minmax(0, 1fr));
+  grid-template-columns: repeat(4, minmax(0, 1fr));
   gap: 2px;
 }
 
@@ -983,7 +987,7 @@ select:focus-visible {
   cursor: pointer;
 }
 
-.sidebar-tabs button:nth-child(n + 7) {
+.sidebar-tabs button:nth-child(n + 9) {
   height: 37px;
   color: var(--texto-3);
 }
@@ -1005,15 +1009,15 @@ select:focus-visible {
   text-overflow: ellipsis;
   white-space: nowrap;
   color: inherit;
-  font-size: 10.5px;
+  font-size: 11px;
   font-weight: 600;
 }
 
-.sidebar-tabs button:nth-child(n + 7) span {
-  font-size: 10px;
+.sidebar-tabs button:nth-child(n + 9) span {
+  font-size: 10.5px;
 }
 
-.sidebar-tabs button:nth-child(n + 7) svg {
+.sidebar-tabs button:nth-child(n + 9) svg {
   width: 13px;
   height: 13px;
 }
