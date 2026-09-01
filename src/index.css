@@ -953,7 +953,7 @@ select:focus-visible {
   background: rgba(255, 255, 255, 0.93);
 }
 
-/* Doze abas em três fileiras de quatro. Com seis colunas o botão ficava com
+/* Treze abas em fileiras de quatro. Com seis colunas o botão ficava com
    ~44–55px úteis (menos ainda com o botão de fechar visível) e "Eleições",
    "Emendas", "Cadastros", "Anúncios" e "Comparar" truncavam em reticências;
    quatro colunas dão ~82px por botão no painel de 360px — todo rótulo cabe
@@ -8366,3 +8366,21 @@ select:focus-visible {
 .emendas-evolucao__leitura { display: flex; flex-wrap: wrap; gap: 6px 14px; font-size: 0.74rem; color: #554e4c; min-height: 1.4em; }
 .emendas-evolucao__leitura i { display: inline-block; width: 10px; height: 3px; border-radius: 2px; vertical-align: middle; }
 .emendas-evolucao__tabela { font-size: 0.72rem; }
+
+/* Aba e camada de Desastres (Atlas S2ID). A legenda reaproveita
+   .emendas-legenda; aqui ficam só os blocos próprios da aba. */
+.desastres-aba { display: flex; flex-direction: column; gap: 12px; }
+.desastres-aba__cabecalho { display: flex; align-items: center; gap: 10px; }
+.desastres-aba__cabecalho div { display: flex; flex-direction: column; }
+.desastres-aba__cabecalho span { color: var(--texto-3); font-size: 12px; }
+.desastres-controls { display:flex; flex-wrap:wrap; gap:8px; padding:12px 20px; background:#f7f4f1; }
+.desastres-controls label { display:flex; flex-direction:column; gap:3px; font-size:.68rem; color:#6b615c; }
+.desastres-controls select { padding:6px; border:1px solid #d8d0ca; border-radius:6px; background:white; }
+.desastres-cards { display:grid; grid-template-columns:repeat(4,1fr); gap:8px; }
+.desastres-cards article { padding:12px; border:1px solid #e8e1dc; border-radius:8px; display:flex; flex-direction:column; }
+.desastres-cards span { font-size:.7rem;color:#6b615c }.desastres-cards strong { font-size:1.15rem; }
+.desastres-ranking,.desastres-list { list-style:none; padding:0;margin:0; }
+.desastres-ranking button,.desastres-list li { width:100%;display:flex;justify-content:space-between;gap:12px;padding:6px;border:0;border-bottom:1px solid #eee8e4;background:none;text-align:left; }
+.desastres-bars div { display:grid;grid-template-columns:65px 1fr 45px;gap:6px;align-items:center;font-size:.72rem;margin:5px 0; }.desastres-bars i {height:8px;background:#a04430;border-radius:4px;}
+.desastres-method { margin-top:18px;padding:12px;background:#f7f4f1;border-radius:8px;font-size:.72rem;line-height:1.4; }.desastres-method p {margin:3px 0}.desastres-error{color:#a04430}
+@media(max-width:700px){.desastres-cards{grid-template-columns:1fr 1fr}}

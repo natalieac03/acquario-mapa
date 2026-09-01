@@ -113,6 +113,9 @@ import {
 import { CandidateLegend } from "./CandidateLegend";
 import { EmendasLegend } from "./EmendasTab";
 import { useEmendasLayer } from "../hooks/useEmendasLayer";
+import { DesastresLegend } from "./DesastresTab";
+import { formatDesastresValue } from "../utils/desastresLayer";
+import { DESASTRES_METRICS, useDesastresLayer } from "../hooks/useDesastresLayer";
 import { JANELAS } from "../hooks/useEmendas";
 import { assinarPintarMapaEmendas, pedirAbrirAba } from "../utils/uiBus";
 import { useOpportunitiesLayer } from "../hooks/useOpportunitiesLayer";
@@ -536,6 +539,10 @@ export function MunicipalityLayer() {
   );
   const emendasLayer = useEmendasLayer(
     activeLayer === "emendas",
+    selected?.id ?? null,
+  );
+  const desastresLayer = useDesastresLayer(
+    activeLayer === "desastres",
     selected?.id ?? null,
   );
   // O perfil de um parlamentar (janela ☰) pede: "pinte o mapa com as
@@ -1060,8 +1067,11 @@ export function MunicipalityLayer() {
       // e o MOTIVO da ausência (fora da disputa × sem denominador).
       const candidateItem = candidateItemById.get(featureId);
       const emendasItem = emendasLayer.model.items.get(featureId);
+      const desastresItem = desastresLayer.model.items.get(featureId);
       const value =
-        activeLayer === "emendas"
+        activeLayer === "desastres"
+          ? desastresItem?.valor ?? null
+        : activeLayer === "emendas"
           ? emendasItem?.value ?? null
         : activeLayer === "candidato"
           ? candidateItem?.value ?? null
@@ -1079,7 +1089,9 @@ export function MunicipalityLayer() {
       // Sem valor no recorte não existe faixa: o município fica cinza, nunca
       // pintado como se o índice fosse zero.
       const band =
-        activeLayer === "emendas"
+        activeLayer === "desastres"
+          ? desastresItem?.band ?? null
+        : activeLayer === "emendas"
           ? emendasItem?.band ?? null
         : activeLayer === "candidato"
           ? candidateItem?.band ?? null
@@ -1097,9 +1109,11 @@ export function MunicipalityLayer() {
               : null
           : value === null
             ? null
-            : getAnalysisBand(value, analysisModel.thresholds);
+            : getAnalysisBand(Number(value), analysisModel.thresholds);
       const activeBands =
-        activeLayer === "emendas"
+        activeLayer === "desastres"
+          ? desastresLayer.activeBands
+        : activeLayer === "emendas"
           ? emendasLayer.state.activeBands
         : activeLayer === "candidato"
           ? candidateModel?.activeBands ?? ALL_ANALYSIS_BANDS
@@ -1137,6 +1151,8 @@ export function MunicipalityLayer() {
       analysis.state.metricId,
       analysisModel.thresholds,
       activeLayer,
+      desastresLayer.activeBands,
+      desastresLayer.model.items,
       emendasLayer.model.items,
       emendasLayer.model.paleta,
       emendasLayer.state.activeBands,
@@ -1492,6 +1508,8 @@ export function MunicipalityLayer() {
               ? `Abrir espectro da camada ${spectrumModel.metricLabel}`
             : activeLayer === "polling"
               ? `Abrir camada de locais de votação · ${pollingMetricLabel}`
+            : activeLayer === "desastres"
+              ? "Abrir controles da camada de desastres"
             : `Abrir análise da camada ${analysisModel.metric.label}`
         }
         onClick={() => {
@@ -1513,6 +1531,8 @@ export function MunicipalityLayer() {
             setSpectrumOpenRequest((current) => current + 1);
           } else if (activeLayer === "polling") {
             setPollingOpenRequest((current) => current + 1);
+          } else if (activeLayer === "desastres") {
+            pedirAbrirAba("desastres");
           } else {
             setAnalysisOpenRequest((current) => current + 1);
           }
@@ -1526,6 +1546,8 @@ export function MunicipalityLayer() {
           <strong>
             {activeLayer === "oportunidades"
               ? `Oportunidades · ${oportunidadesLayer.model.classificados} classificados`
+            : activeLayer === "desastres"
+              ? `Desastres · ${DESASTRES_METRICS.find((item) => item.id === desastresLayer.metric)?.shortLabel}`
             : activeLayer === "candidato" && candidateModel
               ? getCandidateLayerShortLabel(candidateModel)
             : activeLayer === "election" && electionModel
@@ -1605,6 +1627,11 @@ export function MunicipalityLayer() {
                     ? TIPOS_OPORTUNIDADE[item.tipoPrincipal].label
                     : "Sem classificação";
                 })()
+            : activeLayer === "desastres"
+              ? formatDesastresValue(
+                  desastresLayer.metric,
+                  desastresLayer.model.valueFor(hovered.id),
+                )
             : activeLayer === "emendas"
               ? (() => {
                   // O registro cobre o que o polígono não mostra: município
@@ -1712,6 +1739,8 @@ export function MunicipalityLayer() {
         </div>
       ) : activeLayer === "emendas" ? (
         <EmendasLegend controller={emendasLayer} />
+      ) : activeLayer === "desastres" ? (
+        <DesastresLegend controller={desastresLayer} />
       ) : activeLayer === "candidato" && candidateModel ? (
         <CandidateLegend
           model={candidateModel}
@@ -1831,6 +1860,7 @@ export function MunicipalityLayer() {
         pollingPlacesMetadata={polling.placesMetadata}
         pollingOpenRequest={pollingOpenRequest}
         emendasController={emendasLayer}
+        desastresController={desastresLayer}
         oportunidadesController={oportunidadesLayer}
         onClearMunicipality={clearMapSelection}
         candidateState={candidateLayer.state}

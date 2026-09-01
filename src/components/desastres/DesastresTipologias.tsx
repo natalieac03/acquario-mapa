@@ -1,0 +1,2 @@
+import type { DesastresDistribuicao } from "../../types/desastres";
+export function DesastresTipologias({ rows }: { rows: DesastresDistribuicao[] }) { return <section><h3>Tipologias</h3><ul className="desastres-list">{rows.slice(0, 10).map((row) => <li key={row.tipologia_codigo ?? row.grupo_desastre}><span>{row.tipologia_descricao ?? row.grupo_desastre ?? "Não informado"}</span><strong>{row.quantidade_registros}</strong></li>)}</ul></section>; }

@@ -14,6 +14,7 @@ import {
   Vote,
   X,
   Landmark,
+  CloudLightning,
 } from "lucide-react";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useTerritorialWorkspace } from "../hooks/useTerritorialWorkspace";
@@ -37,6 +38,9 @@ import {
   MunicipalityContextBar,
 } from "./panel/MunicipalityContextBar";
 import type { EmendasLayerController } from "../hooks/useEmendasLayer";
+import type { DesastresLayerController } from "../hooks/useDesastresLayer";
+import { DesastresTab } from "./DesastresTab";
+import { formatDesastresValue } from "../utils/desastresLayer";
 import type {
   MapLayerId,
   MunicipalitySelectionEvent,
@@ -198,6 +202,7 @@ type MunicipalityPanelProps = {
   onCandidateMetricChange: (metricId: CandidateRankingMetricId) => void;
   onMapLayerChange: (layer: MapLayerId) => void;
   emendasController: EmendasLayerController;
+  desastresController: DesastresLayerController;
   oportunidadesController: OpportunitiesLayerController;
   onSelectionSetMapMode: (active: boolean) => void;
   onSelectionToggleId: (id: string) => void;
@@ -226,16 +231,19 @@ type SidebarTabDefinition = {
   icon: typeof LayoutDashboard;
 };
 
-// Três fileiras de quatro com hierarquia: as duas primeiras concentram as
-// abas de análise (o dia a dia da leitura territorial), a terceira as de
-// operação e utilitário — o CSS trata a terceira fileira como secundária via
-// nth-child(n + 9), então a ordem aqui É a hierarquia.
+// Fileiras de quatro com hierarquia: as duas primeiras concentram as abas
+// de análise (o dia a dia da leitura territorial), as seguintes as de
+// operação e utilitário — o CSS trata da terceira fileira em diante como
+// secundária via nth-child(n + 9), então a ordem aqui É a hierarquia.
+// Com Desastres são treze abas: Locais abre a terceira fileira e Comparar
+// fica sozinha na quarta.
 const tabs: SidebarTabDefinition[] = [
   { id: "overview", label: "Resumo", icon: LayoutDashboard },
   { id: "analysis", label: "Análise", icon: BarChart3 },
   { id: "elections", label: "Eleições", icon: Vote },
   { id: "candidate", label: CANDIDATA.rotuloAba, icon: TrendingUp },
   { id: "emendas", label: "Emendas", icon: Landmark },
+  { id: "desastres", label: "Desastres", icon: CloudLightning },
   { id: "spectrum", label: "Espectro", icon: Scale },
   { id: "registrations", label: "Cadastros", icon: UsersRound },
   { id: "polling", label: "Locais", icon: School },
@@ -260,6 +268,7 @@ const TABS_COM_CAMADA: ReadonlySet<SidebarTab> = new Set([
   "analysis",
   "oportunidades",
   "emendas",
+  "desastres",
   "elections",
   "registrations",
   "spectrum",
@@ -278,6 +287,7 @@ const MAP_OR_SEARCH_SOURCES: ReadonlySet<SelectionSource> = new Set([
 
 export function MunicipalityPanel({
   emendasController,
+  desastresController,
   oportunidadesController,
   dataset,
   selected,
@@ -488,6 +498,21 @@ export function MunicipalityPanel({
       };
     }
 
+    if (activeTab === "desastres") {
+      const value = desastresController.model.valueFor(selectedId);
+      return value === null
+        ? {
+            rotulo: "Desastres",
+            valor: "—",
+            ausente: "Sem registros municipais S2ID neste recorte.",
+          }
+        : {
+            rotulo: "Desastres",
+            valor: formatDesastresValue(desastresController.metric, value),
+            band: desastresController.model.items.get(selectedId)?.band ?? null,
+          };
+    }
+
     if (activeTab === "registrations") {
       const item = buscar(registrationModel.allItems);
       if (!item) return { rotulo: "Cadastros", valor: "—", ausente: "Nenhum cadastro registrado aqui." };
@@ -541,6 +566,8 @@ export function MunicipalityPanel({
     analysisModel,
     electionModel,
     emendasController.model,
+    desastresController.metric,
+    desastresController.model,
     oportunidadesController.model,
     registrationModel,
     spectrumModel,
@@ -675,6 +702,7 @@ export function MunicipalityPanel({
     if (tab === "registrations") onMapLayerChange("registration");
     if (tab === "spectrum") onMapLayerChange("spectrum");
     if (tab === "emendas") onMapLayerChange("emendas");
+    if (tab === "desastres") onMapLayerChange("desastres");
     if (tab === "oportunidades") onMapLayerChange("oportunidades");
     if (tab === "polling") onMapLayerChange("polling");
     // Com a trajetória pendente, o MunicipalityLayer rebaixa o pedido para a
@@ -962,6 +990,13 @@ export function MunicipalityPanel({
           <EmendasTab
             controller={emendasController}
             municipioNome={selected?.name ?? null}
+            onSelectMunicipality={(id) => onSelectMunicipality(id, "workspace")}
+          />
+        )}
+
+        {activeTab === "desastres" && (
+          <DesastresTab
+            controller={desastresController}
             onSelectMunicipality={(id) => onSelectMunicipality(id, "workspace")}
           />
         )}

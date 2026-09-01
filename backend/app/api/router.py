@@ -6,6 +6,7 @@ from .routes import (
     agent,
     audit,
     auth,
+    desastres,
     elections,
     imports,
     indicators,
@@ -28,3 +29,4 @@ api_router.include_router(audit.router)
 api_router.include_router(agent.router)
 api_router.include_router(transferegov.router)
 api_router.include_router(emendas_parlamentares.router)
+api_router.include_router(desastres.router)

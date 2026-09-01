@@ -1,5 +1,5 @@
 import { APIProvider, Map } from "@vis.gl/react-google-maps";
-import { BarChart3, Compass, History, Landmark, LoaderCircle, Menu } from "lucide-react";
+import { BarChart3, CloudLightning, Compass, History, Landmark, LoaderCircle, Menu } from "lucide-react";
 import { CANDIDATA } from "./config/campanha.ts";
 import { Suspense, lazy, useEffect, useRef, useState } from "react";
 import { useAuth } from "./auth/context";
@@ -139,6 +139,7 @@ export default function App() {
                 setBuscaDeEmendas(undefined);
                 setEmendasAbertas(true);
               }}
+              onAbrirDesastres={() => pedirAbrirAba("desastres")}
             />
             <div>
               <strong>{CANDIDATA.nomeAba}</strong>
@@ -255,10 +256,12 @@ function HeaderMenu({
   onAbrirEstatisticas,
   onAbrirOportunidades,
   onAbrirEmendas,
+  onAbrirDesastres,
 }: {
   onAbrirEstatisticas: () => void;
   onAbrirOportunidades: () => void;
   onAbrirEmendas: () => void;
+  onAbrirDesastres: () => void;
 }) {
   const [aberto, setAberto] = useState(false);
   const raiz = useRef<HTMLDivElement | null>(null);
@@ -348,6 +351,18 @@ function HeaderMenu({
             <Landmark size={15} aria-hidden />
             <span>Emendas</span>
             <small>recursos federais por município e partido</small>
+          </button>
+          <button
+            type="button"
+            role="menuitem"
+            onClick={() => {
+              setAberto(false);
+              onAbrirDesastres();
+            }}
+          >
+            <CloudLightning size={15} aria-hidden />
+            <span>Desastres</span>
+            <small>eventos, impactos e recorrência municipal</small>
           </button>
         </div>
       )}

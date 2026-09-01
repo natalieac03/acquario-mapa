@@ -3,6 +3,9 @@
 API FastAPI com PostgreSQL, migrações Alembic, autenticação por sessão e
 controle de acesso por perfil. A API não oferece cadastro público.
 
+O produto Atlas de desastres e sua configuração independente estão descritos
+em [DESASTRES.md](DESASTRES.md).
+
 ## O que está implementado
 
 - sessão opaca armazenada somente por hash no banco;
