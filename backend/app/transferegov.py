@@ -529,6 +529,95 @@ class TransferegovWarehouse:
             )
         return {"items": items, "total": total, "offset": offset, "limit": limit}
 
+    def emendas_execucao_parlamentar(
+        self,
+        *,
+        parlamentar: str,
+        ano_min: int | None = None,
+        ano_max: int | None = None,
+    ) -> dict[str, Any]:
+        """Destinado vs desembolsado de UM autor, em valores absolutos.
+
+        - `valor_destinado`: soma das emendas assinadas do autor na janela
+          (core.emendas_relacoes.valor_emenda_assinada) — a mesma medida da
+          mart de parlamentares, então o total fecha com a listagem.
+        - `valor_desembolsado_uniao`: desembolso da União nos convênios das
+          propostas emendadas pelo autor (id_proposta ->
+          mart.execucao_por_convenio), RATEADO proporcionalmente à
+          participação do autor nas emendas assinadas de cada proposta. Sem
+          o rateio, um convênio cofinanciado por vários autores entraria
+          inteiro na conta de cada um — dupla contagem. O denominador do
+          rateio é a proposta INTEIRA (todos os autores, todos os anos),
+          porque o cofinanciamento do convênio não muda quando a tela
+          recorta a janela; só o numerador acompanha o recorte.
+
+        É "desembolsado pela União", nunca "recebido" ou "aplicado": o dado
+        afirma a saída do cofre federal, não a chegada na ponta.
+        """
+        slug = _slug_parlamentar(parlamentar)
+        janela, params_janela = self._janela(ano_min, ano_max)
+        with self.connection() as connection:
+            self._exigir_emendas_por_ano(connection)
+            # Warehouses anteriores à medida assinada não têm a coluna; sem
+            # esta guarda a falha seria BinderException crua virando 500.
+            tem_assinada = connection.execute(
+                "SELECT count(*) FROM information_schema.columns "
+                "WHERE table_schema = 'core' AND table_name = 'emendas_relacoes' "
+                "AND column_name = 'valor_emenda_assinada'"
+            ).fetchone()[0]
+            if not tem_assinada:
+                raise WarehouseUnavailable(
+                    "O warehouse não tem valor_emenda_assinada em "
+                    "core.emendas_relacoes (versão anterior à medida assinada). "
+                    "Reconstrua-o com a versão atual do acquario-data."
+                )
+            linhas = _rows(
+                connection.execute(
+                    f"""
+                    WITH desembolso_proposta AS (
+                        SELECT id_proposta,
+                               sum(valor_desembolsado_eventos) AS valor_desembolsado
+                        FROM mart.execucao_por_convenio
+                        GROUP BY id_proposta
+                    ),
+                    assinado_proposta AS (
+                        SELECT id_proposta,
+                               sum(valor_emenda_assinada) AS valor_assinado_total
+                        FROM core.emendas_relacoes
+                        GROUP BY id_proposta
+                    ),
+                    assinado_autor AS (
+                        SELECT id_proposta,
+                               sum(valor_emenda_assinada) AS valor_assinado_autor
+                        FROM core.emendas_relacoes
+                        WHERE parlamentar_slug = ? AND {janela}
+                        GROUP BY id_proposta
+                    )
+                    SELECT
+                        (SELECT coalesce(sum(valor_emenda_assinada), 0)::DECIMAL(38, 2)
+                         FROM core.emendas_relacoes
+                         WHERE parlamentar_slug = ? AND {janela}) AS valor_destinado,
+                        (SELECT coalesce(sum(
+                             d.valor_desembolsado * a.valor_assinado_autor
+                                 / nullif(t.valor_assinado_total, 0)
+                         ), 0)::DECIMAL(38, 2)
+                         FROM assinado_autor a
+                         JOIN assinado_proposta t USING (id_proposta)
+                         JOIN desembolso_proposta d USING (id_proposta))
+                            AS valor_desembolsado_uniao
+                    """,
+                    [slug, *params_janela, slug, *params_janela],
+                )
+            )
+        if len(linhas) != 1:
+            raise WarehouseQueryError("Execução por parlamentar inconsistente.")
+        return {
+            **linhas[0],
+            # A tela repete o critério para o leitor; a API o declara para
+            # que trocar a regra de rateio nunca seja silencioso.
+            "criterio_rateio": "proporcional_emenda_assinada_por_proposta",
+        }
+
     def emendas_partidos(
         self,
         *,

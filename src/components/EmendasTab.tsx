@@ -3,6 +3,7 @@ import type { AnalysisBand } from "../types/analysis";
 import { ALL_ANALYSIS_BANDS } from "../utils/analysis";
 import { ELECTORATE_COLORS } from "../utils/electorate";
 import { CINZA_SEM_LEGENDA, corDoPartido } from "../config/coresPartidos";
+import { CANDIDATA, FLEXAO } from "../config/campanha";
 import type { EmendasLayerController } from "../hooks/useEmendasLayer";
 import type { EmendaPartido } from "../hooks/useEmendas";
 import { JANELAS, SEM_LEGENDA, rotularPartido } from "../hooks/useEmendas";
@@ -24,6 +25,13 @@ const MOEDA_COMPACTA = new Intl.NumberFormat("pt-BR", {
   currency: "BRL",
   notation: "compact",
   maximumFractionDigits: 1,
+});
+
+// Destinado vs desembolsado sai por extenso: são OS números da candidatura,
+// e "R$ 86,5 mi" não se confere contra planilha nenhuma.
+const MOEDA_EXATA = new Intl.NumberFormat("pt-BR", {
+  style: "currency",
+  currency: "BRL",
 });
 
 function faixaRotulo(thresholds: number[], band: AnalysisBand) {
@@ -146,8 +154,16 @@ export function EmendasTab({
   municipioNome?: string | null;
   onSelectMunicipality: (id: string) => void;
 }) {
-  const { state, model, partidos, parlamentares, carregando, erro, detalheMunicipio } =
-    controller;
+  const {
+    state,
+    model,
+    partidos,
+    parlamentares,
+    execucao,
+    carregando,
+    erro,
+    detalheMunicipio,
+  } = controller;
   const ranking = Array.from(model.items.values()).slice(0, 30);
 
   return (
@@ -182,6 +198,19 @@ export function EmendasTab({
           onClick={() => controller.setModo("parlamentar")}
         >
           Por parlamentar
+        </button>
+        {/*
+          A quarta guia é o modo parlamentar com o autor fixado na candidatura
+          do campanha.conf — por isso não tem seletor. O rótulo vem do conf
+          (CANDIDATA.rotuloAba), nunca daqui: trocar de candidatura troca a
+          guia sem tocar em código.
+        */}
+        <button
+          type="button"
+          className={state.modo === "candidatura" ? "is-active" : ""}
+          onClick={() => controller.setModo("candidatura")}
+        >
+          {CANDIDATA.rotuloAba}
         </button>
       </div>
 
@@ -237,6 +266,34 @@ export function EmendasTab({
         <p className="emendas-aba__erro" role="alert">
           {erro}
         </p>
+      )}
+
+      {/*
+        Execução da candidatura: dois absolutos, rotulados pelo que o dado
+        sustenta. "Desembolsado pela União" é a saída do cofre federal —
+        nunca "recebido" nem "aplicado". O desembolso vem rateado pelo
+        backend na proporção das emendas assinadas de cada proposta; sem o
+        rateio, convênio cofinanciado contaria inteiro para cada autor.
+        Percentual por município fica de fora de propósito: essa regra de
+        rateio no grão municipal ainda não foi decidida.
+      */}
+      {!erro && state.modo === "candidatura" && execucao && (
+        <section className="emendas-aba__secao">
+          <h4>Destinado vs desembolsado · {CANDIDATA.nomeTratamento}</h4>
+          <p className="emendas-aba__municipio-total">
+            <strong>{MOEDA_EXATA.format(execucao.valorDestinado)}</strong>
+            <span>destinado em emendas assinadas {FLEXAO.dela}</span>
+          </p>
+          <p className="emendas-aba__municipio-total">
+            <strong>{MOEDA_EXATA.format(execucao.valorDesembolsadoUniao)}</strong>
+            <span>desembolsado pela União nos convênios correspondentes</span>
+          </p>
+          <p className="emendas-aba__resumo">
+            Convênio com mais de um autor entra na proporção das emendas
+            assinadas por {FLEXAO.ela} — o desembolso não é dupla-contado
+            entre coautores.
+          </p>
+        </section>
       )}
 
       {/*

@@ -205,6 +205,27 @@ def emendas_parlamentares(
     )
 
 
+@router.get("/emendas/parlamentares/execucao", response_model=dict[str, Any])
+def emendas_execucao_parlamentar(
+    _context: Annotated[AuthContext, Depends(get_auth_context)],
+    warehouse: Annotated[TransferegovWarehouse, Depends(get_warehouse)],
+    parlamentar: str = Query(min_length=1, max_length=120),
+    ano_min: int | None = Query(default=None, ge=2000, le=2100),
+    ano_max: int | None = Query(default=None, ge=2000, le=2100),
+) -> dict[str, Any]:
+    """Destinado vs desembolsado pela União de um autor, em valores absolutos.
+
+    O desembolso vem rateado proporcionalmente à participação do autor nas
+    emendas assinadas de cada proposta (`criterio_rateio` na resposta) — sem
+    isso, convênio cofinanciado contaria inteiro para cada autor.
+    """
+    return _safe_call(
+        lambda: warehouse.emendas_execucao_parlamentar(
+            parlamentar=parlamentar, ano_min=ano_min, ano_max=ano_max
+        )
+    )
+
+
 @router.get("/propostas", response_model=PaginatedResult)
 def propostas(
     _context: Annotated[AuthContext, Depends(get_auth_context)],

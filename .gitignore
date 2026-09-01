@@ -19,3 +19,7 @@ __pycache__/
 # Bancos locais de teste/dev
 backend/acqr_test.db
 backend/acqr_dev.db
+
+# Warehouse DuckDB do Transferegov: ~100 MB, acima do limite do GitHub.
+# Vai apenas para dentro da imagem Docker, no build local (ver backend/Dockerfile).
+backend/data/warehouse/

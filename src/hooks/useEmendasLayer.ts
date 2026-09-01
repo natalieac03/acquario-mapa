@@ -7,6 +7,7 @@ import {
   getAnalysisBand,
 } from "../utils/analysis";
 import { rampaDoPartido } from "../config/coresPartidos";
+import { CANDIDATA } from "../config/campanha";
 import {
   type EmendaParlamentar,
   type EmendaPartido,
@@ -41,7 +42,21 @@ import {
  * geralzão achataria tudo na faixa de baixo.
  */
 
-export type EmendasModo = "geral" | "partido" | "parlamentar";
+/**
+ * O quarto modo, "candidatura", É o modo parlamentar com o autor fixado na
+ * candidatura do campanha.conf (CANDIDATA.nomeCompleto — o backend slugifica
+ * com a mesma regra do warehouse). Nenhuma consulta nova no mapa: muda só
+ * QUEM escolhe o autor. O que o modo acrescenta é a execução: destinado vs
+ * desembolsado pela União, absolutos, do endpoint de execução por autor.
+ */
+export type EmendasModo = "geral" | "partido" | "parlamentar" | "candidatura";
+
+export type ExecucaoCandidatura = {
+  valorDestinado: number;
+  valorDesembolsadoUniao: number;
+  /** Regra de rateio declarada pela API — a tela repete para o leitor. */
+  criterioRateio: string;
+};
 
 export type EmendasLayerState = {
   modo: EmendasModo;
@@ -215,7 +230,9 @@ export function useEmendasLayer(enabled: boolean, municipioIbge: string | null =
             ? `&partido=${encodeURIComponent(state.partido)}`
             : state.modo === "parlamentar" && state.parlamentar
               ? `&parlamentar=${encodeURIComponent(state.parlamentar)}`
-              : "";
+              : state.modo === "candidatura"
+                ? `&parlamentar=${encodeURIComponent(CANDIDATA.nomeCompleto)}`
+                : "";
         const resposta = await apiRequest<RespostaMunicipios>(
           `/transferegov/emendas/municipios?ano_min=${anoMin}&limit=500&sort_by=valor&order=desc${filtro}`,
         );
@@ -233,6 +250,42 @@ export function useEmendasLayer(enabled: boolean, municipioIbge: string | null =
     })();
     return () => controle.abort();
   }, [enabled, anoMin, state.modo, state.partido, state.parlamentar]);
+
+  /**
+   * Execução da candidatura: destinado vs desembolsado pela União, absolutos
+   * e rateados pelo backend (`criterio_rateio` diz como). Só o modo
+   * candidatura pergunta — é o único recorte em que a tela mostra execução.
+   * Ausência de resposta é null, nunca zero: R$ 0 com cara de dado afirmaria
+   * um total que ninguém calculou.
+   */
+  const [execucao, setExecucao] = useState<ExecucaoCandidatura | null>(null);
+  useEffect(() => {
+    if (!enabled || state.modo !== "candidatura") {
+      setExecucao(null);
+      return;
+    }
+    const controle = new AbortController();
+    void (async () => {
+      try {
+        const resposta = await apiRequest<{
+          valor_destinado: number | string;
+          valor_desembolsado_uniao: number | string;
+          criterio_rateio: string;
+        }>(
+          `/transferegov/emendas/parlamentares/execucao?ano_min=${anoMin}&parlamentar=${encodeURIComponent(CANDIDATA.nomeCompleto)}`,
+        );
+        if (controle.signal.aborted) return;
+        setExecucao({
+          valorDestinado: Number(resposta.valor_destinado),
+          valorDesembolsadoUniao: Number(resposta.valor_desembolsado_uniao),
+          criterioRateio: resposta.criterio_rateio,
+        });
+      } catch {
+        if (!controle.signal.aborted) setExecucao(null);
+      }
+    })();
+    return () => controle.abort();
+  }, [enabled, state.modo, anoMin]);
 
   const model = useMemo(() => {
     const valores = linhas
@@ -273,7 +326,9 @@ export function useEmendasLayer(enabled: boolean, municipioIbge: string | null =
         ? `Emendas · ${rotularPartido(state.partido)}`
         : state.modo === "parlamentar" && state.parlamentar
           ? `Emendas · ${state.parlamentar}`
-          : "Emendas federais · todos os autores";
+          : state.modo === "candidatura"
+            ? `Emendas · ${CANDIDATA.nomeTratamento}`
+            : "Emendas federais · todos os autores";
     // A paleta acompanha o recorte: escolhido um partido, o mapa inteiro
     // passa a falar na cor daquela legenda. Nos modos Geral e Por
     // parlamentar não existe uma legenda única a representar, então fica a
@@ -339,6 +394,7 @@ export function useEmendasLayer(enabled: boolean, municipioIbge: string | null =
     detalheMunicipio: detalhe,
     partidos,
     parlamentares,
+    execucao,
     carregando,
     erro,
     anoMin,

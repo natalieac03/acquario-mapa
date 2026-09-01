@@ -68,7 +68,8 @@ def _warehouse_autoria(tmp_path: Path, *, com_ano_na_autoria: bool = True) -> Pa
         """
         CREATE TABLE core.emendas_relacoes (
             parlamentar_slug VARCHAR, id_proposta VARCHAR,
-            cod_municipio_ibge VARCHAR, ano_emenda INTEGER
+            cod_municipio_ibge VARCHAR, ano_emenda INTEGER,
+            valor_emenda_assinada DECIMAL(38,2)
         )
         """
     )
@@ -94,8 +95,11 @@ def _warehouse_autoria(tmp_path: Path, *, com_ano_na_autoria: bool = True) -> Pa
     connection.execute(
         """
         INSERT INTO core.emendas_relacoes VALUES
-        ('paulo-pimenta', 'P1', '4321857', 2026),
-        ('paulo-pimenta', 'P2', '4314902', 2020)
+        ('paulo-pimenta', 'P1', '4321857', 2026, 716250.00),
+        ('paulo-pimenta', 'P2', '4314902', 2020, 200000.00),
+        -- Coautora na MESMA proposta: exercita o rateio do desembolso —
+        -- sem ele, os 150 mil do convênio contariam inteiros para os dois.
+        ('outra-autora', 'P2', '4314902', 2019, 100000.00)
         """
     )
     # Só a proposta de Porto Alegre tem desembolso: Três Palmeiras deve
@@ -165,3 +169,50 @@ def test_sem_desembolso_registrado_e_booleano_por_municipio(tmp_path: Path) -> N
     assert porto_alegre["sem_desembolso_registrado"] is False
     assert porto_alegre["categoria_cartografica"] == "valor_positivo"
     assert porto_alegre["valor_emendas"] == Decimal("200000.00")
+
+
+def test_execucao_do_parlamentar_rateia_desembolso_por_emenda_assinada(
+    tmp_path: Path,
+) -> None:
+    """P2 tem R$ 150 mil desembolsados e dois autores (Pimenta com 200 mil
+    assinados, a coautora com 100 mil): o rateio proporcional atribui 2/3 do
+    desembolso ao Pimenta. Sem rateio, os 150 mil contariam inteiros."""
+    warehouse = TransferegovWarehouse(_warehouse_autoria(tmp_path), require_approved=True)
+    execucao = warehouse.emendas_execucao_parlamentar(
+        parlamentar="PAULO PIMENTA", ano_min=2010
+    )
+    assert execucao["valor_destinado"] == Decimal("916250.00")
+    assert execucao["valor_desembolsado_uniao"] == Decimal("100000.00")
+    assert execucao["criterio_rateio"] == "proporcional_emenda_assinada_por_proposta"
+
+
+def test_execucao_recorta_o_numerador_mas_nao_o_denominador_do_rateio(
+    tmp_path: Path,
+) -> None:
+    """A janela recorta as emendas DO AUTOR; o cofinanciamento da proposta
+    (denominador do rateio) é o que ele é, independente do recorte da tela.
+
+    Com ano_min=2020 a linha de 2019 da coautora sai do numerador de quem a
+    consultar, mas continua no denominador de P2 — o Pimenta segue com 2/3.
+    Com ano_min=2021 só resta P1 (2026), que não tem desembolso: zero."""
+    database = _warehouse_autoria(tmp_path)
+    warehouse = TransferegovWarehouse(database, require_approved=True)
+    ate_2020 = warehouse.emendas_execucao_parlamentar(
+        parlamentar="PAULO PIMENTA", ano_min=2020
+    )
+    assert ate_2020["valor_destinado"] == Decimal("916250.00")
+    assert ate_2020["valor_desembolsado_uniao"] == Decimal("100000.00")
+    so_2026 = warehouse.emendas_execucao_parlamentar(
+        parlamentar="PAULO PIMENTA", ano_min=2021
+    )
+    assert so_2026["valor_destinado"] == Decimal("716250.00")
+    assert so_2026["valor_desembolsado_uniao"] == Decimal("0.00")
+
+
+def test_execucao_de_autor_sem_emendas_volta_zerada(tmp_path: Path) -> None:
+    warehouse = TransferegovWarehouse(_warehouse_autoria(tmp_path), require_approved=True)
+    execucao = warehouse.emendas_execucao_parlamentar(
+        parlamentar="NINGUEM DE NADA", ano_min=2010
+    )
+    assert execucao["valor_destinado"] == Decimal("0.00")
+    assert execucao["valor_desembolsado_uniao"] == Decimal("0.00")
