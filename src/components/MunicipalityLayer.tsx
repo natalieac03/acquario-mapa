@@ -113,6 +113,8 @@ import {
 import { CandidateLegend } from "./CandidateLegend";
 import { EmendasLegend } from "./EmendasTab";
 import { useEmendasLayer } from "../hooks/useEmendasLayer";
+import { JANELAS } from "../hooks/useEmendas";
+import { assinarPintarMapaEmendas, pedirAbrirAba } from "../utils/uiBus";
 import { useOpportunitiesLayer } from "../hooks/useOpportunitiesLayer";
 import {
   COR_SEM_CLASSIFICACAO,
@@ -535,6 +537,25 @@ export function MunicipalityLayer() {
   const emendasLayer = useEmendasLayer(
     activeLayer === "emendas",
     selected?.id ?? null,
+  );
+  // O perfil de um parlamentar (janela ☰) pede: "pinte o mapa com as
+  // emendas deste autor". Chega pelo bus porque a janela é irmã do mapa.
+  const emendasLayerRef = useRef(emendasLayer);
+  emendasLayerRef.current = emendasLayer;
+  useEffect(
+    () =>
+      assinarPintarMapaEmendas((pedido) => {
+        changeActiveLayer("emendas");
+        pedirAbrirAba("emendas");
+        const janela =
+          [...JANELAS]
+            .sort((a, b) => b.anoMin - a.anoMin)
+            .find((item) => pedido.anoMin !== null && pedido.anoMin !== undefined && item.anoMin <= pedido.anoMin)
+            ?.id ?? JANELAS[JANELAS.length - 1].id;
+        emendasLayerRef.current.setJanela(janela);
+        emendasLayerRef.current.setParlamentar(pedido.parlamentar);
+      }),
+    [changeActiveLayer],
   );
   // Seletor rápido de indicador, ancorado no card de camada ativa. Trocar de
   // indicador é a ação mais repetida do mapa e exigia abrir o painel inteiro:

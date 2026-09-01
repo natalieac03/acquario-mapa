@@ -107,3 +107,43 @@ export function assinarBuscarEmendas(assinante: AssinanteBusca): () => void {
     assinantesBusca.delete(assinante);
   };
 }
+
+
+// ---------------------------------------------------------------------------
+// Mapa de emendas de UM parlamentar: o perfil (janela ☰) pede que o mapa
+// pinte os municípios daquele autor. Mesmo padrão dos demais canais.
+// ---------------------------------------------------------------------------
+
+export type PedidoDePintarMapa = {
+  /** Nome do autor como o warehouse o grava (a API converte para slug). */
+  parlamentar: string;
+  /** Piso do período que estava no perfil. */
+  anoMin?: number | null;
+};
+
+type AssinantePintarMapa = (pedido: PedidoDePintarMapa) => void;
+
+const assinantesPintarMapa = new Set<AssinantePintarMapa>();
+let pintarPendente: PedidoDePintarMapa | null = null;
+
+export function pedirPintarMapaEmendas(pedido: PedidoDePintarMapa): void {
+  if (assinantesPintarMapa.size === 0) {
+    pintarPendente = pedido;
+    return;
+  }
+  for (const assinante of assinantesPintarMapa) assinante(pedido);
+}
+
+export function assinarPintarMapaEmendas(
+  assinante: AssinantePintarMapa,
+): () => void {
+  assinantesPintarMapa.add(assinante);
+  if (pintarPendente !== null) {
+    const pedido = pintarPendente;
+    pintarPendente = null;
+    assinante(pedido);
+  }
+  return () => {
+    assinantesPintarMapa.delete(assinante);
+  };
+}

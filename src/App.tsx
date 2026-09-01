@@ -12,6 +12,7 @@ import {
   pedirAbrirAba,
 } from "./utils/uiBus";
 import type { FiltrosBusca } from "./utils/emendasBusca";
+import { rotaPedeEmendas, useRotaEmendas } from "./hooks/useRotaEmendas";
 
 /**
  * Lazy: a camada territorial arrasta mais de 1,4 MB de JSON e monta o dataset
@@ -68,7 +69,14 @@ export default function App() {
       }),
     [],
   );
-  const [emendasAbertas, setEmendasAbertas] = useState(false);
+  // A URL `/emendas/parlamentar/{slug}` abre a janela de emendas já no perfil.
+  const rotaEmendas = useRotaEmendas();
+  const [emendasAbertas, setEmendasAbertas] = useState(() =>
+    typeof window !== "undefined" && rotaPedeEmendas(window.location.pathname),
+  );
+  useEffect(() => {
+    if (rotaEmendas.slug !== null) setEmendasAbertas(true);
+  }, [rotaEmendas.slug]);
 
   /**
    * Filtro com que a janela de emendas deve nascer, quando o pedido vem do
@@ -205,8 +213,13 @@ export default function App() {
             }
           >
             <EmendasWindow
-              onClose={() => setEmendasAbertas(false)}
+              onClose={() => {
+                rotaEmendas.sairDasEmendas();
+                setEmendasAbertas(false);
+              }}
               buscaInicial={buscaDeEmendas}
+              rota={rotaEmendas}
+              abrirEmParlamentares={rotaPedeEmendas(window.location.pathname)}
             />
           </Suspense>
         )}

@@ -2,6 +2,7 @@ from fastapi import APIRouter
 
 from .routes import (
     transferegov,
+    emendas_parlamentares,
     agent,
     audit,
     auth,
@@ -26,3 +27,4 @@ api_router.include_router(imports.router)
 api_router.include_router(audit.router)
 api_router.include_router(agent.router)
 api_router.include_router(transferegov.router)
+api_router.include_router(emendas_parlamentares.router)

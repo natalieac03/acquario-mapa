@@ -1,11 +1,19 @@
-import { Landmark, LoaderCircle, Search, TrendingUp, X } from "lucide-react";
+import { Landmark, LoaderCircle, Search, TrendingUp, Users, X } from "lucide-react";
 import { useEffect, useMemo, useState } from "react";
 import { apiRequest } from "../../auth/api";
 import { CANDIDATA, FLEXAO } from "../../config/campanha";
 import type { FiltrosBusca } from "../../utils/emendasBusca";
 import { BuscaEmendas } from "./BuscaEmendas";
 import { GuiaCandidatura } from "./GuiaCandidatura";
+import { PerfilParlamentar } from "./PerfilParlamentar";
 import { RoscaComposicao } from "./RoscaComposicao";
+import { SeletorParlamentar } from "./SeletorParlamentar";
+import { useFiltrosParlamentares } from "../../hooks/useEmendasPerfil";
+import {
+  type Ordenacao,
+  RECORTE_PADRAO,
+  type RecortePerfil,
+} from "../../utils/emendasPerfil";
 import {
   type EmendaPartido,
   JANELAS,
@@ -59,6 +67,17 @@ type Props = {
    * e a janela abre no panorama, como sempre abriu.
    */
   buscaInicial?: Partial<FiltrosBusca>;
+  /**
+   * Rota `/emendas/parlamentar/{slug}`: o slug em foco e as transições. Vem
+   * do App porque a URL é estado do documento, não da janela.
+   */
+  rota: {
+    slug: string | null;
+    abrirPerfil: (slug: string) => void;
+    voltarAoRanking: () => void;
+  };
+  /** A janela nasce na análise por parlamentar (URL `/emendas...`). */
+  abrirEmParlamentares?: boolean;
 };
 
 type ExecucaoDaCandidatura = {
@@ -71,6 +90,8 @@ export function EmendasWindow({
   municipioIbge = null,
   municipioNome,
   buscaInicial,
+  rota,
+  abrirEmParlamentares = false,
 }: Props) {
   /**
    * Panorama e busca são MODOS, não seções empilhadas: a busca precisa da
@@ -78,9 +99,27 @@ export function EmendasWindow({
    * para o fim de uma página de roscas a esconderia justamente de quem abriu a
    * janela para procurar alguma coisa.
    */
-  const [modo, setModo] = useState<"panorama" | "candidatura" | "busca">(
-    buscaInicial ? "busca" : "panorama",
-  );
+  const [modo, setModo] = useState<
+    "panorama" | "candidatura" | "busca" | "parlamentares"
+  >(abrirEmParlamentares ? "parlamentares" : buscaInicial ? "busca" : "panorama");
+  // Uma URL de perfil (colada, ou o botão "voltar" do navegador) leva ao
+  // modo por parlamentar sem clique.
+  useEffect(() => {
+    if (rota.slug !== null) setModo("parlamentares");
+  }, [rota.slug]);
+
+  /**
+   * O recorte da análise por parlamentar: período, UF, tipo de autoria e
+   * métrica. UM estado, passado igual ao ranking, ao perfil e à comparação.
+   * O piso inicial é o mesmo das outras guias (JANELAS); o resto vem vazio,
+   * e as opções concretas chegam de `/emendas/parlamentares/filtros`.
+   */
+  const [recorte, setRecorte] = useState<RecortePerfil>({
+    ...RECORTE_PADRAO,
+    anoMin: JANELAS[0].anoMin,
+  });
+  const [ordenarRanking, setOrdenarRanking] = useState<Ordenacao>("valor");
+  const filtrosParlamentares = useFiltrosParlamentares(recorte);
   /**
    * Recorte com que a busca deve nascer quando a guia da candidatura manda
    * para lá ("mostre-me essas 35 emendas paradas"). Fica no estado da janela,
@@ -198,7 +237,53 @@ export function EmendasWindow({
           <Search size={14} aria-hidden />
           Buscar emendas
         </button>
+        <button
+          type="button"
+          className={modo === "parlamentares" ? "is-active" : ""}
+          aria-pressed={modo === "parlamentares"}
+          onClick={() => setModo("parlamentares")}
+        >
+          <Users size={14} aria-hidden />
+          Por parlamentar
+        </button>
       </div>
+
+      {modo === "parlamentares" && rota.slug === null && (
+        <SeletorParlamentar
+          recorte={recorte}
+          aoTrocarRecorte={(mudanca) => setRecorte((atual) => ({ ...atual, ...mudanca }))}
+          filtros={filtrosParlamentares.dados}
+          ordenar={ordenarRanking}
+          aoOrdenar={setOrdenarRanking}
+          aoAbrirPerfil={(slug) => (slug ? rota.abrirPerfil(slug) : rota.voltarAoRanking())}
+        />
+      )}
+
+      {modo === "parlamentares" && rota.slug !== null && (
+        <>
+          <SeletorParlamentar
+            key={rota.slug}
+            recorte={recorte}
+            aoTrocarRecorte={(mudanca) => setRecorte((atual) => ({ ...atual, ...mudanca }))}
+            filtros={filtrosParlamentares.dados}
+            ordenar={ordenarRanking}
+            aoOrdenar={setOrdenarRanking}
+            aoAbrirPerfil={(slug) => (slug ? rota.abrirPerfil(slug) : rota.voltarAoRanking())}
+            slugAtual={rota.slug}
+            compacto
+          />
+          <PerfilParlamentar
+            key={`${rota.slug}`}
+            slug={rota.slug}
+            recorte={recorte}
+            ordenar={ordenarRanking}
+            filtros={filtrosParlamentares.dados}
+            aoVoltar={rota.voltarAoRanking}
+            aoAbrirPerfil={rota.abrirPerfil}
+            aoIrParaOMapa={onClose}
+          />
+        </>
+      )}
 
       {modo === "candidatura" && (
         <GuiaCandidatura

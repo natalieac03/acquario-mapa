@@ -63,6 +63,31 @@ curl -b cookies.txt \
   'http://localhost:8000/api/v1/transferegov/municipios?sort_by=valor_pago&order=desc&limit=20'
 ```
 
+## Análise genérica por parlamentar
+
+Rotas por `parlamentar_slug` (o slug que o warehouse grava em
+`core.emendas_relacoes`), sem nome de pessoa em rota nenhuma. Todas recebem o
+mesmo recorte: `ano_min`, `ano_max`, `uf`, `tipo_autoria`
+(`todos|individual|coletiva` ou um `tipo_parlamentar`) e `metrica`
+(`assinado|cadastrado`).
+
+- `GET /api/v1/emendas/parlamentares` — ranking (`q`, `partido`, `ordenar`
+  = `valor|execucao|propostas|municipios`, `order`, paginação; `medias` do recorte).
+- `GET /api/v1/emendas/parlamentares/filtros` — partidos, tipos, UFs e anos que o dado oferece.
+- `GET /api/v1/emendas/parlamentares/{slug}/resumo` — indicadores, posições (geral e entre individuais), médias, fonte.
+- `GET /api/v1/emendas/parlamentares/{slug}/municipios` — ranking municipal (só `abrangencia_territorial = municipal`) e os demais registros à parte.
+- `GET /api/v1/emendas/parlamentares/{slug}/evolucao` — por ano: cadastrado, assinado, desembolso atribuído, propostas.
+- `GET /api/v1/emendas/parlamentares/{slug}/propostas` — grão emenda x proposta, com busca, filtros, paginação e teto de exportação.
+- `GET /api/v1/emendas/parlamentares/{slug}/autoria` — autoria direta e emendas coletivas nas mesmas propostas (nunca somadas).
+- `GET /api/v1/emendas/comparacao?a=&b=` — dois perfis no mesmo recorte.
+
+Implementação em `app/emendas_parlamentares.py`: convênio, desembolso e o
+peso da proposta são agregados por `id_proposta` ANTES do join com o grão da
+emenda (sem fan-out); o desembolso é rateado pela participação da emenda na
+proposta segundo a métrica escolhida, e o percentual de execução é
+`desembolso_atribuido / valor_base`. Ausência (sem convênio, sem desembolso,
+sem denominador) fica nula, nunca zero.
+
 ## Produção
 
 Não versione o `.duckdb` no Git. No Railway, coloque `acquario_rs.duckdb` e
