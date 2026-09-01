@@ -106,6 +106,15 @@ railway variable set --service api CORS_ORIGINS=""
 railway variable set --service api ALLOWED_HOSTS='${{web.RAILWAY_PUBLIC_DOMAIN}}'
 ```
 
+Warehouses DuckDB (abas Emendas e Desastres): não precisam de variável. Os
+arquivos entram na imagem a partir de `backend/data/warehouse/emendas/` e
+`backend/data/warehouse/desastres/` (pastas fora do git — copie os arquivos
+publicados antes do `railway up`; ver `backend/TRANSFEREGOV.md` e
+`backend/DESASTRES.md`), e o `backend/Dockerfile` já define
+`TRANSFEREGOV_DUCKDB_PATH` e `DESASTRES_DUCKDB_PATH` apontando para eles. Se
+`TRANSFEREGOV_DUCKDB_PATH=/app/data/warehouse/acquario_rs.duckdb` já estiver
+configurada no painel, pode ficar: o caminho antigo segue válido por symlink.
+
 Sobre `FORWARDED_ALLOW_IPS`: no `compose.prod.yaml` eu fixei o IP exato do
 Caddy porque a rede é sua e um valor errado deixaria qualquer cliente forjar
 `X-Forwarded-For`. No Railway isso não se aplica — o serviço `api` não tem

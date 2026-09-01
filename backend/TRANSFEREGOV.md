@@ -90,7 +90,12 @@ sem denominador) fica nula, nunca zero.
 
 ## Produção
 
-Não versione o `.duckdb` no Git. No Railway, coloque `acquario_rs.duckdb` e
-`final_status.json` em um volume persistente e configure o caminho absoluto na
-variável `TRANSFEREGOV_DUCKDB_PATH`. Cada processo abre conexões read-only; não
-permita que outro processo reconstrua ou sobrescreva o arquivo em uso.
+Não versione o `.duckdb` no Git. Ele entra na imagem do backend a partir de
+`backend/data/warehouse/emendas/` (fora do git), ao lado do seu
+`final_status.json`; o produto de desastres fica em `backend/data/warehouse/desastres/`,
+porque os dois publicam um arquivo de status com o mesmo nome (ver
+`backend/Dockerfile`). O padrão da imagem é
+`TRANSFEREGOV_DUCKDB_PATH=/app/data/warehouse/emendas/acquario_rs.duckdb`; o
+caminho antigo, sem a subpasta, continua válido por symlink. Cada processo abre
+conexões read-only; não permita que outro processo reconstrua ou sobrescreva o
+arquivo em uso.

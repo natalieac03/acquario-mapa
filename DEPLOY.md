@@ -45,6 +45,12 @@ cp .env.production.example .env.production
 docker compose -f compose.prod.yaml --env-file .env.production up -d --build
 ```
 
+> Antes do build, os warehouses DuckDB precisam estar em
+> `backend/data/warehouse/emendas/` e `backend/data/warehouse/desastres/`
+> (cada um com o seu `final_status.json`; pastas fora do git). O
+> `backend/Dockerfile` falha o build se algum dos quatro arquivos faltar. Ver
+> `backend/TRANSFEREGOV.md` e `backend/DESASTRES.md`.
+
 O `start.sh` roda `alembic upgrade head` antes de subir o uvicorn, então as
 migrações aplicam sozinhas. Depois, carregue os dados e crie o primeiro usuário:
 

@@ -28,13 +28,29 @@ cadastro territorial dentro do warehouse analítico.
 
 ## Docker e Railway
 
-Em Compose, monte `${DESASTRES_DATA_DIR}` como `/data/desastres:ro` e configure
-`DESASTRES_DUCKDB_PATH=/data/desastres/current/warehouse/acquario_desastres_rs.duckdb`.
-Não há Compose nesta cópia, portanto nenhum caminho pessoal foi introduzido.
+O warehouse entra na imagem do backend junto com o de emendas, cada um na sua
+pasta — os dois publicam um `final_status.json` e cada código procura o seu ao
+lado do próprio `.duckdb`:
 
-No Railway será necessário um volume persistente e um processo controlado de
-publicação/rollback que atualize `current`. Download durante boot e upload do
-warehouse não fazem parte desta integração.
+```
+backend/data/warehouse/emendas/acquario_rs.duckdb            + final_status.json
+backend/data/warehouse/desastres/acquario_desastres_rs.duckdb + final_status.json
+```
+
+A pasta `backend/data/warehouse/` está fora do git; antes de buildar, copie os
+arquivos publicados (sempre a partir do ponteiro `current`):
+
+```bash
+DES=/home/pc/Downloads/acquario-data/data/processed/desastres/atlas_rs/current/warehouse
+mkdir -p backend/data/warehouse/desastres
+cp "$DES/acquario_desastres_rs.duckdb" "$DES/final_status.json" backend/data/warehouse/desastres/
+```
+
+O `backend/Dockerfile` falha o build se qualquer um dos quatro arquivos faltar
+e define `DESASTRES_DUCKDB_PATH=/app/data/warehouse/desastres/acquario_desastres_rs.duckdb`
+como padrão da imagem; no Railway não é preciso configurar variável para o
+produto aparecer. O caminho antigo de emendas (`/app/data/warehouse/acquario_rs.duckdb`)
+segue válido por symlink, então a variável já configurada em produção não quebra.
 
 ## Verificação
 

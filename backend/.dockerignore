@@ -7,3 +7,5 @@ __pycache__/
 !.env.example
 tests/
 *.db
+# Backups locais de sessão (nunca entram na imagem)
+**/*.bak-*

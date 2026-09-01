@@ -54,6 +54,12 @@ services:
       # IP fixo do proxy. Não use "*": isso deixaria qualquer cliente forjar
       # X-Forwarded-For e anular o componente de IP do limite de login.
       FORWARDED_ALLOW_IPS: "172.28.0.10"
+      # Warehouses DuckDB embutidos na imagem (backend/Dockerfile), um por
+      # pasta porque ambos publicam um final_status.json. Os defaults abaixo
+      # são os mesmos ENV da imagem; sobrescreva no .env.production se montar
+      # os arquivos por volume.
+      TRANSFEREGOV_DUCKDB_PATH: ${TRANSFEREGOV_DUCKDB_PATH:-/app/data/warehouse/emendas/acquario_rs.duckdb}
+      DESASTRES_DUCKDB_PATH: ${DESASTRES_DUCKDB_PATH:-/app/data/warehouse/desastres/acquario_desastres_rs.duckdb}
     depends_on:
       db:
         condition: service_healthy
