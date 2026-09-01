@@ -233,6 +233,9 @@ export function OverviewPanel({
         <small>{formatPercent(metrics.stateSharePct)} do eleitorado de {ESTADO.nome}</small>
       </div>
 
+      {/* Ranking e biometria decidem priorização de campanha, então são os
+          cards fortes; deficiência e zonas são contexto e descem para a linha
+          compacta. */}
       <div className="metric-grid">
         <div className="metric-card">
           <Trophy size={17} />
@@ -244,13 +247,15 @@ export function OverviewPanel({
           <span>Com biometria</span>
           <strong>{formatPercent(metrics.biometricsPct)}</strong>
         </div>
-        <div className="metric-card">
-          <Accessibility size={17} />
+      </div>
+      <div className="metric-context-row">
+        <div>
+          <Accessibility size={14} />
           <span>Deficiência cadastrada</span>
           <strong>{formatInteger(metrics.registeredDisability)}</strong>
         </div>
-        <div className="metric-card">
-          <MapPinned size={17} />
+        <div>
+          <MapPinned size={14} />
           <span>Zonas eleitorais</span>
           <strong>{metrics.zoneCount}</strong>
         </div>

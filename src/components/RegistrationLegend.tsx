@@ -11,6 +11,8 @@ type Props = {
   thresholds: number[];
   bandCounts: number[];
   zeroMunicipalityCount: number;
+  /** Municípios com pelo menos um cadastro: 0 significa recorte vazio. */
+  coveredMunicipalityCount: number;
   activeBands: AnalysisBand[];
   privacyThreshold: number;
   onToggleBand: (band: AnalysisBand) => void;
@@ -23,12 +25,31 @@ export function RegistrationLegend({
   thresholds,
   bandCounts,
   zeroMunicipalityCount,
+  coveredMunicipalityCount,
   activeBands,
   privacyThreshold,
   onToggleBand,
   onShowAllBands,
 }: Props) {
   const allBandsActive = activeBands.length === ALL_ANALYSIS_BANDS.length;
+
+  // Sem cadastro no recorte não existe escala: os quintis sairiam todos como
+  // "até 0". Declara o vazio e diz onde resolvê-lo.
+  if (coveredMunicipalityCount === 0) {
+    return (
+      <section className="electorate-legend" aria-label={`Legenda: ${metricLabel}`}>
+        <div className="legend-title">
+          <Users size={16} />
+          <span>{metricLabel}</span>
+        </div>
+        <p className="legend-empty">
+          Nenhum cadastro no recorte atual. Importe ou registre cadastros na
+          aba Cadastros para ver a distribuição no mapa.
+        </p>
+      </section>
+    );
+  }
+
   return (
     <section className="electorate-legend" aria-label={`Legenda: ${metricLabel}`}>
       <div className="legend-title">

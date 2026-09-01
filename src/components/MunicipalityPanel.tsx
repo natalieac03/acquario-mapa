@@ -226,19 +226,21 @@ type SidebarTabDefinition = {
   icon: typeof LayoutDashboard;
 };
 
-// Abas exibidas na fileira principal da barra do painel.
+// Duas fileiras de seis com hierarquia: a primeira concentra as abas de
+// análise (o dia a dia da leitura territorial), a segunda as de operação e
+// utilitário — o CSS trata a segunda fileira como secundária via nth-child,
+// então a ordem aqui É a hierarquia.
 const tabs: SidebarTabDefinition[] = [
   { id: "overview", label: "Resumo", icon: LayoutDashboard },
   { id: "analysis", label: "Análise", icon: BarChart3 },
   { id: "elections", label: "Eleições", icon: Vote },
   { id: "candidate", label: CANDIDATA.rotuloAba, icon: TrendingUp },
+  { id: "emendas", label: "Emendas", icon: Landmark },
+  { id: "spectrum", label: "Espectro", icon: Scale },
   { id: "registrations", label: "Cadastros", icon: UsersRound },
-  // Anúncios e Redes ficam junto de Cadastros: são as abas de operação.
+  { id: "polling", label: "Locais", icon: School },
   { id: "ads", label: "Anúncios", icon: BadgeDollarSign },
   { id: "social", label: "Redes", icon: Share2 },
-  { id: "spectrum", label: "Espectro", icon: Scale },
-  { id: "emendas", label: "Emendas", icon: Landmark },
-  { id: "polling", label: "Locais", icon: School },
   { id: "selection", label: "Seleção", icon: ScanLine },
   { id: "compare", label: "Comparar", icon: GitCompareArrows },
 ];

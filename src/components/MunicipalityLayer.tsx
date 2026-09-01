@@ -1714,6 +1714,7 @@ export function MunicipalityLayer() {
           thresholds={registrationModel.thresholds}
           bandCounts={registrationModel.bandCounts}
           zeroMunicipalityCount={registrationModel.allItems.filter((item) => item.band === null).length}
+          coveredMunicipalityCount={registrationModel.coveredMunicipalityCount}
           activeBands={registrationAnalysis.state.activeBands}
           privacyThreshold={registrationModel.privacyThreshold}
           onToggleBand={registrationAnalysis.toggleBand}
