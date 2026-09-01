@@ -326,6 +326,82 @@ def emendas_busca(
     )
 
 
+@router.get("/emendas/facetas", response_model=dict[str, Any])
+def emendas_facetas(
+    _context: Annotated[AuthContext, Depends(get_auth_context)],
+    warehouse: Annotated[TransferegovWarehouse, Depends(get_warehouse)],
+    q: str | None = Query(default=None, max_length=200),
+    ano_min: int | None = Query(default=None, ge=2000, le=2100),
+    ano_max: int | None = Query(default=None, ge=2000, le=2100),
+    ibge_code: str | None = Query(default=None, min_length=7, max_length=7),
+    parlamentar: str | None = Query(default=None, max_length=120),
+    partido: str | None = Query(default=None, max_length=40),
+    tipo_parlamentar: str | None = Query(default=None, max_length=40),
+    situacao_proposta: str | None = Query(default=None, max_length=200),
+    situacao_convenio: str | None = Query(default=None, max_length=200),
+    abrangencia: str | None = Query(default=None, max_length=40),
+    natureza: str | None = Query(default=None, max_length=40),
+    desembolso: Literal["com_desembolso", "sem_desembolso", "sem_convenio"] | None = None,
+    impositiva: bool | None = Query(default=None),
+    valor_min: float | None = Query(default=None, ge=0),
+    valor_max: float | None = Query(default=None, ge=0),
+) -> dict[str, Any]:
+    """Quantos resultados cada valor de cada eixo deixaria, no recorte atual.
+
+    Aceita exatamente os mesmos parâmetros de `/emendas/busca`, e é para ser
+    chamada com eles: é o que permite escolher um filtro sabendo o que ele
+    devolve, em vez de descobrir depois que zera o resultado.
+
+    Cada eixo é contado com todos os filtros MENOS o dele próprio — escolher
+    "PT" não pode zerar a contagem dos outros partidos, senão a lista deixa de
+    ser um mapa das opções e vira um beco sem saída.
+    """
+    return _safe_call(
+        lambda: warehouse.emendas_facetas(
+            q=q, ano_min=ano_min, ano_max=ano_max, ibge_code=ibge_code,
+            parlamentar=parlamentar, partido=partido,
+            tipo_parlamentar=tipo_parlamentar,
+            situacao_proposta=situacao_proposta,
+            situacao_convenio=situacao_convenio, abrangencia=abrangencia,
+            natureza=natureza, desembolso=desembolso, impositiva=impositiva,
+            valor_min=valor_min, valor_max=valor_max,
+        )
+    )
+
+
+@router.get("/emendas/parlamentares/panorama", response_model=dict[str, Any])
+def emendas_panorama_parlamentar(
+    _context: Annotated[AuthContext, Depends(get_auth_context)],
+    warehouse: Annotated[TransferegovWarehouse, Depends(get_warehouse)],
+    parlamentar: str = Query(min_length=1, max_length=120),
+    ano_min: int | None = Query(default=None, ge=2000, le=2100),
+    ano_max: int | None = Query(default=None, ge=2000, le=2100),
+) -> dict[str, Any]:
+    """Tudo o que o warehouse sabe sobre as emendas de UM autor, numa resposta.
+
+    Uma rota só porque os números se conferem uns contra os outros: o funil
+    fecha com o total, a soma dos municípios fecha com o funil, e a série por
+    ano também. Sete requisições independentes divergiriam no dia em que uma
+    delas mudasse de janela sem as outras.
+
+    A resposta DECLARA os dois critérios de que os percentuais dependem: a
+    regra de rateio (`taxas.criterio_rateio`) e o recorte da taxa municipal
+    (`recorte_municipal.criterio`), com o que ficou de fora dela listado em
+    `recorte_municipal.fora_do_recorte`.
+    """
+    resultado = _safe_call(
+        lambda: warehouse.emendas_panorama_parlamentar(
+            parlamentar=parlamentar, ano_min=ano_min, ano_max=ano_max
+        )
+    )
+    if resultado is None:
+        raise HTTPException(
+            status_code=404,
+            detail="Nenhuma emenda deste autor no período consultado.",
+        )
+    return resultado
+
+
 @router.get("/emendas/{chave_emenda}", response_model=dict[str, Any])
 def emenda_detalhe(
     chave_emenda: str,

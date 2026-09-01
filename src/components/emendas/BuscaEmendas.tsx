@@ -14,6 +14,7 @@ import {
   useBuscaEmendas,
   useDetalheEmenda,
   useExportacaoDaBusca,
+  useFacetasDeEmendas,
   type OrdenacaoBusca,
 } from "../../hooks/useBuscaEmendas";
 import { JANELAS } from "../../hooks/useEmendas";
@@ -21,23 +22,30 @@ import { downloadTextFile } from "../../utils/browser";
 import {
   COLUNAS_BUSCA,
   FILTROS_VAZIOS,
+  type EixoDeFaceta,
   type EmendaCandidata,
-  type EstadoDesembolso,
+  type FiltroAtivo,
   type FiltrosBusca,
   type LinhaEmenda,
+  type ValorDeFaceta,
+  CASOU_POR_ROTULO,
+  campoDominante,
   csvDaBusca,
   explicacaoDoRateio,
-  filtrosAtivos,
+  filtrosAtivosDetalhados,
   leituraDoDesembolso,
   marcaDoRateio,
   moeda,
   nomeDoArquivoCsv,
   paraNumero,
   planoDeExportacao,
+  removerFiltro,
   rotuloAutor,
+  rotuloDeValor,
   rotuloNumeroEmenda,
   rotuloPartido,
 } from "../../utils/emendasBusca";
+import { contar } from "../../utils/emendasPanorama";
 
 /**
  * Busca de emendas — a única tela da aba que desce ao GRÃO.
@@ -69,42 +77,6 @@ type Props = {
   municipioNome?: string | null;
 };
 
-const ESTADOS_DESEMBOLSO: { id: EstadoDesembolso; rotulo: string }[] = [
-  { id: "com_desembolso", rotulo: "Com desembolso" },
-  { id: "sem_desembolso", rotulo: "Convênio sem desembolso" },
-  { id: "sem_convenio", rotulo: "Sem convênio" },
-];
-
-const TIPOS_PARLAMENTAR = [
-  "INDIVIDUAL",
-  "BANCADA",
-  "COMISSAO",
-  "RELATOR GERAL",
-  "SEM TIPO",
-];
-
-const ABRANGENCIAS = [
-  { id: "municipal", rotulo: "Municipal" },
-  { id: "estadual", rotulo: "Estadual" },
-  { id: "regional", rotulo: "Regional" },
-  { id: "sede_municipal", rotulo: "Entidade sediada no município" },
-  { id: "em_revisao", rotulo: "Em revisão" },
-];
-
-/**
- * Faixas de valor destinado. Os cortes seguem a distribuição real do RS —
- * 15.030 das 18.706 emendas caem entre 100 e 500 mil —, então uma faixa
- * "acima de 1 milhão" isola de fato as grandes em vez de devolver metade da
- * base.
- */
-const FAIXAS_DE_VALOR = [
-  { id: "ate-100k", rotulo: "Até R$ 100 mil", min: null, max: 100000 },
-  { id: "100k-500k", rotulo: "R$ 100 a 500 mil", min: 100000, max: 500000 },
-  { id: "500k-1mi", rotulo: "R$ 500 mil a 1 mi", min: 500000, max: 1000000 },
-  { id: "1mi-5mi", rotulo: "R$ 1 a 5 mi", min: 1000000, max: 5000000 },
-  { id: "acima-5mi", rotulo: "Acima de R$ 5 mi", min: 5000000, max: null },
-] as const;
-
 export function BuscaEmendas({ filtroInicial, municipioNome }: Props) {
   const [filtros, setFiltros] = useState<FiltrosBusca>(() => ({
     ...FILTROS_VAZIOS,
@@ -117,7 +89,9 @@ export function BuscaEmendas({ filtroInicial, municipioNome }: Props) {
   const [pagina, setPagina] = useState(0);
   const [chaveAberta, setChaveAberta] = useState<string | null>(null);
   const [filtrosVisiveis, setFiltrosVisiveis] = useState(
-    () => filtrosAtivos({ ...FILTROS_VAZIOS, ...filtroInicial }) > 0,
+    // Abre já com o painel à vista quando a busca nasce filtrada (vindo da
+    // aba ou da guia): filtro invisível é pior que nenhum.
+    () => filtrosAtivosDetalhados({ ...FILTROS_VAZIOS, ...filtroInicial }).length > 0,
   );
 
   const { carregando, erro, resposta } = useBuscaEmendas(
@@ -125,6 +99,9 @@ export function BuscaEmendas({ filtroInicial, municipioNome }: Props) {
     ordenacao,
     pagina,
   );
+  // As facetas só são pedidas com o painel aberto: elas custam uma passada
+  // por eixo, e quem nunca abre os filtros não deveria pagar por isso.
+  const { facetas } = useFacetasDeEmendas(filtros, filtrosVisiveis);
   const exportacao = useExportacaoDaBusca();
 
   // Trocar filtro ou ordenação volta para a primeira página: manter o
@@ -148,7 +125,17 @@ export function BuscaEmendas({ filtroInicial, municipioNome }: Props) {
   const teto = resposta?.teto_exportacao ?? 0;
   const ultimaPagina = Math.max(0, Math.ceil(total / TAMANHO_DA_PAGINA) - 1);
   const plano = useMemo(() => planoDeExportacao(total, teto), [total, teto]);
-  const quantosFiltros = filtrosAtivos(filtros);
+  // O crachá conta o que o PAINEL controla (as fichas removíveis). O termo
+  // digitado e o escopo "Só {candidatura}" ficam de fora: cada um já tem seu
+  // próprio indicador na tela, e um "Filtros 1" sem ficha nenhuma abaixo
+  // parecia um contador quebrado.
+  const quantosFiltros = filtrosAtivosDetalhados(filtros).length;
+  // Os cortes das faixas vêm do motor, não de uma cópia aqui: a contagem que
+  // a faceta promete e o filtro que a tela aplica têm de ser os mesmos.
+  const faixasDeValor = useMemo(
+    () => facetas?.eixos.find((eixo) => eixo.eixo === "valor")?.valores ?? [],
+    [facetas],
+  );
 
   const exportar = useCallback(async () => {
     if (!resposta || plano.situacao !== "cabe") return;
@@ -242,18 +229,30 @@ export function BuscaEmendas({ filtroInicial, municipioNome }: Props) {
         ))}
       </div>
 
+      {/*
+        As fichas ficam FORA do painel: elas dizem o que está filtrando agora,
+        e precisam continuar visíveis depois de fechar os filtros — senão o
+        resultado some pela metade sem nada na tela explicando por quê.
+      */}
+      <FichasDeFiltro
+        filtros={filtros}
+        faixas={faixasDeValor}
+        municipioNome={municipioNome}
+        aoRemover={(campo) => trocarFiltro(removerFiltro(campo))}
+        aoLimparTudo={() =>
+          trocarFiltro({
+            ...FILTROS_VAZIOS,
+            q: filtros.q,
+            anoMin: filtros.anoMin,
+          })
+        }
+      />
+
       {filtrosVisiveis && (
-        <FiltrosDaBusca
+        <PainelDeFiltros
           filtros={filtros}
-          municipioNome={municipioNome}
+          facetas={facetas?.eixos ?? []}
           aoTrocar={trocarFiltro}
-          aoLimpar={() =>
-            trocarFiltro({
-              ...FILTROS_VAZIOS,
-              q: filtros.q,
-              anoMin: filtros.anoMin,
-            })
-          }
         />
       )}
 
@@ -315,6 +314,9 @@ export function BuscaEmendas({ filtroInicial, municipioNome }: Props) {
                   <LinhaDaBusca
                     key={linha.registro_id}
                     linha={linha}
+                    leituraDominante={campoDominante(
+                      resposta.termo.interpretacoes,
+                    )}
                     aberta={chaveAberta === linha.chave_emenda}
                     aoAbrir={() =>
                       setChaveAberta((atual) =>
@@ -451,27 +453,26 @@ function ResumoDaBusca({
       </p>
       {termo.texto && termo.interpretacoes.length > 0 && (
         <p className="emendas-busca__leitura">
-          {termo.texto_livre ? (
+          {/*
+            As leituras saem POR CAMPO com a contagem de cada um, no texto
+            livre inclusive. O caso que exige isso: "pimenta" casa 402
+            registros pelo parlamentar e 1 pelo objeto da proposta (uma ponte
+            sobre um arroio homônimo, de outro autor) — resumido a "procurado
+            como texto", o total se confundia com o número da candidatura.
+          */}
+          {termo.texto_livre ? "Procurado como texto — casou " : "Lido como "}
+          {termo.interpretacoes.map((item, indice) => (
+            <span key={item.campo}>
+              {indice > 0 &&
+                (indice === termo.interpretacoes.length - 1 ? " e " : ", ")}
+              <strong>{item.rotulo}</strong> ({NUMERO.format(item.total)})
+            </span>
+          ))}
+          {termo.interpretacoes.length > 1 && (
             <>
-              Procurado como <strong>texto</strong> em município, proponente,
-              parlamentar e objeto da proposta.
-            </>
-          ) : (
-            <>
-              Lido como{" "}
-              {termo.interpretacoes.map((item, indice) => (
-                <span key={item.campo}>
-                  {indice > 0 && " e "}
-                  <strong>{item.rotulo}</strong> ({NUMERO.format(item.total)})
-                </span>
-              ))}
-              {termo.interpretacoes.length > 1 && (
-                <>
-                  {" "}
-                  — as duas leituras casam com este número, então as duas
-                  aparecem, marcadas na coluna Emenda.
-                </>
-              )}
+              {" "}
+              — leituras diferentes do mesmo termo; as linhas das leituras
+              menores saem etiquetadas na coluna Emenda.
             </>
           )}
         </p>
@@ -539,10 +540,13 @@ function EscolhaDeCandidatas({
 
 function LinhaDaBusca({
   linha,
+  leituraDominante,
   aberta,
   aoAbrir,
 }: {
   linha: LinhaEmenda;
+  /** A leitura de maior contagem do resultado, quando houve mais de uma. */
+  leituraDominante: string | null;
   aberta: boolean;
   aoAbrir: () => void;
 }) {
@@ -550,6 +554,14 @@ function LinhaDaBusca({
   const marca = marcaDoRateio(linha);
   const semNumero = rotuloNumeroEmenda(linha) === "sem número informado";
   const semAutor = !linha.nome_parlamentar?.trim();
+  // Etiqueta as linhas que só entraram por uma leitura MENOR do termo: são as
+  // que surpreendem (a ponte no objeto da proposta, o número de convênio que
+  // coincide com um id). Etiquetar também as centenas da leitura principal
+  // seria ruído repetido em toda linha.
+  const leiturasMenores =
+    leituraDominante && !linha.casou_por.includes(leituraDominante)
+      ? linha.casou_por.filter((campo) => campo !== leituraDominante)
+      : [];
   return (
     <tr className={aberta ? "is-aberta" : ""}>
       <td>
@@ -564,18 +576,13 @@ function LinhaDaBusca({
             {rotuloNumeroEmenda(linha)}
           </span>
         </button>
-        {/* Por qual leitura do termo esta linha entrou — só aparece quando
-            houve mais de uma leitura possível. */}
-        {linha.casou_por.length > 0 &&
-          linha.casou_por.some(
-            (campo) => campo === "id_proposta" || campo === "numero_convenio",
-          ) && (
-            <small className="emendas-busca__casou">
-              {linha.casou_por.includes("id_proposta")
-                ? "por código da proposta"
-                : "por número do convênio"}
-            </small>
-          )}
+        {leiturasMenores.length > 0 && (
+          <small className="emendas-busca__casou">
+            {leiturasMenores
+              .map((campo) => CASOU_POR_ROTULO[campo] ?? campo)
+              .join(", ")}
+          </small>
+        )}
       </td>
       <td>{linha.ano_emenda ?? "—"}</td>
       <td>
@@ -613,125 +620,285 @@ function LinhaDaBusca({
   );
 }
 
-function FiltrosDaBusca({
+/**
+ * Fichas dos filtros ativos: o que está recortando o resultado, agora.
+ *
+ * Existem porque um filtro invisível é pior que nenhum. Fechado o painel, a
+ * lista continua recortada, e sem as fichas a única pista seria o número de
+ * resultados ter caído — que se confunde com "não achei nada". Cada ficha
+ * remove só o seu eixo; "limpar" some quando não há o que limpar.
+ */
+function FichasDeFiltro({
   filtros,
+  faixas,
   municipioNome,
-  aoTrocar,
-  aoLimpar,
+  aoRemover,
+  aoLimparTudo,
 }: {
   filtros: FiltrosBusca;
+  faixas: ValorDeFaceta[];
   municipioNome?: string | null;
-  aoTrocar: (mudanca: Partial<FiltrosBusca>) => void;
-  aoLimpar: () => void;
+  aoRemover: (campo: FiltroAtivo["campo"]) => void;
+  aoLimparTudo: () => void;
 }) {
-  const faixaAtual =
-    FAIXAS_DE_VALOR.find(
-      (faixa) =>
-        faixa.min === filtros.valorMin && faixa.max === filtros.valorMax,
-    )?.id ?? "";
+  const ativos = filtrosAtivosDetalhados(filtros, faixas);
+  if (ativos.length === 0) return null;
+  return (
+    <div className="emendas-busca__fichas" role="group" aria-label="Filtros ativos">
+      {ativos.map((ficha) => (
+        <button
+          key={`${ficha.eixo}-${ficha.rotuloValor}`}
+          type="button"
+          onClick={() => aoRemover(ficha.campo)}
+          title={`Remover filtro de ${ficha.rotuloEixo.toLowerCase()}`}
+        >
+          <span className="emendas-busca__ficha-eixo">{ficha.rotuloEixo}</span>
+          <span>
+            {/* O código IBGE não diz nada a ninguém: quando o mapa sabe o
+                nome do município, é o nome que aparece na ficha. */}
+            {ficha.campo === "ibgeCode" && municipioNome
+              ? municipioNome
+              : ficha.rotuloValor}
+          </span>
+          <X size={11} aria-hidden />
+        </button>
+      ))}
+      {ativos.length > 1 && (
+        <button
+          type="button"
+          className="emendas-busca__ficha-limpar"
+          onClick={aoLimparTudo}
+        >
+          Limpar filtros
+        </button>
+      )}
+    </div>
+  );
+}
+
+/**
+ * Painel de filtros, com a contagem de cada opção ao lado dela.
+ *
+ * Duas formas para dois tamanhos de eixo, e não uma fileira de dropdowns
+ * iguais:
+ *
+ * - **Poucos valores** (desembolso 3, tipo de autoria 5, abrangência 5, faixa
+ *   5) viram fichas clicáveis, todas visíveis ao mesmo tempo. É o formato que
+ *   deixa comparar as opções antes de escolher — e é o que impede os três
+ *   estados de desembolso de virarem um "só com desembolso" binário, que
+ *   apagaria a diferença entre "não há convênio" e "convênio parado".
+ * - **Dezenas de valores** (partido 26, situação da proposta 13, do convênio
+ *   19, natureza 9) viram lista com busca própria, rolável, ordenada por
+ *   quantidade.
+ *
+ * Município (497) e proponente (1.181) não estão aqui de propósito: uma lista
+ * desse tamanho não é filtro, é um segundo resultado. Esses dois se alcançam
+ * pela caixa de busca, que os reconhece pelo nome ou pelo código.
+ *
+ * Toda contagem vem da faceta, que conta cada eixo com todos os filtros MENOS
+ * o dele — escolher "PT" não zera a contagem dos outros partidos.
+ */
+function PainelDeFiltros({
+  filtros,
+  facetas,
+  aoTrocar,
+}: {
+  filtros: FiltrosBusca;
+  facetas: EixoDeFaceta[];
+  aoTrocar: (mudanca: Partial<FiltrosBusca>) => void;
+}) {
+  const porEixo = new Map(facetas.map((eixo) => [eixo.eixo, eixo]));
+
+  /** Eixo escolhido por ficha: poucos valores, todos à vista. */
+  const emFichas = (eixo: string, campo: keyof FiltrosBusca) => {
+    const faceta = porEixo.get(eixo);
+    if (!faceta || faceta.valores.length === 0) return null;
+    const atual = filtros[campo];
+    return (
+      <fieldset key={eixo} className="emendas-busca__eixo">
+        <legend>{faceta.rotulo}</legend>
+        <div className="emendas-busca__opcoes">
+          {faceta.valores.map((item) => {
+            const escolhido = atual === item.valor;
+            return (
+              <button
+                key={item.valor || "(vazio)"}
+                type="button"
+                className={escolhido ? "is-active" : ""}
+                aria-pressed={escolhido}
+                // Clicar no que já está escolhido remove: é como se desfaz
+                // sem procurar a ficha lá em cima.
+                onClick={() =>
+                  aoTrocar({ [campo]: escolhido ? null : item.valor } as Partial<FiltrosBusca>)
+                }
+              >
+                {rotuloDeValor(eixo, item.valor, item.rotulo)}
+                <small>{NUMERO.format(item.registros)}</small>
+              </button>
+            );
+          })}
+        </div>
+      </fieldset>
+    );
+  };
+
   return (
     <div className="emendas-busca__filtros">
-      <label>
-        Desembolso
-        <select
-          value={filtros.desembolso ?? ""}
-          onChange={(evento) =>
-            aoTrocar({
-              desembolso: (evento.target.value || null) as EstadoDesembolso | null,
-            })
-          }
-        >
-          <option value="">Qualquer</option>
-          {ESTADOS_DESEMBOLSO.map((item) => (
-            <option key={item.id} value={item.id}>
-              {item.rotulo}
-            </option>
-          ))}
-        </select>
-      </label>
-
-      <label>
-        Faixa de valor destinado
-        <select
-          value={faixaAtual}
-          onChange={(evento) => {
-            const faixa = FAIXAS_DE_VALOR.find(
-              (item) => item.id === evento.target.value,
-            );
-            aoTrocar({
-              valorMin: faixa?.min ?? null,
-              valorMax: faixa?.max ?? null,
-            });
-          }}
-        >
-          <option value="">Qualquer</option>
-          {FAIXAS_DE_VALOR.map((faixa) => (
-            <option key={faixa.id} value={faixa.id}>
-              {faixa.rotulo}
-            </option>
-          ))}
-        </select>
-      </label>
-
-      <label>
-        Tipo de autoria
-        <select
-          value={filtros.tipoParlamentar ?? ""}
-          onChange={(evento) =>
-            aoTrocar({ tipoParlamentar: evento.target.value || null })
-          }
-        >
-          <option value="">Qualquer</option>
-          {TIPOS_PARLAMENTAR.map((tipo) => (
-            <option key={tipo} value={tipo}>
-              {tipo}
-            </option>
-          ))}
-        </select>
-      </label>
-
-      <label>
-        Abrangência do proponente
-        <select
-          value={filtros.abrangencia ?? ""}
-          onChange={(evento) =>
-            aoTrocar({ abrangencia: evento.target.value || null })
-          }
-        >
-          <option value="">Qualquer</option>
-          {ABRANGENCIAS.map((item) => (
-            <option key={item.id} value={item.id}>
-              {item.rotulo}
-            </option>
-          ))}
-        </select>
-      </label>
-
-      <label>
-        Partido
-        <input
-          type="text"
-          value={filtros.partido ?? ""}
-          placeholder="PT, PP, PDT…"
-          onChange={(evento) =>
-            aoTrocar({ partido: evento.target.value.trim() || null })
-          }
-        />
-      </label>
-
-      {filtros.ibgeCode && (
-        <p className="emendas-busca__recorte-ativo">
-          Recortado por {municipioNome ?? `município ${filtros.ibgeCode}`}
-          <button type="button" onClick={() => aoTrocar({ ibgeCode: null })}>
-            <X size={12} aria-hidden /> remover
-          </button>
+      {emFichas("desembolso", "desembolso")}
+      {emFichas("tipo_parlamentar", "tipoParlamentar")}
+      {emFichas("abrangencia", "abrangencia")}
+      <FaixaDeValor
+        faceta={porEixo.get("valor")}
+        filtros={filtros}
+        aoTrocar={aoTrocar}
+      />
+      <ListaDeFiltro
+        faceta={porEixo.get("partido")}
+        valorAtual={filtros.partido}
+        aoEscolher={(valor) => aoTrocar({ partido: valor })}
+      />
+      <ListaDeFiltro
+        faceta={porEixo.get("natureza")}
+        valorAtual={filtros.natureza}
+        aoEscolher={(valor) => aoTrocar({ natureza: valor })}
+      />
+      <ListaDeFiltro
+        faceta={porEixo.get("situacao_proposta")}
+        valorAtual={filtros.situacaoProposta}
+        aoEscolher={(valor) => aoTrocar({ situacaoProposta: valor })}
+      />
+      <ListaDeFiltro
+        faceta={porEixo.get("situacao_convenio")}
+        valorAtual={filtros.situacaoConvenio}
+        aoEscolher={(valor) => aoTrocar({ situacaoConvenio: valor })}
+      />
+      {facetas.length === 0 && (
+        <p className="emendas-busca__sem-faceta">
+          As contagens por filtro não puderam ser carregadas. Os filtros
+          continuam funcionando — só não mostram quantos resultados deixariam.
         </p>
       )}
-
-      <button type="button" className="emendas-busca__limpar-filtros" onClick={aoLimpar}>
-        Limpar filtros
-      </button>
     </div>
+  );
+}
+
+/**
+ * Faixa de valor. Fichas, como os outros eixos pequenos, mas os limites vêm
+ * da faceta e voltam como filtro sem a tela conhecê-los: assim a contagem que
+ * ela promete e o recorte que ela aplica não têm como divergir.
+ */
+function FaixaDeValor({
+  faceta,
+  filtros,
+  aoTrocar,
+}: {
+  faceta?: EixoDeFaceta;
+  filtros: FiltrosBusca;
+  aoTrocar: (mudanca: Partial<FiltrosBusca>) => void;
+}) {
+  if (!faceta) return null;
+  return (
+    <fieldset className="emendas-busca__eixo">
+      <legend>{faceta.rotulo}</legend>
+      <div className="emendas-busca__opcoes">
+        {faceta.valores.map((item) => {
+          const escolhido =
+            (item.valor_min ?? null) === filtros.valorMin &&
+            (item.valor_max ?? null) === filtros.valorMax &&
+            (filtros.valorMin !== null || filtros.valorMax !== null);
+          return (
+            <button
+              key={item.valor}
+              type="button"
+              className={escolhido ? "is-active" : ""}
+              aria-pressed={escolhido}
+              onClick={() =>
+                aoTrocar(
+                  escolhido
+                    ? { valorMin: null, valorMax: null }
+                    : {
+                        valorMin: item.valor_min ?? null,
+                        valorMax: item.valor_max ?? null,
+                      },
+                )
+              }
+            >
+              {item.rotulo ?? item.valor}
+              <small>{NUMERO.format(item.registros)}</small>
+            </button>
+          );
+        })}
+      </div>
+    </fieldset>
+  );
+}
+
+/**
+ * Eixo com dezenas de valores: lista rolável com busca própria.
+ *
+ * A busca interna existe porque 19 situações de convênio com nomes de seis
+ * palavras não se percorrem de olho. A ordem é por quantidade, não
+ * alfabética: quem filtra por situação quer primeiro as que têm volume.
+ */
+function ListaDeFiltro({
+  faceta,
+  valorAtual,
+  aoEscolher,
+}: {
+  faceta?: EixoDeFaceta;
+  valorAtual: string | null;
+  aoEscolher: (valor: string | null) => void;
+}) {
+  const [procura, setProcura] = useState("");
+  if (!faceta || faceta.valores.length === 0) return null;
+  const normalizar = (texto: string) =>
+    texto
+      .normalize("NFD")
+      .replace(/[\u0300-\u036f]/g, "")
+      .toLowerCase();
+  const alvo = normalizar(procura.trim());
+  const visiveis = faceta.valores.filter(
+    (item) =>
+      !alvo ||
+      normalizar(rotuloDeValor(faceta.eixo, item.valor, item.rotulo)).includes(alvo),
+  );
+  return (
+    <fieldset className="emendas-busca__eixo emendas-busca__eixo--lista">
+      <legend>{faceta.rotulo}</legend>
+      {faceta.valores.length > 8 && (
+        <input
+          type="search"
+          className="emendas-busca__procura-eixo"
+          value={procura}
+          placeholder={`Procurar em ${faceta.valores.length} valores…`}
+          aria-label={`Procurar em ${faceta.rotulo}`}
+          onChange={(evento) => setProcura(evento.target.value)}
+        />
+      )}
+      <ul>
+        {visiveis.map((item) => {
+          const escolhido = valorAtual === item.valor;
+          return (
+            <li key={item.valor || "(vazio)"}>
+              <button
+                type="button"
+                className={escolhido ? "is-active" : ""}
+                aria-pressed={escolhido}
+                onClick={() => aoEscolher(escolhido ? null : item.valor)}
+              >
+                <span>{rotuloDeValor(faceta.eixo, item.valor, item.rotulo)}</span>
+                <small>{NUMERO.format(item.registros)}</small>
+              </button>
+            </li>
+          );
+        })}
+        {visiveis.length === 0 && (
+          <li className="emendas-busca__eixo-vazio">
+            Nenhum valor com “{procura}”.
+          </li>
+        )}
+      </ul>
+    </fieldset>
   );
 }
 
@@ -842,8 +1009,8 @@ function DetalheDaEmenda({
             <div>
               <dt>Alcance</dt>
               <dd>
-                {NUMERO.format(detalhe.quantidade_propostas)} propostas ·{" "}
-                {NUMERO.format(detalhe.quantidade_municipios)} municípios
+                {contar(detalhe.quantidade_propostas, "proposta", "propostas")} ·{" "}
+                {contar(detalhe.quantidade_municipios, "município", "municípios")}
               </dd>
             </div>
           </dl>

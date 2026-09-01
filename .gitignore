@@ -24,3 +24,6 @@ backend/acqr_dev.db
 # Vai apenas para dentro da imagem Docker, no build local (ver backend/Dockerfile).
 backend/data/warehouse/
 dist/
+
+# Ambiente local do frontend (chave do Google Maps — nunca commitar)
+.env.local

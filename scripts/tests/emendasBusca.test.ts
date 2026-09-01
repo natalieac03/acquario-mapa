@@ -1,14 +1,15 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import {
+  CASOU_POR_ROTULO,
   COLUNAS_BUSCA,
+  campoDominante,
   FILTROS_VAZIOS,
   TEXTO_DESEMBOLSO,
   type FiltrosBusca,
   type LinhaEmenda,
   csvDaBusca,
   explicacaoDoRateio,
-  filtrosAtivos,
   leituraDoDesembolso,
   marcaDoRateio,
   moeda,
@@ -247,17 +248,6 @@ test("filtro numérico com zero continua entrando na query", () => {
   assert.match(query, /valor_min=0/);
 });
 
-test("filtrosAtivos conta o que o usuário escolheu, sem a janela temporal", () => {
-  // A janela sempre tem valor; contá-la faria o crachá de filtros nascer com
-  // "1" e o botão "Limpar filtros" parecer quebrado.
-  assert.equal(filtrosAtivos(FILTROS_VAZIOS), 0);
-  assert.equal(filtrosAtivos({ ...FILTROS_VAZIOS, anoMin: 2023 }), 0);
-  assert.equal(
-    filtrosAtivos({ ...FILTROS_VAZIOS, partido: "PT", desembolso: "com_desembolso" }),
-    2,
-  );
-});
-
 test("toda coluna ordenável aponta para uma chave que o backend aceita", () => {
   // Espelha EMENDA_BUSCA_SORTS. Uma chave inventada aqui vira 422 no clique.
   const aceitas = new Set([
@@ -413,4 +403,29 @@ test("o nome do arquivo distingue o recorte da candidatura do estadual", () => {
 
   assert.equal(estadual, "emendas-estado-20260901.csv");
   assert.equal(daCandidatura, "emendas-paulo-pimenta-20260901.csv");
+});
+
+
+test("a leitura dominante é a de maior contagem, e só existe com mais de uma", () => {
+  // É ela que decide quais linhas ganham etiqueta: as 402 do parlamentar
+  // ficam limpas, e a 1 do objeto da proposta (a ponte sobre o arroio
+  // homônimo) sai marcada — sem a etiqueta, ela passa por emenda da
+  // candidatura.
+  assert.equal(
+    campoDominante([
+      { campo: "nome_parlamentar", rotulo: "Parlamentar", total: 402 },
+      { campo: "objeto_proposta", rotulo: "Objeto da proposta", total: 1 },
+    ]),
+    "nome_parlamentar",
+  );
+  // Uma leitura só não tem "dominante": etiquetar tudo seria ruído.
+  assert.equal(
+    campoDominante([{ campo: "numero_emenda", rotulo: "Número da emenda", total: 116 }]),
+    null,
+  );
+  assert.equal(campoDominante([]), null);
+  // Todo campo que o motor pode devolver tem rótulo curto para a etiqueta.
+  for (const campo of ["objeto_proposta", "id_proposta", "numero_convenio", "municipio_proponente"]) {
+    assert.ok(CASOU_POR_ROTULO[campo], campo);
+  }
 });

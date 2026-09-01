@@ -531,8 +531,12 @@ def test_texto_livre_ignora_acento(warehouse):
     assert resultado["total"] == 1
     assert resultado["items"][0]["municipio_proponente"] == "TRÊS PASSOS"
     assert resultado["termo"]["texto_livre"] is True
+    # As leituras vêm por CAMPO, não como um "texto livre" anônimo: aqui o
+    # termo casa tanto o nome do município quanto o do proponente
+    # ("MUNICIPIO DE TRES PASSOS"), e a tela mostra as duas.
     assert resultado["termo"]["interpretacoes"] == [
-        {"campo": "texto", "rotulo": "Texto livre", "total": 1}
+        {"campo": "municipio_proponente", "rotulo": "Município", "total": 1},
+        {"campo": "nome_proponente", "rotulo": "Proponente", "total": 1},
     ]
     # E com acento também, para o mesmo resultado.
     assert warehouse.emendas_busca(q="TRÊS PASSOS", ano_min=2010)["total"] == 1
@@ -795,3 +799,245 @@ def test_rotas_de_nome_fixo_nao_sao_engolidas_pelo_detalhe(tmp_path: Path):
     assert cliente.get("/api/v1/transferegov/emendas/busca").status_code == 200
     # E o contraprova: um segmento que NÃO é rota de nome fixo cai no detalhe.
     assert cliente.get("/api/v1/transferegov/emendas/inexistente").status_code == 404
+
+
+# --------------------------------------------------------------------------
+# Termo que não casa nada: nunca some da consulta
+# --------------------------------------------------------------------------
+
+
+def test_termo_sem_casamento_nao_desaparece_da_consulta(warehouse):
+    """Regressão do bug mais perigoso desta rota.
+
+    `20230001` casa duas emendas, as duas do PT. Com o filtro de partido em
+    outro valor, NENHUMA leitura do termo casa — e a versão anterior
+    simplesmente omitia a cláusula do termo, devolvendo o recorte inteiro do
+    partido como se a busca tivesse encontrado aquilo. Zero resultados é a
+    resposta certa; a lista do partido inteiro é uma mentira silenciosa.
+    """
+    sem_termo = warehouse.emendas_busca(ano_min=2010, partido="SEM PARTIDO ATRIBUIVEL")
+    assert sem_termo["total"] == 1
+
+    com_termo = warehouse.emendas_busca(
+        q="20230001", ano_min=2010, partido="SEM PARTIDO ATRIBUIVEL"
+    )
+    assert com_termo["total"] == 0
+    assert com_termo["termo"]["interpretacoes"] == []
+
+
+def test_texto_livre_declara_o_campo_que_casou(warehouse):
+    """Cada campo de texto é uma leitura própria, com contagem própria.
+
+    O caso real: procurar "pimenta" no RS devolve 403 registros — 402 pelo
+    nome do parlamentar e 1 pelo objeto de uma proposta (uma ponte sobre o
+    arroio Pimenta, de outro autor). Com um OR anônimo, o 403 se confundia
+    com os 402 da candidatura. Separado por campo, a diferença fica à vista.
+    """
+    resultado = warehouse.emendas_busca(q="ijui", ano_min=2010)
+
+    campos = {item["campo"]: item["total"] for item in resultado["termo"]["interpretacoes"]}
+    assert campos == {"municipio_proponente": 2, "nome_proponente": 2}
+    assert resultado["termo"]["texto_livre"] is True
+    # E a linha diz por onde entrou.
+    for item in resultado["items"]:
+        assert set(item["casou_por"]) == {"municipio_proponente", "nome_proponente"}
+
+
+# --------------------------------------------------------------------------
+# Facetas
+# --------------------------------------------------------------------------
+
+
+def test_faceta_conta_cada_eixo_sem_o_proprio_filtro(warehouse):
+    """Escolher um valor não pode zerar a contagem dos outros do mesmo eixo.
+
+    É o que separa uma faceta de um beco sem saída: com "PT" escolhido, a
+    contagem dos demais partidos tem de continuar mostrando o que eles
+    devolveriam SE o usuário trocasse — senão a lista vira uma confirmação da
+    escolha já feita.
+    """
+    livre = warehouse.emendas_facetas(ano_min=2010)
+    com_partido = warehouse.emendas_facetas(ano_min=2010, partido="PT")
+
+    def eixo(facetas, nome):
+        return next(item for item in facetas["eixos"] if item["eixo"] == nome)
+
+    # O eixo do próprio filtro continua íntegro.
+    assert eixo(livre, "partido")["valores"] == eixo(com_partido, "partido")["valores"]
+    # E os OUTROS eixos, sim, respondem ao filtro.
+    assert (
+        eixo(com_partido, "desembolso")["valores"][0]["registros"]
+        < eixo(livre, "desembolso")["valores"][0]["registros"]
+    )
+
+
+def test_faixas_de_valor_sao_disjuntas(warehouse):
+    """As bandas não podem se sobrepor nas bordas.
+
+    Com bandas fechadas nos dois lados (`<= 100000` e `>= 100000`), uma emenda
+    de exatamente R$ 100.000,00 contava nas duas e a soma das contagens
+    passava do total — o usuário via faixas somando mais emendas do que
+    existem.
+    """
+    facetas = warehouse.emendas_facetas(ano_min=2010)
+    faixas = next(item for item in facetas["eixos"] if item["eixo"] == "valor")
+    total = warehouse.emendas_busca(ano_min=2010)["total"]
+
+    assert sum(item["registros"] for item in faixas["valores"]) == total
+    # E cada faixa devolve como filtro exatamente o que prometeu contar.
+    for item in faixas["valores"]:
+        aplicada = warehouse.emendas_busca(
+            ano_min=2010, valor_min=item["valor_min"], valor_max=item["valor_max"]
+        )
+        assert aplicada["total"] == item["registros"], item["valor"]
+
+
+def test_faceta_respeita_o_termo(warehouse):
+    """A contagem é sobre o recorte de verdade, termo incluído."""
+    facetas = warehouse.emendas_facetas(q="20230001", ano_min=2010)
+    desembolso = next(item for item in facetas["eixos"] if item["eixo"] == "desembolso")
+
+    assert sum(item["registros"] for item in desembolso["valores"]) == 2
+
+
+def test_faceta_nao_lista_municipio_nem_proponente(warehouse):
+    """497 municípios e 1.181 proponentes não são filtro, são outro resultado.
+
+    Esses dois se alcançam pela caixa de busca. Listá-los aqui encheria o
+    painel com uma rolagem infinita que ninguém percorre.
+    """
+    eixos = {item["eixo"] for item in warehouse.emendas_facetas(ano_min=2010)["eixos"]}
+
+    assert "municipio" not in eixos
+    assert "proponente" not in eixos
+    assert {"desembolso", "partido", "valor", "ano"} <= eixos
+
+
+def test_filtro_por_natureza_do_proponente(warehouse):
+    assert warehouse.emendas_busca(ano_min=2010, natureza="publico_municipal")["total"] == 7
+    assert warehouse.emendas_busca(ano_min=2010, natureza="privado_filantropico")["total"] == 1
+
+
+# --------------------------------------------------------------------------
+# Panorama da candidatura
+# --------------------------------------------------------------------------
+
+
+def test_panorama_fecha_o_funil_com_o_total(warehouse):
+    """O funil tem de somar exatamente o destinado. É o teste que impede a
+    guia de mostrar três blocos que não fecham com o cabeçalho acima deles."""
+    panorama = warehouse.emendas_panorama_parlamentar(
+        parlamentar="Paulo Pimenta", ano_min=2010
+    )
+
+    assert panorama["totais"]["registros"] == 4
+    assert panorama["totais"]["emendas"] == 4
+    assert sum(item["registros"] for item in panorama["funil"]) == 4
+    assert sum(item["valor_destinado"] for item in panorama["funil"]) == panorama[
+        "totais"
+    ]["valor_destinado"]
+
+
+def test_panorama_devolve_as_duas_taxas(warehouse):
+    """Duas taxas, dois denominadores — e a distância entre elas é o achado.
+
+    Sobre o destinado total, mede quanto do assinado saiu do cofre. Sobre o
+    que chegou a ter convênio com desembolso, mede se o que começou a andar
+    andou. Mostrar só a primeira faz parecer que um terço se perdeu no
+    pagamento, quando o dinheiro nem chegou lá.
+    """
+    panorama = warehouse.emendas_panorama_parlamentar(
+        parlamentar="Paulo Pimenta", ano_min=2010
+    )
+    taxas = panorama["taxas"]
+
+    # Destinado do Pimenta na fixture: 200k (com desembolso) + 300k (com
+    # desembolso) + 500k (convênio parado) + 700k (sem convênio) = 1,7 mi.
+    # Desembolsado: 150k + 300k = 450k.
+    assert taxas["sobre_destinado_total"] == pytest.approx(450000 / 1700000)
+    assert taxas["sobre_destinado_com_desembolso"] == pytest.approx(450000 / 500000)
+    assert taxas["sobre_destinado_com_desembolso"] > taxas["sobre_destinado_total"]
+    assert taxas["criterio_rateio"] == "proporcional_emenda_assinada_por_proposta"
+
+
+def test_panorama_declara_o_recorte_da_taxa_municipal(warehouse):
+    """A taxa por município usa numerador E denominador do MESMO conjunto.
+
+    Este era o bloqueio declarado: a mart geral não distingue "destinado ao
+    município" de "destinado a uma entidade sediada nele", e uma razão com
+    universos diferentes nas duas pontas não significa nada. A decisão é
+    recortar os dois lados para o poder público municipal e listar à parte o
+    que ficou de fora — nunca diluí-lo na conta.
+    """
+    panorama = warehouse.emendas_panorama_parlamentar(
+        parlamentar="Paulo Pimenta", ano_min=2010
+    )
+    recorte = panorama["recorte_municipal"]
+
+    assert "poder público municipal" in recorte["criterio"]
+    # A fixture tem uma emenda 'sede_municipal' (o hospital, 500k): ela fica
+    # FORA do recorte e aparece declarada.
+    fora = {item["abrangencia_territorial"] for item in recorte["fora_do_recorte"]}
+    assert "sede_municipal" in fora
+    assert "municipal" not in fora
+    # E o destinado do recorte exclui exatamente esses 500k.
+    assert recorte["valor_destinado"] == Decimal("1200000.00")
+
+
+def test_panorama_nao_inventa_zero_onde_nao_ha_desembolso(warehouse):
+    panorama = warehouse.emendas_panorama_parlamentar(
+        parlamentar="Paulo Pimenta", ano_min=2010
+    )
+    por_estado = {
+        item["estado_desembolso"]: item for item in panorama["funil"]
+    }
+
+    assert por_estado["sem_convenio"]["valor_desembolsado_uniao"] is None
+    assert por_estado["sem_desembolso"]["valor_desembolsado_uniao"] is None
+
+
+def test_panorama_compara_pares_por_legislatura(warehouse):
+    """Sem controlar o tempo, um mandato longo aparece à frente só por durar.
+
+    A comparação é contra a MEDIANA de cada legislatura, e a posição é dentro
+    do bloco — não no acumulado da série, que premia quem esteve lá mais tempo.
+    """
+    panorama = warehouse.emendas_panorama_parlamentar(
+        parlamentar="Paulo Pimenta", ano_min=2010
+    )
+
+    assert panorama["pares"], "autor individual tem de ter comparação"
+    for bloco in panorama["pares"]:
+        assert bloco["ultimo_ano"] >= bloco["primeiro_ano"]
+        assert bloco["autores"] >= 1
+        if bloco["posicao"] is not None:
+            assert 1 <= bloco["posicao"] <= bloco["autores"]
+
+
+def test_panorama_de_autor_inexistente(warehouse):
+    assert (
+        warehouse.emendas_panorama_parlamentar(parlamentar="Ninguem Aqui") is None
+    )
+
+
+def test_rota_de_panorama_e_facetas_por_http(tmp_path: Path):
+    cliente = _cliente(_warehouse_busca(tmp_path))
+
+    facetas = cliente.get(
+        "/api/v1/transferegov/emendas/facetas", params={"ano_min": 2010}
+    )
+    assert facetas.status_code == 200, facetas.text
+    assert any(item["eixo"] == "desembolso" for item in facetas.json()["eixos"])
+
+    panorama = cliente.get(
+        "/api/v1/transferegov/emendas/parlamentares/panorama",
+        params={"parlamentar": "Paulo Pimenta", "ano_min": 2010},
+    )
+    assert panorama.status_code == 200, panorama.text
+    assert panorama.json()["totais"]["emendas"] == 4
+
+    ausente = cliente.get(
+        "/api/v1/transferegov/emendas/parlamentares/panorama",
+        params={"parlamentar": "Ninguem Aqui"},
+    )
+    assert ausente.status_code == 404

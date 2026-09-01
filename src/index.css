@@ -7351,7 +7351,7 @@ select:focus-visible {
    o cabeçalho da busca sairia de vista junto.
    ========================================================================== */
 
-.emendas-modo { display: flex; gap: 6px; padding: 12px 24px 0; }
+.emendas-modo { display: flex; gap: 6px; padding: 12px 24px 0; flex-shrink: 0; }
 .emendas-modo button {
   display: inline-flex;
   align-items: center;
@@ -7374,7 +7374,10 @@ select:focus-visible {
   flex-direction: column;
   gap: 12px;
   padding: 16px 24px 24px;
-  min-height: 0;
+  /* O .stats-window é flex column com teto de altura: sem isto, a busca
+     ENCOLHE para caber e o excesso pinta por cima do rodapé — o resumo
+     aparecia carimbado sobre o "Fonte: Transferegov". A janela é quem rola. */
+  flex-shrink: 0;
 }
 
 .emendas-busca__topo {
@@ -7583,20 +7586,26 @@ select:focus-visible {
   cursor: pointer;
   text-align: left;
 }
-.emendas-busca__casou { color: #857a74 !important; font-style: italic; }
+.emendas-busca__casou {
+  color: #8a6412 !important;
+  font-style: italic;
+}
 
 /* Ausência de dado tem cara PRÓPRIA e nunca cara de número: itálico, cinza e
    sem alinhamento de moeda. É o que impede "sem convênio registrado" de ser
    lido de relance como se fosse mais um valor na coluna. */
 .emendas-busca .is-ausente {
-  color: #a9a09a;
+  /* #857a74 dá ~4,2:1 sobre branco; o #a9a09a anterior dava ~2,5:1 e o
+     motivo da ausência — que é informação, não decoração — sumia. */
+  color: #857a74;
   font-style: italic;
   font-size: 0.72rem;
 }
 /* Estimativa fica visualmente marcada, e não só no title: quem bate o olho
    na coluna precisa ver que aquele número é repartição, não medição. */
 .emendas-busca .is-estimativa {
-  color: #b07a1f !important;
+  /* #8a6412 dá ~5,3:1 sobre branco (o âmbar #b07a1f ficava em ~3,1:1). */
+  color: #8a6412 !important;
   font-style: italic;
   cursor: help;
 }
@@ -7805,3 +7814,389 @@ select:focus-visible {
 .emendas-busca__candidata-alcance { color: #857a74; white-space: nowrap; }
 .emendas-busca__candidata-valor { text-align: right; white-space: nowrap; font-weight: 600; }
 .emendas-busca__candidata-valor small { font-weight: 400; text-align: right; }
+
+/* ==========================================================================
+   Painel de filtros com contagem (facetas).
+
+   Duas formas para dois tamanhos de eixo: eixo pequeno vira fileira de fichas
+   (todas as opções à vista, que é o que deixa comparar antes de escolher);
+   eixo de dezenas vira lista rolável com busca própria.
+   ========================================================================== */
+
+.emendas-busca__fichas {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+}
+.emendas-busca__fichas button {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 4px 10px;
+  border: 1px solid #d8c9a8;
+  border-radius: 999px;
+  background: #fdf9ef;
+  font-size: 0.74rem;
+  cursor: pointer;
+}
+.emendas-busca__fichas button:hover { border-color: #c0562f; }
+.emendas-busca__ficha-eixo {
+  color: #857a74;
+  font-size: 0.66rem;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+}
+.emendas-busca__ficha-limpar {
+  border-color: transparent !important;
+  background: transparent !important;
+  color: #c0562f;
+  text-decoration: underline;
+}
+
+.emendas-busca__filtros {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(230px, 1fr));
+  align-items: start;
+  gap: 14px;
+  padding: 14px;
+  border: 1px solid var(--linha, #e6e0dd);
+  border-radius: 8px;
+  background: #fbf9f8;
+}
+.emendas-busca__eixo { border: none; margin: 0; padding: 0; min-width: 0; }
+.emendas-busca__eixo legend {
+  padding: 0 0 6px;
+  font-size: 0.66rem;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  color: #857a74;
+}
+.emendas-busca__opcoes { display: flex; flex-wrap: wrap; gap: 5px; }
+.emendas-busca__opcoes button {
+  display: inline-flex;
+  align-items: baseline;
+  gap: 5px;
+  padding: 4px 10px;
+  border: 1px solid var(--linha, #e6e0dd);
+  border-radius: 999px;
+  background: #fff;
+  font-size: 0.74rem;
+  cursor: pointer;
+  text-align: left;
+}
+.emendas-busca__opcoes button small,
+.emendas-busca__eixo--lista small {
+  color: #a9a09a;
+  font-size: 0.66rem;
+  font-variant-numeric: tabular-nums;
+}
+.emendas-busca__opcoes button.is-active {
+  background: #2f2a27;
+  border-color: #2f2a27;
+  color: #fff;
+}
+.emendas-busca__opcoes button.is-active small { color: rgba(255, 255, 255, 0.65); }
+
+.emendas-busca__eixo--lista ul {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  max-height: 190px;
+  overflow-y: auto;
+  border: 1px solid var(--linha, #e6e0dd);
+  border-radius: 6px;
+  background: #fff;
+}
+.emendas-busca__eixo--lista li + li { border-top: 1px solid #f2eeec; }
+.emendas-busca__eixo--lista button {
+  width: 100%;
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 5px 8px;
+  border: none;
+  background: transparent;
+  font-size: 0.74rem;
+  text-align: left;
+  cursor: pointer;
+}
+.emendas-busca__eixo--lista button.is-active { background: #2f2a27; color: #fff; }
+.emendas-busca__eixo--lista button.is-active small { color: rgba(255, 255, 255, 0.65); }
+.emendas-busca__procura-eixo {
+  width: 100%;
+  margin-bottom: 5px;
+  padding: 4px 8px;
+  border: 1px solid var(--linha, #e6e0dd);
+  border-radius: 6px;
+  font-size: 0.74rem;
+}
+.emendas-busca__eixo-vazio { padding: 8px; font-size: 0.72rem; color: #a9a09a; }
+.emendas-busca__sem-faceta {
+  grid-column: 1 / -1;
+  margin: 0;
+  font-size: 0.74rem;
+  color: #857a74;
+}
+
+/* ==========================================================================
+   Guia da candidatura.
+   ========================================================================== */
+
+.emendas-guia {
+  display: flex;
+  flex-direction: column;
+  gap: 22px;
+  padding: 16px 24px 28px;
+  flex-shrink: 0; /* mesma razão da .emendas-busca: quem rola é a janela */
+}
+.emendas-guia__carregando,
+.emendas-guia__vazio {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 28px 24px;
+  margin: 0;
+  font-size: 0.85rem;
+  color: #857a74;
+}
+.emendas-guia__cabecalho {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 16px;
+  padding-bottom: 14px;
+  border-bottom: 1px solid var(--linha, #e6e0dd);
+}
+.emendas-guia__cabecalho h3 { margin: 0; font-size: 1.05rem; }
+.emendas-guia__cabecalho p { margin: 2px 0 0; font-size: 0.76rem; color: #857a74; }
+.emendas-guia__numeros {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 18px;
+  margin: 0;
+}
+.emendas-guia__numeros dt {
+  font-size: 0.64rem;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  color: #857a74;
+}
+.emendas-guia__numeros dd { margin: 2px 0 0; font-size: 0.95rem; font-weight: 600; }
+.emendas-guia__destaque { color: #2f2a27; }
+
+.emendas-guia__secao { display: flex; flex-direction: column; gap: 10px; }
+.emendas-guia__secao h4 {
+  margin: 0;
+  font-size: 0.72rem;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  color: #857a74;
+}
+.emendas-guia__secao h5 {
+  margin: 6px 0 0;
+  font-size: 0.76rem;
+  font-weight: 600;
+}
+.emendas-guia__lead { margin: 0; font-size: 0.85rem; line-height: 1.55; }
+.emendas-guia__nota {
+  margin: 0;
+  font-size: 0.74rem;
+  line-height: 1.55;
+  color: #554e4c;
+  padding: 9px 11px;
+  border-left: 3px solid #e7d9b8;
+  background: #fdfaf3;
+}
+.emendas-guia__rodape {
+  font-size: 0.7rem;
+  line-height: 1.5;
+  color: #857a74;
+  padding-top: 14px;
+  border-top: 1px solid var(--linha, #e6e0dd);
+}
+
+/* O funil: três degraus, sempre os três. */
+.emendas-guia__funil { margin: 0; padding: 0; list-style: none; display: grid; gap: 8px; }
+.emendas-guia__funil button {
+  width: 100%;
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  padding: 10px 12px;
+  border: 1px solid var(--linha, #e6e0dd);
+  border-radius: 8px;
+  background: #fff;
+  text-align: left;
+  cursor: pointer;
+}
+.emendas-guia__funil button:hover { border-color: #c0562f; }
+.emendas-guia__funil-topo {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 12px;
+}
+.emendas-guia__funil-topo strong { font-size: 0.85rem; }
+.emendas-guia__funil-valor { text-align: right; white-space: nowrap; font-weight: 600; }
+.emendas-guia__funil-valor small { display: block; font-weight: 400; color: #857a74; font-size: 0.68rem; }
+.emendas-guia__funil-trilho {
+  height: 7px;
+  border-radius: 4px;
+  background: #f2eeec;
+  overflow: hidden;
+  position: relative;
+}
+.emendas-guia__funil-trilho::after {
+  content: "";
+  position: absolute;
+  inset: 0 auto 0 0;
+  width: var(--fatia, 0%);
+  border-radius: 4px;
+}
+.emendas-guia__funil .is-sem_convenio .emendas-guia__funil-trilho::after { background: #c0562f; }
+.emendas-guia__funil .is-sem_desembolso .emendas-guia__funil-trilho::after { background: #d3a03c; }
+.emendas-guia__funil .is-com_desembolso .emendas-guia__funil-trilho::after { background: #4f7f5c; }
+.emendas-guia__funil-nota { font-size: 0.7rem; line-height: 1.45; color: #857a74; }
+
+.emendas-guia__taxas {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
+  gap: 10px;
+}
+.emendas-guia__taxas article {
+  padding: 11px 13px;
+  border: 1px solid var(--linha, #e6e0dd);
+  border-radius: 8px;
+  background: #fff;
+}
+.emendas-guia__taxas span {
+  display: block;
+  font-size: 0.66rem;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  color: #857a74;
+}
+.emendas-guia__taxas strong { display: block; margin: 4px 0 3px; font-size: 1.25rem; }
+.emendas-guia__taxas small { font-size: 0.7rem; line-height: 1.45; color: #554e4c; }
+
+/* Ano a ano: duas barras, sem taxa. */
+.emendas-guia__anos { margin: 0; padding: 0; list-style: none; display: grid; gap: 4px; }
+.emendas-guia__anos li {
+  display: grid;
+  grid-template-columns: 82px 1fr 130px;
+  align-items: center;
+  gap: 10px;
+  padding: 3px 0;
+}
+.emendas-guia__ano-rotulo { font-size: 0.78rem; font-variant-numeric: tabular-nums; }
+.emendas-guia__ano-rotulo small { display: block; font-size: 0.62rem; color: #b07a1f; }
+.emendas-guia__ano-barras { display: flex; flex-direction: column; gap: 2px; }
+.emendas-guia__ano-barras span {
+  height: 7px;
+  width: var(--fatia, 0%);
+  min-width: 1px;
+  border-radius: 3px;
+}
+.emendas-guia__ano-barras .is-destinado { background: #8c7f78; }
+.emendas-guia__ano-barras .is-desembolsado { background: #4f7f5c; }
+.emendas-guia__ano-valores { text-align: right; white-space: nowrap; }
+.emendas-guia__ano-valores strong { font-size: 0.78rem; }
+.emendas-guia__ano-valores small { display: block; font-size: 0.68rem; color: #4f7f5c; }
+.emendas-guia__anos .is-jovem { opacity: 0.85; }
+
+.emendas-guia__ranking,
+.emendas-guia__parados,
+.emendas-guia__descompasso {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  display: grid;
+  gap: 3px;
+}
+.emendas-guia__ranking button,
+.emendas-guia__parados button {
+  width: 100%;
+  display: grid;
+  align-items: center;
+  gap: 10px;
+  padding: 5px 6px;
+  border: none;
+  border-radius: 6px;
+  background: transparent;
+  text-align: left;
+  cursor: pointer;
+  font-size: 0.78rem;
+}
+.emendas-guia__ranking button { grid-template-columns: 22px 1fr 1fr 130px; }
+.emendas-guia__parados button { grid-template-columns: 1fr auto 120px; }
+.emendas-guia__ranking button:hover,
+.emendas-guia__parados button:hover { background: #f7f3f1; }
+.emendas-guia__posicao { color: #a9a09a; font-variant-numeric: tabular-nums; }
+.emendas-guia__nome small { display: block; font-size: 0.66rem; color: #a9a09a; }
+.emendas-guia__trilho {
+  height: 6px;
+  border-radius: 3px;
+  background: #f2eeec;
+  position: relative;
+  overflow: hidden;
+}
+.emendas-guia__trilho::after {
+  content: "";
+  position: absolute;
+  inset: 0 auto 0 0;
+  width: var(--fatia, 0%);
+  background: #8c7f78;
+  border-radius: 3px;
+}
+.emendas-guia__valores { text-align: right; white-space: nowrap; }
+.emendas-guia__valores small { display: block; font-size: 0.66rem; color: #857a74; }
+.emendas-guia__valores .is-ausente { color: #857a74; font-style: italic; }
+.emendas-guia__motivo {
+  font-size: 0.68rem;
+  padding: 2px 8px;
+  border-radius: 999px;
+  white-space: nowrap;
+}
+.emendas-guia__motivo.is-sem_convenio { background: #fdf0ec; color: #a33f1c; }
+.emendas-guia__motivo.is-sem_desembolso { background: #fdf6e6; color: #8a6412; }
+.emendas-guia__motivo.is-misto { background: #f4f0ee; color: #6b625e; }
+
+.emendas-guia__fora { margin: 0; padding: 0; list-style: none; display: grid; gap: 5px; }
+.emendas-guia__fora li {
+  display: flex;
+  align-items: baseline;
+  gap: 10px;
+  font-size: 0.76rem;
+}
+.emendas-guia__fora strong { white-space: nowrap; }
+.emendas-guia__fora span { color: #857a74; }
+
+.emendas-guia__pares { width: 100%; border-collapse: collapse; font-size: 0.78rem; }
+.emendas-guia__pares th {
+  padding: 5px 8px;
+  text-align: left;
+  font-size: 0.64rem;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  color: #857a74;
+  border-bottom: 1px solid var(--linha, #e6e0dd);
+}
+.emendas-guia__pares td { padding: 6px 8px; border-bottom: 1px solid #f2eeec; }
+.emendas-guia__num { text-align: right; white-space: nowrap; font-variant-numeric: tabular-nums; }
+.emendas-guia__num small { color: #a9a09a; font-size: 0.68rem; }
+.emendas-guia__num .is-ausente { color: #a9a09a; font-style: italic; font-size: 0.72rem; }
+
+.emendas-guia__descompasso li {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 4px 6px;
+  font-size: 0.78rem;
+  border-bottom: 1px solid #f2eeec;
+}

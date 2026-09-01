@@ -900,7 +900,15 @@ class TransferegovWarehouse:
         "cod_municipio_ibge": "Código IBGE do município",
         "identificador_proponente": "CNPJ do proponente",
         "registro_id": "Identificador do registro",
-        "texto": "Texto livre",
+        # Campos de texto livre: cada um é uma leitura própria, para a linha
+        # poder dizer por qual deles casou. Sem isso, procurar "pimenta"
+        # devolvia 403 registros sem revelar que 1 deles é uma ponte sobre o
+        # arroio homônimo, de outro autor — e o total se confundia com o da
+        # candidatura, que difere dele por uma unidade.
+        "municipio_proponente": "Município",
+        "nome_proponente": "Proponente",
+        "nome_parlamentar": "Parlamentar",
+        "objeto_proposta": "Objeto da proposta",
     }
 
     def _candidatos_do_termo(self, termo: str) -> list[tuple[str, str, list[Any]]]:
@@ -951,13 +959,12 @@ class TransferegovWarehouse:
         "objeto_proposta",
     )
 
-    def _predicado_texto_livre(self, termo: str) -> tuple[str, list[Any]]:
+    def _predicado_texto_livre_por_campo(self, campo: str, termo: str) -> tuple[str, list[Any]]:
         alvo = f"%{termo.strip().casefold()}%"
-        partes = [
-            f"strip_accents(lower(coalesce({campo}, ''))) LIKE strip_accents(?)"
-            for campo in self._CAMPOS_TEXTO_LIVRE
-        ]
-        return f"({' OR '.join(partes)})", [alvo] * len(self._CAMPOS_TEXTO_LIVRE)
+        return (
+            f"strip_accents(lower(coalesce({campo}, ''))) LIKE strip_accents(?)",
+            [alvo],
+        )
 
     def _filtros_da_busca(
         self,
@@ -971,50 +978,79 @@ class TransferegovWarehouse:
         situacao_proposta: str | None,
         situacao_convenio: str | None,
         abrangencia: str | None,
+        natureza: str | None,
         desembolso: str | None,
         impositiva: bool | None,
         valor_min: float | None,
         valor_max: float | None,
-    ) -> tuple[list[str], list[Any]]:
-        clausulas: list[str] = []
-        params: list[Any] = []
+    ) -> list[tuple[str, str, list[Any]]]:
+        """As cláusulas de filtro, ROTULADAS pelo eixo a que pertencem.
+
+        O rótulo existe para a faceta: contar quantos resultados cada valor de
+        um eixo deixaria exige aplicar todos os filtros MENOS o daquele eixo —
+        senão, escolher "PT" faria a contagem de todos os outros partidos cair
+        para zero, e a lista viraria um beco sem saída em vez de um mapa das
+        opções.
+        """
+        itens: list[tuple[str, str, list[Any]]] = []
         janela, params_janela = self._janela(ano_min, ano_max)
-        clausulas.append(f"({janela})")
-        params.extend(params_janela)
+        itens.append(("ano", f"({janela})", params_janela))
         if ibge_code:
-            clausulas.append("cod_municipio_ibge = ?")
-            params.append(ibge_code.strip())
+            itens.append(("municipio", "cod_municipio_ibge = ?", [ibge_code.strip()]))
         if parlamentar and parlamentar.strip():
-            clausulas.append("parlamentar_slug = ?")
-            params.append(_slug_parlamentar(parlamentar))
+            itens.append(
+                ("parlamentar", "parlamentar_slug = ?", [_slug_parlamentar(parlamentar)])
+            )
         if partido and partido.strip():
-            clausulas.append("partido = ?")
-            params.append(partido.strip().upper())
+            itens.append(("partido", "partido = ?", [partido.strip().upper()]))
         if tipo_parlamentar and tipo_parlamentar.strip():
-            clausulas.append("tipo_parlamentar = ?")
-            params.append(tipo_parlamentar.strip().upper())
+            itens.append(
+                ("tipo_parlamentar", "tipo_parlamentar = ?", [tipo_parlamentar.strip().upper()])
+            )
         if situacao_proposta and situacao_proposta.strip():
-            clausulas.append("lower(situacao_proposta) = ?")
-            params.append(situacao_proposta.strip().casefold())
+            itens.append(
+                (
+                    "situacao_proposta",
+                    "lower(situacao_proposta) = ?",
+                    [situacao_proposta.strip().casefold()],
+                )
+            )
         if situacao_convenio and situacao_convenio.strip():
-            clausulas.append("lower(coalesce(situacao_convenio, '')) = ?")
-            params.append(situacao_convenio.strip().casefold())
+            itens.append(
+                (
+                    "situacao_convenio",
+                    "lower(coalesce(situacao_convenio, '')) = ?",
+                    [situacao_convenio.strip().casefold()],
+                )
+            )
         if abrangencia and abrangencia.strip():
-            clausulas.append("abrangencia_territorial = ?")
-            params.append(abrangencia.strip())
+            itens.append(
+                ("abrangencia", "abrangencia_territorial = ?", [abrangencia.strip()])
+            )
+        if natureza and natureza.strip():
+            itens.append(("natureza", "natureza_proponente = ?", [natureza.strip()]))
         if desembolso and desembolso.strip():
-            clausulas.append("estado_desembolso = ?")
-            params.append(desembolso.strip())
+            itens.append(("desembolso", "estado_desembolso = ?", [desembolso.strip()]))
         if impositiva is not None:
-            clausulas.append("impositiva = ?")
-            params.append(impositiva)
+            itens.append(("impositiva", "impositiva = ?", [impositiva]))
         if valor_min is not None:
-            clausulas.append("valor_destinado >= ?")
-            params.append(valor_min)
+            itens.append(("valor", "valor_destinado >= ?", [valor_min]))
         if valor_max is not None:
-            clausulas.append("valor_destinado <= ?")
-            params.append(valor_max)
-        return clausulas, params
+            itens.append(("valor", "valor_destinado <= ?", [valor_max]))
+        return itens
+
+    @staticmethod
+    def _onde(
+        itens: list[tuple[str, str, list[Any]]], *, exceto: str | None = None
+    ) -> tuple[str, list[Any]]:
+        """Junta as cláusulas em um WHERE, opcionalmente pulando um eixo."""
+        vivos = [item for item in itens if item[0] != exceto]
+        if not vivos:
+            return "true", []
+        return (
+            " AND ".join(clausula for _, clausula, _ in vivos),
+            [valor for _, _, valores in vivos for valor in valores],
+        )
 
     def emendas_busca(
         self,
@@ -1029,6 +1065,7 @@ class TransferegovWarehouse:
         situacao_proposta: str | None = None,
         situacao_convenio: str | None = None,
         abrangencia: str | None = None,
+        natureza: str | None = None,
         desembolso: str | None = None,
         impositiva: bool | None = None,
         valor_min: float | None = None,
@@ -1052,7 +1089,7 @@ class TransferegovWarehouse:
         coluna = self.EMENDA_BUSCA_SORTS[sort_by]
         order_sql = "ASC" if order == "asc" else "DESC"
         termo = (q or "").strip()
-        clausulas, params_filtros = self._filtros_da_busca(
+        itens_filtro = self._filtros_da_busca(
             ano_min=ano_min,
             ano_max=ano_max,
             ibge_code=ibge_code,
@@ -1062,13 +1099,14 @@ class TransferegovWarehouse:
             situacao_proposta=situacao_proposta,
             situacao_convenio=situacao_convenio,
             abrangencia=abrangencia,
+            natureza=natureza,
             desembolso=desembolso,
             impositiva=impositiva,
             valor_min=valor_min,
             valor_max=valor_max,
         )
         base = self._sql_linhas_de_emenda()
-        onde_filtros = " AND ".join(clausulas)
+        onde_filtros, params_filtros = self._onde(itens_filtro)
 
         with self.connection() as connection:
             self._exigir_emendas_por_ano(connection)
@@ -1077,49 +1115,73 @@ class TransferegovWarehouse:
             # Quais leituras do termo o DADO confirma. Uma passada só sobre o
             # recorte já filtrado: contar leitura por leitura em consultas
             # separadas daria os mesmos números por mais tempo.
-            candidatos = self._candidatos_do_termo(termo) if termo else []
-            aplicadas: list[tuple[str, str, list[Any]]] = []
-            interpretacoes: list[dict[str, Any]] = []
-            if candidatos:
-                colunas_contagem = ", ".join(
+            def confirmar(
+                candidatos: list[tuple[str, str, list[Any]]],
+            ) -> tuple[list[tuple[str, str, list[Any]]], list[dict[str, Any]]]:
+                if not candidatos:
+                    return [], []
+                colunas = ", ".join(
                     f"count(*) FILTER (WHERE {predicado}) AS leitura_{indice}"
                     for indice, (_, predicado, _) in enumerate(candidatos)
                 )
-                params_contagem = [
-                    valor for _, _, valores in candidatos for valor in valores
-                ]
+                valores = [v for _, _, vs in candidatos for v in vs]
                 contagens = connection.execute(
-                    f"{base} SELECT {colunas_contagem} FROM linhas WHERE {onde_filtros}",
-                    [*params_contagem, *params_filtros],
+                    f"{base} SELECT {colunas} FROM linhas WHERE {onde_filtros}",
+                    [*valores, *params_filtros],
                 ).fetchone()
+                vivos: list[tuple[str, str, list[Any]]] = []
+                lidas: list[dict[str, Any]] = []
                 for indice, candidato in enumerate(candidatos):
                     total_leitura = int(contagens[indice])
                     if total_leitura == 0:
                         continue
-                    aplicadas.append(candidato)
-                    interpretacoes.append(
+                    vivos.append(candidato)
+                    lidas.append(
                         {
                             "campo": candidato[0],
                             "rotulo": self.ROTULO_DO_CAMPO.get(candidato[0], candidato[0]),
                             "total": total_leitura,
                         }
                     )
+                return vivos, lidas
+
+            aplicadas, interpretacoes = confirmar(
+                self._candidatos_do_termo(termo) if termo else []
+            )
 
             # Nenhuma leitura por formato casou (ou o termo nem tem formato de
             # identificador): cai para texto livre. É o caminho de "santa
             # maria", "hospital", "pimenta" — e também o de um número que
             # simplesmente não existe no cadastro, que assim ainda tem chance
             # de aparecer no objeto da proposta.
+            #
+            # Cada CAMPO de texto é uma leitura separada, e não um OR anônimo:
+            # procurar "pimenta" tem de revelar que 402 registros casaram pelo
+            # nome do parlamentar e 1 pelo objeto da proposta (uma ponte sobre
+            # um arroio homônimo, de outro autor). Com o OR anônimo os dois
+            # viravam um total só, e ele passava — perigosamente — pelo
+            # número da candidatura, que difere dele por uma unidade.
             texto_livre = bool(termo) and not aplicadas
             if texto_livre:
-                predicado, valores = self._predicado_texto_livre(termo)
-                aplicadas = [("texto", predicado, valores)]
+                aplicadas, interpretacoes = confirmar(
+                    [
+                        (campo, *self._predicado_texto_livre_por_campo(campo, termo))
+                        for campo in self._CAMPOS_TEXTO_LIVRE
+                    ]
+                )
 
             clausulas_termo = [predicado for _, predicado, _ in aplicadas]
             params_termo = [valor for _, _, valores in aplicadas for valor in valores]
             onde = onde_filtros
             if clausulas_termo:
                 onde = f"{onde} AND ({' OR '.join(clausulas_termo)})"
+            elif termo:
+                # Termo digitado que NENHUMA leitura casou dentro do recorte.
+                # Precisa virar "false", não "sem cláusula": sem isto, buscar
+                # "20230001" com o filtro PDT devolvia as 1.519 emendas do PDT
+                # inteiro — o termo sumia da consulta e o resultado parecia
+                # uma busca bem-sucedida por outra coisa.
+                onde = f"{onde} AND false"
 
             # `casou_por` só faz sentido quando há mais de uma leitura viva —
             # é a coluna que separa, na tela, a linha que veio por proposta da
@@ -1198,14 +1260,6 @@ class TransferegovWarehouse:
                     ],
                 )
             )
-        if texto_livre:
-            interpretacoes = [
-                {
-                    "campo": "texto",
-                    "rotulo": self.ROTULO_DO_CAMPO["texto"],
-                    "total": total,
-                }
-            ]
         return {
             "items": items,
             "total": total,
@@ -1221,6 +1275,236 @@ class TransferegovWarehouse:
             "teto_exportacao": self.TETO_EXPORTACAO_BUSCA,
             "criterio_rateio": "proporcional_emenda_assinada_por_proposta",
         }
+
+    #: Eixos que a faceta conta, com a coluna e o rótulo em português.
+    #:
+    #: A ordem é a da tela. Município e proponente NÃO entram: são 497 e 1.181
+    #: valores, e uma lista desse tamanho não é um filtro, é um segundo
+    #: resultado — esses dois se alcançam pela caixa de busca.
+    EIXOS_DE_FACETA: dict[str, tuple[str, str]] = {
+        "desembolso": ("estado_desembolso", "Desembolso"),
+        "tipo_parlamentar": ("tipo_parlamentar", "Tipo de autoria"),
+        "abrangencia": ("abrangencia_territorial", "Abrangência"),
+        "natureza": ("natureza_proponente", "Natureza do proponente"),
+        "partido": ("partido", "Partido"),
+        "situacao_proposta": ("situacao_proposta", "Situação da proposta"),
+        "situacao_convenio": ("situacao_convenio", "Situação do convênio"),
+        "ano": ("ano_emenda", "Ano"),
+        "impositiva": ("impositiva", "Impositiva"),
+    }
+
+    #: Faixas de valor destinado, com os limites que a tela também aplica.
+    #:
+    #: Os cortes vêm da distribuição real: no RS, 15.030 das 18.706 emendas
+    #: caem entre 100 e 500 mil, então uma faixa "acima de 5 milhões" isola de
+    #: fato as grandes em vez de devolver metade da base.
+    #:
+    #: Os tetos terminam em `,99` de propósito. Com bandas fechadas nas duas
+    #: pontas (`<= 100000` e `>= 100000`), uma emenda de exatamente
+    #: R$ 100.000,00 contaria nas DUAS faixas, e a soma das contagens passava
+    #: do total — foi o que aconteceu na primeira versão. Como os valores são
+    #: DECIMAL(38,2), `99999.99` é o antecessor exato de `100000.00` e as
+    #: bandas ficam disjuntas sem precisar de comparação exclusiva.
+    #:
+    #: Os limites saem na resposta da faceta para a tela reenviá-los como
+    #: filtro: assim os cortes existem em UM lugar só, e mexer neles aqui não
+    #: deixa a contagem discordando do resultado.
+    FAIXAS_DE_VALOR: tuple[tuple[str, str, float | None, float | None], ...] = (
+        ("ate-100k", "Até R$ 100 mil", None, 99999.99),
+        ("100k-500k", "R$ 100 a 500 mil", 100000.0, 499999.99),
+        ("500k-1mi", "R$ 500 mil a 1 milhão", 500000.0, 999999.99),
+        ("1mi-5mi", "R$ 1 a 5 milhões", 1000000.0, 4999999.99),
+        ("acima-5mi", "Acima de R$ 5 milhões", 5000000.0, None),
+    )
+
+    def emendas_facetas(
+        self,
+        *,
+        q: str | None = None,
+        ano_min: int | None = None,
+        ano_max: int | None = None,
+        ibge_code: str | None = None,
+        parlamentar: str | None = None,
+        partido: str | None = None,
+        tipo_parlamentar: str | None = None,
+        situacao_proposta: str | None = None,
+        situacao_convenio: str | None = None,
+        abrangencia: str | None = None,
+        natureza: str | None = None,
+        desembolso: str | None = None,
+        impositiva: bool | None = None,
+        valor_min: float | None = None,
+        valor_max: float | None = None,
+    ) -> dict[str, Any]:
+        """Quantos resultados cada valor de cada eixo deixaria.
+
+        É o que impede filtrar às cegas: em vez de descobrir que "Convênio
+        Anulado" devolve zero DEPOIS de escolher, a contagem vem junto da
+        opção. E cada eixo é contado com todos os filtros MENOS o dele
+        próprio — senão escolher "PT" zeraria a contagem de todos os outros
+        partidos e a lista viraria um beco sem saída.
+
+        As faixas de valor saem no mesmo formato dos demais eixos, embora não
+        sejam uma coluna: quem consome não deveria precisar saber que uma é
+        `GROUP BY` e a outra é `count(*) FILTER`.
+        """
+        termo = (q or "").strip()
+        itens_filtro = self._filtros_da_busca(
+            ano_min=ano_min,
+            ano_max=ano_max,
+            ibge_code=ibge_code,
+            parlamentar=parlamentar,
+            partido=partido,
+            tipo_parlamentar=tipo_parlamentar,
+            situacao_proposta=situacao_proposta,
+            situacao_convenio=situacao_convenio,
+            abrangencia=abrangencia,
+            natureza=natureza,
+            desembolso=desembolso,
+            impositiva=impositiva,
+            valor_min=valor_min,
+            valor_max=valor_max,
+        )
+        base = self._sql_linhas_de_emenda()
+        with self.connection() as connection:
+            self._exigir_emendas_por_ano(connection)
+            self._exigir_busca_de_emendas(connection)
+
+            # O termo é resolvido UMA vez, contra os filtros inteiros, e depois
+            # entra em todas as contagens de faceta. Reinterpretá-lo por eixo
+            # daria leituras diferentes na mesma tela.
+            clausula_termo, params_termo = self._clausula_do_termo(
+                connection, base, itens_filtro, termo
+            )
+
+            eixos: list[dict[str, Any]] = []
+            for eixo, (coluna, rotulo) in self.EIXOS_DE_FACETA.items():
+                onde, params = self._onde(itens_filtro, exceto=eixo)
+                valores = _rows(
+                    connection.execute(
+                        f"""
+                        {base}
+                        SELECT {coluna} AS valor,
+                               count(*)::BIGINT AS registros,
+                               count(DISTINCT chave_emenda)::BIGINT AS emendas,
+                               sum(valor_destinado)::DECIMAL(38, 2) AS valor_destinado
+                        FROM linhas WHERE {onde}{clausula_termo}
+                        GROUP BY {coluna}
+                        ORDER BY registros DESC, valor ASC
+                        """,
+                        [*params, *params_termo],
+                    )
+                )
+                eixos.append(
+                    {
+                        "eixo": eixo,
+                        "rotulo": rotulo,
+                        # Valores nulos viram string vazia com rótulo próprio
+                        # na tela: "situação do convênio ausente" é um estado
+                        # do dado, não uma linha a esconder.
+                        "valores": [
+                            {
+                                "valor": (
+                                    "" if item["valor"] is None else str(item["valor"])
+                                ),
+                                "registros": int(item["registros"]),
+                                "emendas": int(item["emendas"]),
+                                "valor_destinado": item["valor_destinado"],
+                            }
+                            for item in valores
+                        ],
+                    }
+                )
+
+            # Faixa de valor: mesmo formato, contagem por FILTER.
+            onde_valor, params_valor = self._onde(itens_filtro, exceto="valor")
+            colunas = ", ".join(
+                f"count(*) FILTER (WHERE {self._predicado_faixa(faixa)}) AS f{indice}, "
+                f"count(DISTINCT chave_emenda) FILTER "
+                f"(WHERE {self._predicado_faixa(faixa)}) AS e{indice}"
+                for indice, faixa in enumerate(self.FAIXAS_DE_VALOR)
+            )
+            linha_faixas = connection.execute(
+                f"{base} SELECT {colunas} FROM linhas "
+                f"WHERE {onde_valor}{clausula_termo}",
+                [*params_valor, *params_termo],
+            ).fetchone()
+
+        eixos.append(
+            {
+                "eixo": "valor",
+                "rotulo": "Faixa de valor destinado",
+                "valores": [
+                    {
+                        "valor": faixa[0],
+                        "rotulo": faixa[1],
+                        # Os limites voltam com a contagem para a tela
+                        # reenviá-los como filtro, em vez de manter uma cópia
+                        # dos cortes que pode divergir desta.
+                        "valor_min": faixa[2],
+                        "valor_max": faixa[3],
+                        "registros": int(linha_faixas[2 * indice]),
+                        "emendas": int(linha_faixas[2 * indice + 1]),
+                        "valor_destinado": None,
+                    }
+                    for indice, faixa in enumerate(self.FAIXAS_DE_VALOR)
+                ],
+            }
+        )
+        return {"eixos": eixos}
+
+    @staticmethod
+    def _predicado_faixa(faixa: tuple[str, str, float | None, float | None]) -> str:
+        _, _, minimo, maximo = faixa
+        partes = []
+        if minimo is not None:
+            partes.append(f"valor_destinado >= {minimo}")
+        if maximo is not None:
+            partes.append(f"valor_destinado <= {maximo}")
+        return " AND ".join(partes) if partes else "true"
+
+    def _clausula_do_termo(
+        self,
+        connection: Any,
+        base: str,
+        itens_filtro: list[tuple[str, str, list[Any]]],
+        termo: str,
+    ) -> tuple[str, list[Any]]:
+        """O termo já resolvido, pronto para colar em qualquer WHERE.
+
+        Devolve `(" AND (...)", params)` — string vazia quando não há termo, e
+        `" AND false"` quando há termo e nenhuma leitura casa. O `false` é o
+        que impede um termo sem resultado de simplesmente sumir da consulta e
+        devolver o recorte inteiro como se a busca tivesse funcionado.
+        """
+        if not termo:
+            return "", []
+        onde_filtros, params_filtros = self._onde(itens_filtro)
+        candidatos = self._candidatos_do_termo(termo)
+        if not candidatos:
+            candidatos = [
+                (campo, *self._predicado_texto_livre_por_campo(campo, termo))
+                for campo in self._CAMPOS_TEXTO_LIVRE
+            ]
+        colunas = ", ".join(
+            f"count(*) FILTER (WHERE {predicado}) AS leitura_{indice}"
+            for indice, (_, predicado, _) in enumerate(candidatos)
+        )
+        valores = [v for _, _, vs in candidatos for v in vs]
+        contagens = connection.execute(
+            f"{base} SELECT {colunas} FROM linhas WHERE {onde_filtros}",
+            [*valores, *params_filtros],
+        ).fetchone()
+        vivos = [
+            candidato
+            for indice, candidato in enumerate(candidatos)
+            if int(contagens[indice]) > 0
+        ]
+        if not vivos:
+            # Mesma regra da busca: sem leitura viva, nenhuma linha casa.
+            return " AND false", []
+        clausula = " OR ".join(predicado for _, predicado, _ in vivos)
+        return f" AND ({clausula})", [v for _, _, vs in vivos for v in vs]
 
     def emenda_detalhe(self, chave_emenda: str) -> dict[str, Any] | None:
         """Uma emenda inteira: cabeçalho, totais e as propostas que ela rega.
@@ -1295,6 +1579,317 @@ class TransferegovWarehouse:
             **cabecalho[0],
             "propostas": propostas,
             "criterio_rateio": "proporcional_emenda_assinada_por_proposta",
+        }
+
+    #: Primeira legislatura federal inteira coberta pela série (2011-2014).
+    #: Anos anteriores viram um bloco parcial próprio, rotulado como tal — o
+    #: warehouse começa em 2010, que é o último ano da legislatura 2007-2010.
+    PRIMEIRA_LEGISLATURA = 2011
+
+    def _legislaturas(self, primeiro: int, ultimo: int) -> list[tuple[int, int]]:
+        blocos: list[tuple[int, int]] = []
+        if primeiro < self.PRIMEIRA_LEGISLATURA:
+            blocos.append((primeiro, self.PRIMEIRA_LEGISLATURA - 1))
+        ano = self.PRIMEIRA_LEGISLATURA
+        while ano <= ultimo:
+            blocos.append((ano, min(ano + 3, ultimo)))
+            ano += 4
+        return blocos
+
+    def emendas_panorama_parlamentar(
+        self,
+        *,
+        parlamentar: str,
+        ano_min: int | None = None,
+        ano_max: int | None = None,
+    ) -> dict[str, Any] | None:
+        """Tudo o que o warehouse sabe sobre as emendas de UM autor.
+
+        Uma rota só, e não sete, porque os números desta guia se conferem uns
+        contra os outros: o funil tem de fechar com o total, a soma dos
+        municípios tem de fechar com o funil, e a série por ano também. Sete
+        requisições independentes divergiriam no dia em que uma delas mudasse
+        de janela sem as outras.
+
+        Duas decisões de método ficam DECLARADAS na resposta, porque sem elas
+        os percentuais não significam nada:
+
+        - `taxas`: há DOIS denominadores possíveis, e os dois são verdadeiros
+          sobre coisas diferentes. Sobre o destinado total, mede quanto do
+          dinheiro assinado chegou a sair do cofre. Sobre o destinado que
+          chegou a ter convênio com desembolso, mede se o que começou a ser
+          pago foi pago. Na carga do RS, um mandato de 16 anos dá 67,7% e
+          98,1% — e a distância entre os dois É o achado: o gargalo não é o
+          convênio pagar pouco, é a proposta não virar convênio.
+        - `recorte_municipal`: a taxa por município usa numerador E
+          denominador sobre o MESMO conjunto — só as emendas ao poder público
+          municipal. Entidade privada sediada no município, proponente
+          estadual e consórcio regional ficam FORA, contados à parte em
+          `fora_do_recorte`. Misturar os dois daria uma razão cujo numerador e
+          denominador falam de universos diferentes.
+        """
+        slug = _slug_parlamentar(parlamentar)
+        janela, params_janela = self._janela(ano_min, ano_max)
+        base = self._sql_linhas_de_emenda()
+        recorte = f"parlamentar_slug = ? AND {janela}"
+        params = [slug, *params_janela]
+
+        with self.connection() as connection:
+            self._exigir_emendas_por_ano(connection)
+            self._exigir_busca_de_emendas(connection)
+
+            totais = _rows(
+                connection.execute(
+                    f"""
+                    {base}
+                    SELECT count(*)::BIGINT AS registros,
+                           count(DISTINCT chave_emenda)::BIGINT AS emendas,
+                           count(DISTINCT id_proposta)::BIGINT AS propostas,
+                           count(DISTINCT cod_municipio_ibge)::BIGINT AS municipios,
+                           any_value(nome_parlamentar) AS nome_parlamentar,
+                           any_value(tipo_parlamentar) AS tipo_parlamentar,
+                           any_value(partido) AS partido,
+                           min(ano_emenda) AS primeiro_ano,
+                           max(ano_emenda) AS ultimo_ano,
+                           sum(valor_destinado)::DECIMAL(38, 2) AS valor_destinado,
+                           sum(valor_desembolsado_uniao)::DECIMAL(38, 2)
+                               AS valor_desembolsado_uniao,
+                           count(*) FILTER (WHERE rateio_estimado)::BIGINT
+                               AS registros_rateio_estimado
+                    FROM linhas WHERE {recorte}
+                    """,
+                    params,
+                )
+            )
+            if not totais or totais[0]["registros"] == 0:
+                return None
+            cabecalho = totais[0]
+
+            funil = _rows(
+                connection.execute(
+                    f"""
+                    {base}
+                    SELECT estado_desembolso,
+                           count(*)::BIGINT AS registros,
+                           count(DISTINCT chave_emenda)::BIGINT AS emendas,
+                           count(DISTINCT cod_municipio_ibge)::BIGINT AS municipios,
+                           sum(valor_destinado)::DECIMAL(38, 2) AS valor_destinado,
+                           sum(valor_desembolsado_uniao)::DECIMAL(38, 2)
+                               AS valor_desembolsado_uniao
+                    FROM linhas WHERE {recorte}
+                    GROUP BY estado_desembolso
+                    """,
+                    params,
+                )
+            )
+
+            por_ano = _rows(
+                connection.execute(
+                    f"""
+                    {base}
+                    SELECT ano_emenda,
+                           count(*)::BIGINT AS registros,
+                           count(DISTINCT chave_emenda)::BIGINT AS emendas,
+                           count(DISTINCT cod_municipio_ibge)::BIGINT AS municipios,
+                           sum(valor_destinado)::DECIMAL(38, 2) AS valor_destinado,
+                           sum(valor_desembolsado_uniao)::DECIMAL(38, 2)
+                               AS valor_desembolsado_uniao
+                    FROM linhas WHERE {recorte}
+                    GROUP BY ano_emenda ORDER BY ano_emenda
+                    """,
+                    params,
+                )
+            )
+
+            municipios = _rows(
+                connection.execute(
+                    f"""
+                    {base}
+                    SELECT cod_municipio_ibge,
+                           any_value(municipio_proponente) AS municipio_proponente,
+                           count(*)::BIGINT AS registros,
+                           count(DISTINCT chave_emenda)::BIGINT AS emendas,
+                           count(DISTINCT ano_emenda)::BIGINT AS anos,
+                           min(ano_emenda) AS primeiro_ano,
+                           max(ano_emenda) AS ultimo_ano,
+                           sum(valor_destinado)::DECIMAL(38, 2) AS valor_destinado,
+                           sum(valor_desembolsado_uniao)::DECIMAL(38, 2)
+                               AS valor_desembolsado_uniao,
+                           -- Só do recorte municipal puro: é o par de números
+                           -- com que a taxa por município pode ser calculada
+                           -- sem misturar universos.
+                           sum(valor_destinado) FILTER
+                               (WHERE abrangencia_territorial = 'municipal')
+                               ::DECIMAL(38, 2) AS destinado_municipal,
+                           sum(valor_desembolsado_uniao) FILTER
+                               (WHERE abrangencia_territorial = 'municipal')
+                               ::DECIMAL(38, 2) AS desembolsado_municipal,
+                           count(*) FILTER (WHERE estado_desembolso = 'sem_convenio')
+                               ::BIGINT AS registros_sem_convenio,
+                           count(*) FILTER (WHERE estado_desembolso = 'sem_desembolso')
+                               ::BIGINT AS registros_sem_desembolso
+                    FROM linhas WHERE {recorte}
+                    GROUP BY cod_municipio_ibge
+                    ORDER BY valor_destinado DESC
+                    """,
+                    params,
+                )
+            )
+
+            por_abrangencia = _rows(
+                connection.execute(
+                    f"""
+                    {base}
+                    SELECT abrangencia_territorial,
+                           any_value(natureza_proponente) AS natureza_exemplo,
+                           count(*)::BIGINT AS registros,
+                           count(DISTINCT cod_municipio_ibge)::BIGINT AS municipios,
+                           sum(valor_destinado)::DECIMAL(38, 2) AS valor_destinado,
+                           sum(valor_desembolsado_uniao)::DECIMAL(38, 2)
+                               AS valor_desembolsado_uniao
+                    FROM linhas WHERE {recorte}
+                    GROUP BY abrangencia_territorial
+                    ORDER BY valor_destinado DESC
+                    """,
+                    params,
+                )
+            )
+
+            def por_situacao(coluna: str) -> list[dict[str, Any]]:
+                return _rows(
+                    connection.execute(
+                        f"""
+                        {base}
+                        SELECT coalesce({coluna}, '') AS situacao,
+                               count(*)::BIGINT AS registros,
+                               count(DISTINCT chave_emenda)::BIGINT AS emendas,
+                               sum(valor_destinado)::DECIMAL(38, 2) AS valor_destinado
+                        FROM linhas WHERE {recorte}
+                        GROUP BY 1 ORDER BY valor_destinado DESC
+                        """,
+                        params,
+                    )
+                )
+
+            situacao_proposta = por_situacao("situacao_proposta")
+            situacao_convenio = por_situacao("situacao_convenio")
+
+            # Comparação com pares, POR LEGISLATURA. Sem controlar o tempo, um
+            # mandato de 16 anos aparece na frente de um de 4 só por ter
+            # existido mais — o que não diz nada sobre desempenho.
+            pares: list[dict[str, Any]] = []
+            if cabecalho["tipo_parlamentar"] == "INDIVIDUAL":
+                extremos = connection.execute(
+                    "SELECT min(ano_emenda), max(ano_emenda) FROM core.emendas_relacoes"
+                ).fetchone()
+                for inicio, fim in self._legislaturas(int(extremos[0]), int(extremos[1])):
+                    linhas_bloco = connection.execute(
+                        """
+                        SELECT parlamentar_slug,
+                               sum(valor_emenda_assinada)::DECIMAL(38, 2) AS valor
+                        FROM core.emendas_relacoes
+                        WHERE tipo_parlamentar = 'INDIVIDUAL'
+                          AND ano_emenda BETWEEN ? AND ?
+                        GROUP BY parlamentar_slug
+                        ORDER BY valor DESC
+                        """,
+                        [inicio, fim],
+                    ).fetchall()
+                    if not linhas_bloco:
+                        continue
+                    valores = [linha[1] for linha in linhas_bloco]
+                    slugs = [linha[0] for linha in linhas_bloco]
+                    meio = len(valores) // 2
+                    mediana = (
+                        valores[meio]
+                        if len(valores) % 2
+                        else (valores[meio - 1] + valores[meio]) / 2
+                    )
+                    posicao = slugs.index(slug) + 1 if slug in slugs else None
+                    pares.append(
+                        {
+                            "primeiro_ano": inicio,
+                            "ultimo_ano": fim,
+                            "autores": len(slugs),
+                            "mediana": mediana,
+                            "valor_destinado": (
+                                valores[posicao - 1] if posicao else None
+                            ),
+                            "posicao": posicao,
+                        }
+                    )
+
+        por_estado = {item["estado_desembolso"]: item for item in funil}
+        com = por_estado.get("com_desembolso", {})
+        destinado_total = cabecalho["valor_destinado"]
+        destinado_com_desembolso = com.get("valor_destinado")
+        desembolsado = cabecalho["valor_desembolsado_uniao"]
+
+        def taxa(numerador: Any, denominador: Any) -> float | None:
+            # Ausência não vira zero nem aqui: sem denominador não há taxa.
+            if numerador is None or not denominador:
+                return None
+            return float(numerador) / float(denominador)
+
+        destinado_municipal = sum(
+            (item["destinado_municipal"] or 0) for item in municipios
+        )
+        desembolsado_municipal = sum(
+            (item["desembolsado_municipal"] or 0) for item in municipios
+        )
+        municipios_do_recorte = [
+            item for item in municipios if item["destinado_municipal"]
+        ]
+
+        return {
+            "parlamentar": {
+                "nome": cabecalho["nome_parlamentar"],
+                "slug": slug,
+                "tipo": cabecalho["tipo_parlamentar"],
+                "partido": cabecalho["partido"],
+            },
+            "janela": {
+                "ano_min": params_janela[0],
+                "ano_max": ano_max,
+                "primeiro_ano": cabecalho["primeiro_ano"],
+                "ultimo_ano": cabecalho["ultimo_ano"],
+            },
+            "totais": {
+                "registros": cabecalho["registros"],
+                "emendas": cabecalho["emendas"],
+                "propostas": cabecalho["propostas"],
+                "municipios": cabecalho["municipios"],
+                "valor_destinado": destinado_total,
+                "valor_desembolsado_uniao": desembolsado,
+                "registros_rateio_estimado": cabecalho["registros_rateio_estimado"],
+            },
+            "funil": funil,
+            "taxas": {
+                "sobre_destinado_total": taxa(desembolsado, destinado_total),
+                "sobre_destinado_com_desembolso": taxa(
+                    desembolsado, destinado_com_desembolso
+                ),
+                "destinado_com_desembolso": destinado_com_desembolso,
+                "criterio_rateio": "proporcional_emenda_assinada_por_proposta",
+            },
+            "por_ano": por_ano,
+            "municipios": municipios,
+            "por_abrangencia": por_abrangencia,
+            "recorte_municipal": {
+                "criterio": "abrangencia_territorial = municipal (poder público municipal)",
+                "municipios": len(municipios_do_recorte),
+                "valor_destinado": destinado_municipal,
+                "valor_desembolsado_uniao": desembolsado_municipal,
+                "taxa": taxa(desembolsado_municipal, destinado_municipal),
+                "fora_do_recorte": [
+                    item
+                    for item in por_abrangencia
+                    if item["abrangencia_territorial"] != "municipal"
+                ],
+            },
+            "situacao_proposta": situacao_proposta,
+            "situacao_convenio": situacao_convenio,
+            "pares": pares,
         }
 
     def emendas_partidos(

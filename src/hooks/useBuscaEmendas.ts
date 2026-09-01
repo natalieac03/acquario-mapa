@@ -4,8 +4,10 @@ import {
   type DetalheEmenda,
   type FiltrosBusca,
   type RespostaBusca,
+  type RespostaFacetas,
   montarQueryBusca,
 } from "../utils/emendasBusca";
+import type { Panorama } from "../utils/emendasPanorama";
 
 /**
  * Busca de emendas no grão: uma linha por (emenda x proposta).
@@ -205,4 +207,104 @@ export function useExportacaoDaBusca() {
   );
 
   return { baixar, exportando, erro };
+}
+
+
+/**
+ * Facetas: quantos resultados cada valor de cada eixo deixaria.
+ *
+ * Vai numa requisição PRÓPRIA, e não junto da busca, por dois motivos. Ela é
+ * bem mais cara (uma passada por eixo) e não muda de página em página — pedi-la
+ * junto faria cada clique em "Próxima" recontar dez eixos por nada. E ela não
+ * depende da ordenação, que a lista muda o tempo todo.
+ *
+ * A mesma espera de digitação da busca, pela mesma razão: o painel de filtros
+ * fica aberto enquanto se digita na caixa.
+ */
+export function useFacetasDeEmendas(filtros: FiltrosBusca, ativo: boolean) {
+  const [facetas, setFacetas] = useState<RespostaFacetas | null>(null);
+  const [carregando, setCarregando] = useState(false);
+
+  // Sem paginação nem ordenação: a faceta é sobre o RECORTE, não sobre a
+  // página. Incluí-las faria a consulta refazer a cada "Próxima".
+  const query = useMemo(() => montarQueryBusca(filtros), [filtros]);
+
+  useEffect(() => {
+    if (!ativo) return;
+    const controle = new AbortController();
+    const temporizador = setTimeout(() => {
+      setCarregando(true);
+      void (async () => {
+        try {
+          const resposta = await apiRequest<RespostaFacetas>(
+            `/transferegov/emendas/facetas?${query}`,
+          );
+          if (controle.signal.aborted) return;
+          setFacetas(resposta);
+        } catch {
+          // Faceta é conveniência: sem ela os filtros continuam funcionando,
+          // só perdem a contagem. Derrubar o painel inteiro por causa disso
+          // tiraria a capacidade de filtrar junto com a de contar.
+          if (!controle.signal.aborted) setFacetas(null);
+        } finally {
+          if (!controle.signal.aborted) setCarregando(false);
+        }
+      })();
+    }, ESPERA_DIGITACAO);
+    return () => {
+      controle.abort();
+      clearTimeout(temporizador);
+    };
+  }, [query, ativo]);
+
+  return { facetas, carregando };
+}
+
+/**
+ * Panorama de emendas de UMA candidatura.
+ *
+ * Uma requisição só, por decisão do backend: os números desta guia se conferem
+ * uns contra os outros (o funil fecha com o total, os municípios fecham com o
+ * funil), e requisições independentes divergiriam no dia em que uma delas
+ * mudasse de janela sem as outras.
+ *
+ * Sem espera de digitação: aqui não há caixa de texto, só o seletor de
+ * período — e um clique no período merece resposta imediata.
+ */
+export function usePanoramaDaCandidatura(parlamentar: string, anoMin: number) {
+  const [panorama, setPanorama] = useState<Panorama | null>(null);
+  const [carregando, setCarregando] = useState(true);
+  const [erro, setErro] = useState<string | null>(null);
+
+  useEffect(() => {
+    const controle = new AbortController();
+    setCarregando(true);
+    setErro(null);
+    void (async () => {
+      try {
+        const resposta = await apiRequest<Panorama>(
+          `/transferegov/emendas/parlamentares/panorama?ano_min=${anoMin}` +
+            `&parlamentar=${encodeURIComponent(parlamentar)}`,
+        );
+        if (controle.signal.aborted) return;
+        setPanorama(resposta);
+      } catch (erro) {
+        if (controle.signal.aborted) return;
+        // 404 é "não há emenda no período", que é diferente de falha — mas as
+        // duas chegam como erro do apiRequest. A tela distingue pelo texto, e
+        // em nenhum dos casos inventa zeros.
+        setPanorama(null);
+        setErro(
+          erro instanceof Error
+            ? erro.message
+            : "Não foi possível carregar o panorama.",
+        );
+      } finally {
+        if (!controle.signal.aborted) setCarregando(false);
+      }
+    })();
+    return () => controle.abort();
+  }, [parlamentar, anoMin]);
+
+  return { panorama, carregando, erro };
 }

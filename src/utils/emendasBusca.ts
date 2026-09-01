@@ -153,6 +153,7 @@ export type FiltrosBusca = {
   situacaoProposta: string | null;
   situacaoConvenio: string | null;
   abrangencia: string | null;
+  natureza: string | null;
   desembolso: EstadoDesembolso | null;
   valorMin: number | null;
   valorMax: number | null;
@@ -168,6 +169,7 @@ export const FILTROS_VAZIOS: FiltrosBusca = {
   situacaoProposta: null,
   situacaoConvenio: null,
   abrangencia: null,
+  natureza: null,
   desembolso: null,
   valorMin: null,
   valorMax: null,
@@ -368,6 +370,7 @@ export function montarQueryBusca(
   juntar("situacao_proposta", filtros.situacaoProposta);
   juntar("situacao_convenio", filtros.situacaoConvenio);
   juntar("abrangencia", filtros.abrangencia);
+  juntar("natureza", filtros.natureza);
   juntar("desembolso", filtros.desembolso);
   juntar("valor_min", filtros.valorMin);
   juntar("valor_max", filtros.valorMax);
@@ -376,24 +379,6 @@ export function montarQueryBusca(
   juntar("sort_by", paginacao.sortBy);
   juntar("order", paginacao.order);
   return partes.join("&");
-}
-
-/** Quantos filtros além da janela temporal estão ativos. */
-export function filtrosAtivos(filtros: FiltrosBusca): number {
-  return [
-    filtros.q.trim(),
-    filtros.parlamentar,
-    filtros.ibgeCode,
-    filtros.partido,
-    filtros.tipoParlamentar,
-    filtros.situacaoProposta,
-    filtros.situacaoConvenio,
-    filtros.abrangencia,
-    filtros.desembolso,
-    filtros.valorMin,
-    filtros.valorMax,
-  ].filter((valor) => valor !== null && valor !== undefined && valor !== "")
-    .length;
 }
 
 // ---------------------------------------------------------------------------
@@ -573,4 +558,219 @@ export function nomeDoArquivoCsv(filtros: FiltrosBusca, data = new Date()): stri
         .replace(/^-|-$/g, "")
     : "estado";
   return `emendas-${recorte}-${carimbo}.csv`;
+}
+
+// ---------------------------------------------------------------------------
+// Facetas: quantos resultados cada valor de cada eixo deixaria
+// ---------------------------------------------------------------------------
+
+/**
+ * Um valor possível de um eixo, com o que ele devolveria.
+ *
+ * `valor_min`/`valor_max` só vêm no eixo de faixa de valor, e existem para a
+ * tela REENVIAR os cortes em vez de manter uma cópia deles. Os limites do
+ * warehouse e os da tela discordarem seria um bug invisível: a contagem
+ * prometeria 906 e o filtro devolveria outro número.
+ */
+export type ValorDeFaceta = {
+  valor: string;
+  rotulo?: string;
+  registros: number;
+  emendas: number;
+  valor_destinado: ValorApi;
+  valor_min?: number | null;
+  valor_max?: number | null;
+};
+
+export type EixoDeFaceta = {
+  eixo: string;
+  rotulo: string;
+  valores: ValorDeFaceta[];
+};
+
+export type RespostaFacetas = { eixos: EixoDeFaceta[] };
+
+/**
+ * Rótulos em português dos valores que o warehouse guarda em snake_case ou
+ * caixa alta. Ficam na tela, e não no motor, porque são apresentação — o
+ * motor devolve o valor cru, que é o que volta como filtro.
+ */
+export const ROTULO_DE_VALOR: Record<string, Record<string, string>> = {
+  desembolso: {
+    com_desembolso: "Com desembolso",
+    sem_desembolso: "Convênio sem desembolso",
+    sem_convenio: "Sem convênio",
+  },
+  abrangencia: {
+    municipal: "Municipal",
+    sede_municipal: "Entidade sediada no município",
+    estadual: "Estadual",
+    regional: "Regional",
+    em_revisao: "Em revisão",
+  },
+  natureza: {
+    publico_municipal: "Poder público municipal",
+    publico_estadual: "Poder público estadual",
+    consorcio_publico: "Consórcio público",
+    privado_cooperativo: "Cooperativa",
+    privado_hospitalar: "Hospital",
+    privado_filantropico: "Entidade filantrópica",
+    privado_associativo: "Associação",
+    privado: "Entidade privada",
+    em_revisao: "Em revisão",
+  },
+  tipo_parlamentar: {
+    INDIVIDUAL: "Individual",
+    BANCADA: "Bancada",
+    COMISSAO: "Comissão",
+    "RELATOR GERAL": "Relator geral",
+    "SEM TIPO": "Sem tipo no cadastro",
+  },
+  impositiva: { true: "Impositiva", false: "Não impositiva" },
+};
+
+/** Rótulo de um valor de faceta, com os fallbacks certos por eixo. */
+export function rotuloDeValor(eixo: string, valor: string, cru?: string): string {
+  if (cru) return cru;
+  const mapa = ROTULO_DE_VALOR[eixo];
+  if (mapa?.[valor]) return mapa[valor];
+  if (eixo === "partido") return rotuloPartido(valor || null);
+  // Vazio é um ESTADO do dado, não uma linha a esconder: o convênio pode
+  // existir sem situação cadastrada — acontece na carga do RS.
+  if (!valor) return "Não informado";
+  return valor;
+}
+
+/**
+ * "por onde esta linha entrou" — rótulo curto do campo que casou o termo.
+ *
+ * Usado nas linhas cuja leitura NÃO é a dominante do resultado: buscar
+ * "pimenta" devolve 402 registros pelo parlamentar e 1 pelo objeto da
+ * proposta (uma ponte sobre um arroio homônimo, de outro autor) — e é essa 1
+ * que precisa da etiqueta, senão passa por emenda da candidatura.
+ */
+export const CASOU_POR_ROTULO: Record<string, string> = {
+  municipio_proponente: "pelo município",
+  nome_proponente: "pelo proponente",
+  nome_parlamentar: "pelo parlamentar",
+  objeto_proposta: "pelo objeto da proposta",
+  id_proposta: "por código da proposta",
+  numero_convenio: "por número do convênio",
+  numero_emenda: "pelo número da emenda",
+  chave_emenda: "pela chave da emenda",
+  numero_proposta: "pelo número da proposta",
+  identificador_proponente: "pelo CNPJ do proponente",
+  cod_municipio_ibge: "pelo código IBGE",
+  codigo_programa_emenda: "pelo código do programa",
+  registro_id: "pelo identificador do registro",
+};
+
+/**
+ * A leitura dominante de um resultado: a de maior contagem. As linhas que só
+ * entraram por OUTRA leitura ganham etiqueta; marcar também as centenas da
+ * leitura principal seria ruído repetido em toda linha.
+ */
+export function campoDominante(
+  interpretacoes: InterpretacaoTermo[],
+): string | null {
+  if (interpretacoes.length < 2) return null;
+  return interpretacoes.reduce((maior, item) =>
+    item.total > maior.total ? item : maior,
+  ).campo;
+}
+
+// ---------------------------------------------------------------------------
+// Filtros ativos
+// ---------------------------------------------------------------------------
+
+export type FiltroAtivo = {
+  /** Chave do campo em FiltrosBusca, para o botão de remover saber o que zerar. */
+  campo: keyof FiltrosBusca | "valor";
+  eixo: string;
+  rotuloEixo: string;
+  rotuloValor: string;
+};
+
+/**
+ * Os filtros ativos, prontos para virar fichas removíveis.
+ *
+ * A janela temporal fica de fora: ela SEMPRE tem valor, e listá-la como
+ * "filtro ativo" faria a tela nascer com uma ficha que não dá para remover.
+ * Ela tem seu próprio seletor, visível o tempo todo.
+ *
+ * Faixa de valor sai como UMA ficha, e não duas: `valorMin` e `valorMax` são
+ * as duas pontas de uma escolha só, e remover metade de uma faixa deixaria um
+ * filtro que o usuário não pediu.
+ */
+export function filtrosAtivosDetalhados(
+  filtros: FiltrosBusca,
+  faixas: ValorDeFaceta[] = [],
+): FiltroAtivo[] {
+  const ativos: FiltroAtivo[] = [];
+  const juntar = (
+    campo: keyof FiltrosBusca,
+    eixo: string,
+    rotuloEixo: string,
+    valor: string | null,
+  ) => {
+    if (!valor) return;
+    ativos.push({
+      campo,
+      eixo,
+      rotuloEixo,
+      rotuloValor: rotuloDeValor(eixo, valor),
+    });
+  };
+  juntar("desembolso", "desembolso", "Desembolso", filtros.desembolso);
+  juntar(
+    "tipoParlamentar",
+    "tipo_parlamentar",
+    "Tipo de autoria",
+    filtros.tipoParlamentar,
+  );
+  juntar("abrangencia", "abrangencia", "Abrangência", filtros.abrangencia);
+  juntar("natureza", "natureza", "Natureza do proponente", filtros.natureza);
+  juntar("partido", "partido", "Partido", filtros.partido);
+  juntar(
+    "situacaoProposta",
+    "situacao_proposta",
+    "Situação da proposta",
+    filtros.situacaoProposta,
+  );
+  juntar(
+    "situacaoConvenio",
+    "situacao_convenio",
+    "Situação do convênio",
+    filtros.situacaoConvenio,
+  );
+  juntar("ibgeCode", "municipio", "Município", filtros.ibgeCode);
+  if (filtros.valorMin !== null || filtros.valorMax !== null) {
+    const faixa = faixas.find(
+      (item) =>
+        (item.valor_min ?? null) === filtros.valorMin &&
+        (item.valor_max ?? null) === filtros.valorMax,
+    );
+    ativos.push({
+      campo: "valor",
+      eixo: "valor",
+      rotuloEixo: "Faixa de valor",
+      rotuloValor:
+        faixa?.rotulo ??
+        `${filtros.valorMin === null ? "até" : moeda(filtros.valorMin)}${
+          filtros.valorMin !== null && filtros.valorMax !== null ? " a " : " "
+        }${filtros.valorMax === null ? "ou mais" : moeda(filtros.valorMax)}`,
+    });
+  }
+  return ativos;
+}
+
+/**
+ * A mudança que zera um filtro ativo.
+ *
+ * A faixa de valor zera as DUAS pontas juntas: remover só `valorMax` deixaria
+ * um "a partir de R$ 500 mil" que o usuário nunca pediu.
+ */
+export function removerFiltro(campo: FiltroAtivo["campo"]): Partial<FiltrosBusca> {
+  if (campo === "valor") return { valorMin: null, valorMax: null };
+  return { [campo]: null } as Partial<FiltrosBusca>;
 }

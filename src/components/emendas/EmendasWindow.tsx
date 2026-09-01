@@ -1,9 +1,10 @@
-import { Landmark, LoaderCircle, Search, X } from "lucide-react";
+import { Landmark, LoaderCircle, Search, TrendingUp, X } from "lucide-react";
 import { useEffect, useMemo, useState } from "react";
 import { apiRequest } from "../../auth/api";
 import { CANDIDATA, FLEXAO } from "../../config/campanha";
 import type { FiltrosBusca } from "../../utils/emendasBusca";
 import { BuscaEmendas } from "./BuscaEmendas";
+import { GuiaCandidatura } from "./GuiaCandidatura";
 import { RoscaComposicao } from "./RoscaComposicao";
 import {
   type EmendaPartido,
@@ -77,8 +78,16 @@ export function EmendasWindow({
    * para o fim de uma página de roscas a esconderia justamente de quem abriu a
    * janela para procurar alguma coisa.
    */
-  const [modo, setModo] = useState<"panorama" | "busca">(
+  const [modo, setModo] = useState<"panorama" | "candidatura" | "busca">(
     buscaInicial ? "busca" : "panorama",
+  );
+  /**
+   * Recorte com que a busca deve nascer quando a guia da candidatura manda
+   * para lá ("mostre-me essas 35 emendas paradas"). Fica no estado da janela,
+   * e não em prop, porque o destino é um IRMÃO do componente que pede.
+   */
+  const [recorteDaGuia, setRecorteDaGuia] = useState<Partial<FiltrosBusca> | null>(
+    null,
   );
   const [recorteMunicipal, setRecorteMunicipal] = useState(Boolean(municipioIbge));
   const [janela, setJanela] = useState<JanelaId>("2018");
@@ -165,6 +174,21 @@ export function EmendasWindow({
         >
           Panorama
         </button>
+        {/*
+          A guia da candidatura vem ANTES da busca no seletor porque é a
+          pergunta mais frequente de um mandato — "como estão as MINHAS
+          emendas" —, e o rótulo sai do campanha.conf: trocar de candidatura
+          troca a guia sem tocar em código.
+        */}
+        <button
+          type="button"
+          className={modo === "candidatura" ? "is-active" : ""}
+          aria-pressed={modo === "candidatura"}
+          onClick={() => setModo("candidatura")}
+        >
+          <TrendingUp size={14} aria-hidden />
+          {CANDIDATA.rotuloAba}
+        </button>
         <button
           type="button"
           className={modo === "busca" ? "is-active" : ""}
@@ -176,14 +200,37 @@ export function EmendasWindow({
         </button>
       </div>
 
+      {modo === "candidatura" && (
+        <GuiaCandidatura
+          janela={janela}
+          aoTrocarJanela={setJanela}
+          aoBuscar={(recorte) => {
+            // Todo caminho que sai da guia chega na busca JÁ recortado pela
+            // candidatura: um clique em "35 municípios parados" que abrisse a
+            // busca no estado inteiro devolveria outra coisa.
+            setRecorteDaGuia({
+              anoMin,
+              parlamentar: CANDIDATA.nomeCompleto,
+              ...recorte,
+            });
+            setModo("busca");
+          }}
+        />
+      )}
+
       {modo === "busca" && (
         <BuscaEmendas
+          // A chave força a busca a remontar quando o recorte vindo da guia
+          // muda: sem ela, o estado interno de filtros (que nasce do
+          // filtroInicial) sobreviveria ao clique e o recorte seria ignorado.
+          key={JSON.stringify(recorteDaGuia)}
           filtroInicial={{
             anoMin,
             ...(municipioIbge && recorteMunicipal
               ? { ibgeCode: municipioIbge }
               : {}),
             ...buscaInicial,
+            ...recorteDaGuia,
           }}
           municipioNome={municipioNome}
         />
