@@ -140,7 +140,14 @@ export default function App() {
       <div className="app">
         <header className="header">
           <div className="header-left">
-            {/* Áreas que não cabem na fileira de abas do painel. */}
+            {/*
+              Áreas que não cabem na fileira de abas do painel.
+
+              Desastres é pedido SEM `expandir`: virou janela de página inteira
+              e se abre sozinha por cima. Pedir a expansão do painel junto
+              deixaria o painel esticado ATRÁS da janela, esperando para
+              reaparecer em tela cheia no momento em que ela fechasse.
+            */}
             <HeaderMenu
               onAbrirEstatisticas={() => setEstatisticasAbertas(true)}
               onAbrirOportunidades={() => setOportunidadesAbertas(true)}
@@ -150,7 +157,7 @@ export default function App() {
                 setBuscaDeEmendas(undefined);
                 setEmendasAbertas(true);
               }}
-              onAbrirDesastres={() => pedirAbrirAba("desastres", { expandir: true })}
+              onAbrirDesastres={() => pedirAbrirAba("desastres")}
             />
             {/*
               A logo é branca com fundo transparente, então o header inteiro

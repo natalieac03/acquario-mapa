@@ -68,8 +68,20 @@ OBRIGATORIAS = [
     "CANDIDATA_NOME_COMPLETO", "CANDIDATA_NOME_TRATAMENTO", "CANDIDATA_MARCA",
     "CANDIDATA_ROTULO_ABA", "CANDIDATA_PARTIDO", "CANDIDATA_GENERO",
     "CANDIDATA_NOME_TSE", "CANDIDATA_PARTIDO_TSE", "CANDIDATA_ANOS",
-    "CANDIDATA_SNAPSHOT",
+    "CANDIDATA_SNAPSHOT", "CANDIDATA_FOTO",
 ]
+
+#: Formatos de retrato que o bundler resolve como asset. A lista é fechada de
+#: propósito: um .heic apontado no conf seria copiado sem erro e o navegador
+#: não o mostraria — falha silenciosa, que é o gênero de bug que este
+#: aplicador existe para impedir.
+FOTO_EXTENSOES = {".jpg", ".jpeg", ".png", ".webp", ".avif"}
+
+#: Onde a foto passa a morar DENTRO do repositório. O nome não leva o nome de
+#: ninguém: é a mesma chave em toda instalação, então o import gerado não muda
+#: quando a candidatura muda — e um arquivo esquecido aqui é sobrescrito pela
+#: aplicação seguinte, em vez de conviver com o novo.
+FOTO_DESTINO = RAIZ / "src/assets/candidata-foto"
 
 #: Flexões por gênero. Uma tabela, não ternários espalhados: quando a
 #: instalação troca de F para M, tudo vira junto ou nada vira.
@@ -210,6 +222,16 @@ def validar(conf: dict[str, str]) -> None:
 
     if not re.fullmatch(r"[\d ]+", conf["CANDIDATA_ANOS"].strip()):
         erros.append("CANDIDATA_ANOS: anos separados por espaço (ex.: 2018 2022).")
+
+    # A foto é opcional (vazio = iniciais em círculo), mas quando preenchida
+    # precisa ser um formato que o navegador mostre: extensão desconhecida
+    # seria copiada sem reclamação e daria um retrato em branco na tela.
+    foto = conf["CANDIDATA_FOTO"].strip()
+    if foto and Path(foto).suffix.lower() not in FOTO_EXTENSOES:
+        erros.append(
+            f"CANDIDATA_FOTO: extensão '{Path(foto).suffix}' não é imagem que o "
+            "navegador exiba — use " + ", ".join(sorted(FOTO_EXTENSOES)) + "."
+        )
 
     if erros:
         sys.exit("ERRO em campanha.conf:\n  - " + "\n  - ".join(erros))
@@ -370,6 +392,69 @@ export const FLEXAO = {{
 """
 
 
+def foto_origem(c: dict[str, str]) -> Path | None:
+    """Arquivo de foto apontado pelo conf, resolvido. None quando vazio.
+
+    Absoluto vale como está; relativo é contado da raiz do projeto. Quem
+    aplica normalmente tem a foto fora do repositório — é justamente por isso
+    que ela é COPIADA para dentro em vez de referenciada de onde está.
+    """
+    bruto = c["CANDIDATA_FOTO"].strip()
+    if not bruto:
+        return None
+    caminho = Path(bruto)
+    return caminho if caminho.is_absolute() else RAIZ / caminho
+
+
+def foto_destino(c: dict[str, str]) -> Path | None:
+    """Onde a foto passa a viver dentro de src/assets/. None quando não há."""
+    origem = foto_origem(c)
+    return None if origem is None else FOTO_DESTINO.with_suffix(origem.suffix.lower())
+
+
+def gerar_foto_ts(c: dict[str, str]) -> str:
+    """Módulo com a referência da foto — ou com o `null` que aciona o retrocesso.
+
+    O import é do arquivo COPIADO em src/assets/, nunca do caminho do conf: o
+    conf descreve o disco de quem aplicou, e a imagem do Docker não tem esse
+    disco. Aqui o bundler resolve um asset versionado, e o resultado é o mesmo
+    em qualquer máquina.
+
+    Este módulo fica FORA da fachada `config/campanha.ts` de propósito. A
+    fachada é importada por testes que rodam no node puro
+    (`node --experimental-strip-types`), e o node não sabe importar um .jpeg:
+    pendurar a foto nela derrubaria a suíte inteira de identidade. Quem
+    precisa do retrato importa daqui; quem precisa de nome, gênero e flexão
+    continua importando da fachada.
+    """
+    destino = foto_destino(c)
+    if destino is None:
+        corpo = """
+/**
+ * Esta instalação não tem foto de candidatura: `CANDIDATA_FOTO` está vazio no
+ * campanha.conf. A aba da candidatura mostra as iniciais do nome em círculo.
+ */
+
+export const FOTO_DA_CANDIDATURA: string | null = null;
+"""
+    else:
+        relativo = f"../assets/{destino.name}"
+        corpo = f"""
+/**
+ * Retrato da candidatura desta instalação, copiado para src/assets/ pelo
+ * aplicador a partir de `CANDIDATA_FOTO` no campanha.conf.
+ *
+ * O caminho é sempre interno ao repositório: o build roda em container que
+ * não enxerga o disco de quem aplicou.
+ */
+
+import foto from {ts(relativo)};
+
+export const FOTO_DA_CANDIDATURA: string | null = foto;
+"""
+    return f"{AVISO_TS}{corpo}"
+
+
 def gerar_candidata_py(c: dict[str, str]) -> str:
     f = FLEXOES[c["CANDIDATA_GENERO"]]
     return f'''{AVISO_PY}
@@ -498,6 +583,7 @@ def alvos(c: dict[str, str]) -> list[tuple[Path, str]]:
         (RAIZ / "backend/app/estado.py", gerar_estado_backend(c)),
         (RAIZ / "src/config/candidata.ts", gerar_candidata_ts(c)),
         (RAIZ / "backend/app/candidata.py", gerar_candidata_py(c)),
+        (RAIZ / "src/config/fotoDaCandidatura.ts", gerar_foto_ts(c)),
     ]
 
     # Arquivos com marca VISÍVEL que antes ficavam escritos à mão — é onde a
@@ -531,6 +617,61 @@ def alvos(c: dict[str, str]) -> list[tuple[Path, str]]:
     return lista
 
 
+def alvos_binarios(conf: dict[str, str]) -> list[tuple[Path, bytes]]:
+    """A foto da candidatura, copiada para dentro do repositório.
+
+    Vive fora de `alvos()` porque `alvos()` compara e escreve TEXTO, e uma
+    imagem passada por `read_text` estoura em UnicodeDecodeError. O contrato é
+    o mesmo — (caminho, conteúdo esperado) —, só que em bytes.
+
+    Fonte ausente NÃO é erro quando a cópia já está versionada: quem clona o
+    repositório em outra máquina, e o CI que roda `--conferir`, não têm o
+    disco de quem aplicou. O que seria erro é o conf prometer um retrato que
+    não existe em lugar nenhum — aí a tela cairia para as iniciais sem que
+    ninguém tivesse pedido isso.
+    """
+    destino = foto_destino(conf)
+    if destino is None:
+        return []
+
+    origem = foto_origem(conf)
+    assert origem is not None  # destino só é None quando a origem também é
+
+    if origem.is_file():
+        return [(destino, origem.read_bytes())]
+
+    if destino.is_file():
+        print(
+            f"  aviso: {origem} não existe nesta máquina; mantendo "
+            f"{destino.relative_to(RAIZ)} como está.",
+            file=sys.stderr,
+        )
+        return [(destino, destino.read_bytes())]
+
+    sys.exit(
+        f"ERRO: CANDIDATA_FOTO aponta para {origem}, que não existe, e não há "
+        f"cópia em {destino.relative_to(RAIZ)}. Corrija o caminho no "
+        "campanha.conf ou deixe o campo vazio para usar as iniciais."
+    )
+
+
+def fotos_obsoletas(conf: dict[str, str]) -> list[Path]:
+    """Retratos de instalações anteriores que sobraram em src/assets/.
+
+    O rosto errado é o pior defeito possível neste projeto, e um arquivo
+    órfão é como ele volta: trocar de .jpeg para .png deixaria o retrato
+    antigo no repositório, pronto para ser referenciado de novo por engano na
+    aplicação seguinte. A varredura é do PADRÃO de nome, então nunca alcança
+    outro asset.
+    """
+    destino = foto_destino(conf)
+    return [
+        caminho
+        for caminho in sorted(FOTO_DESTINO.parent.glob(f"{FOTO_DESTINO.name}.*"))
+        if caminho != destino
+    ]
+
+
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--conferir", action="store_true")
@@ -538,6 +679,14 @@ def main() -> int:
 
     conf = carregar_conf()
     divergentes: list[Path] = []
+
+    # A foto é resolvida ANTES de qualquer escrita. `alvos_binarios` aborta
+    # quando o conf promete um retrato que não existe em lugar nenhum, e
+    # abortar no meio deixaria `fotoDaCandidatura.ts` já gravado importando um
+    # asset que não foi copiado — repositório que não compila, por causa de um
+    # caminho errado no conf. Resolver primeiro faz o erro sair antes de o
+    # primeiro arquivo ser tocado.
+    binarios = alvos_binarios(conf)
 
     for caminho, conteudo in alvos(conf):
         atual = caminho.read_text(encoding="utf-8") if caminho.is_file() else None
@@ -549,6 +698,24 @@ def main() -> int:
         caminho.parent.mkdir(parents=True, exist_ok=True)
         caminho.write_text(conteudo, encoding="utf-8")
         print(f"  escrito {caminho.relative_to(RAIZ)}")
+
+    for caminho, bytes_esperados in binarios:
+        atual = caminho.read_bytes() if caminho.is_file() else None
+        if atual == bytes_esperados:
+            continue
+        if args.conferir:
+            divergentes.append(caminho)
+            continue
+        caminho.parent.mkdir(parents=True, exist_ok=True)
+        caminho.write_bytes(bytes_esperados)
+        print(f"  copiado {caminho.relative_to(RAIZ)}")
+
+    for caminho in fotos_obsoletas(conf):
+        if args.conferir:
+            divergentes.append(caminho)
+            continue
+        caminho.unlink()
+        print(f"  removido {caminho.relative_to(RAIZ)} (retrato de outra instalação)")
 
     if args.conferir and divergentes:
         print("Arquivos gerados divergem de campanha.conf:", file=sys.stderr)

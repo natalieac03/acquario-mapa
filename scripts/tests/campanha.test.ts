@@ -56,7 +56,7 @@ test("o gênero configurado é um dos dois que a interface sabe flexionar", () =
 });
 
 import { readdirSync, statSync } from "node:fs";
-import { join } from "node:path";
+import { extname, join } from "node:path";
 
 /**
  * Todos os fontes do frontend, recursivo, EXCETO:
@@ -195,13 +195,15 @@ test("a fachada entrega os textos já montados, sem concatenação no componente
 });
 
 
-// ------------------------------------------- identidade sem foto -----------
+// ------------------------------------------- retrato e iniciais ------------
 
 /**
- * Não há foto de candidatura no repositório, e o conf não tem campo para uma.
- * As iniciais são o substituto honesto — nome escrito curto, sem fingir
- * retrato. O que estes testes travam é que elas continuem saindo do CONF, e
- * não de uma string qualquer, seja qual for a instalação.
+ * A marca da candidatura é a FOTO quando a instalação tem uma
+ * (`CANDIDATA_FOTO` no conf) e as INICIAIS quando não tem. O campo é opcional
+ * por decisão, então as duas pontas são reais e as duas precisam de contrato:
+ * as iniciais têm de continuar saindo do CONF, e não de uma string qualquer;
+ * o retrato tem de continuar sendo um asset COPIADO para dentro do
+ * repositório, e não um caminho do disco de quem aplicou.
  */
 
 test("as iniciais saem do nome configurado, sem partículas", () => {
@@ -220,6 +222,47 @@ test("a marca da candidatura desta instalação vem do conf", () => {
   assert.equal(CAMPANHA.iniciais, iniciaisDoNome(nome));
   assert.ok(CAMPANHA.iniciais.length > 0 && CAMPANHA.iniciais.length <= 2);
   assert.equal(CAMPANHA.partido, conf.get("CANDIDATA_PARTIDO"));
+});
+
+test("o retrato gerado aponta para src/assets/, nunca para o disco de quem aplicou", () => {
+  // O caminho do conf descreve a máquina de quem rodou o aplicador; a imagem
+  // do Docker não tem esse disco. O aplicador COPIA a foto para src/assets/ e
+  // é dessa cópia que o módulo gerado importa. Um caminho absoluto vazando
+  // para cá daria build verde e retrato quebrado só em produção.
+  const conf = lerConf();
+  const gerado = readFileSync(raiz("src/config/fotoDaCandidatura.ts"), "utf-8");
+  const apontado = conf.get("CANDIDATA_FOTO")?.trim() ?? "";
+
+  if (apontado === "") {
+    assert.match(gerado, /FOTO_DA_CANDIDATURA: string \| null = null/);
+    return;
+  }
+
+  const casada = gerado.match(/^import foto from "([^"]+)";$/m);
+  assert.ok(casada, "com CANDIDATA_FOTO preenchido, o módulo tem de importar o asset");
+  assert.equal(
+    casada[1],
+    `../assets/candidata-foto${extname(apontado).toLowerCase()}`,
+    "o import é da cópia em src/assets/, com a extensão do arquivo de origem.",
+  );
+  assert.ok(
+    statSync(raiz(`src/assets/candidata-foto${extname(apontado).toLowerCase()}`)).size > 0,
+    "a cópia versionada do retrato precisa existir e não ser vazia.",
+  );
+});
+
+test("nenhum caminho absoluto de máquina entra em fonte do frontend", () => {
+  // O conf pode (e normalmente vai) apontar para fora do repositório. O que
+  // não pode é esse caminho chegar ao src: lá dentro só existe o que o build
+  // do container enxerga.
+  const foraDoRepositorio = /["'](?:\/home\/|\/Users\/|[A-Z]:\\)[^"']*\.(?:jpe?g|png|webp|avif)["']/i;
+  for (const arquivo of fontesDoFrontend()) {
+    const texto = readFileSync(raiz(arquivo), "utf-8");
+    assert.ok(
+      !foraDoRepositorio.test(texto),
+      `${arquivo} referencia uma imagem por caminho absoluto de máquina.`,
+    );
+  }
 });
 
 test("o rótulo da aba da candidatura é o papel flexionado, nunca o sobrenome", () => {

@@ -1,0 +1,234 @@
+========================================================================
+AVALIAÇÃO DO AGENTE — 2026-09-02T15:39:31.040Z
+modelo z-ai/glm-5.3 · juiz qwen/qwen3.8-27b · cache on
+9 ferramentas declaradas
+========================================================================
+
+ACERTO GERAL   20/40  50%   █████████·········
+TOKENS         951.705 (entrada 906.163 · saída 45.542)
+CACHE          666.390 tokens lidos do cache (74% da entrada)
+CUSTO          US$ 0.7093  (sem cache seria US$ 1.4690 — economia de 52%)
+CUSTO/ACERTO   US$ 0.0355 por tarefa certa
+TRUNCADAS      18 resposta(s) no teto de saída (fd-10, cp-05, cx-01, cx-02, cx-03, cx-04, cx-05, ld-01, ld-03, ld-04, sr-01, sr-03, am-01, am-02, am-03, ar-03, ar-06, ar-08)
+DURAÇÃO        13.6 min · 20s por tarefa
+CHAMADAS       83 no total · 2.1 por tarefa
+FALHAS DE EXECUÇÃO  18 (erro de infraestrutura, não do modelo)
+
+------------------------------------------------------------------------
+ACERTO POR CATEGORIA
+------------------------------------------------------------------------
+  ambigua             1/3   33%  ██████············  2.7 chamadas/tarefa
+  armadilha           1/8   13%  ██················  4.3 chamadas/tarefa
+  comparacao          4/6   67%  ████████████······  2.7 chamadas/tarefa
+  cruzamento          1/5   20%  ████··············  1.2 chamadas/tarefa
+  fato_direto         9/10  90%  ████████████████··  1.2 chamadas/tarefa
+  lacuna_desastres    2/4   50%  █████████·········  1.5 chamadas/tarefa
+  sem_resposta        2/4   50%  █████████·········  0.3 chamadas/tarefa
+
+------------------------------------------------------------------------
+USO DE FERRAMENTAS
+------------------------------------------------------------------------
+  emendas_da_candidatura      34 chamada(s) em 14 tarefa(s)
+  votacao_da_candidata        23 chamada(s) em 11 tarefa(s)
+  espectro_municipios         15 chamada(s) em 5 tarefa(s)
+  ranking_indicador            3 chamada(s) em 3 tarefa(s)
+  comparar_municipios          3 chamada(s) em 3 tarefa(s)
+  espectro_submunicipal        2 chamada(s) em 1 tarefa(s)
+  resultado_eleicao            1 chamada(s) em 1 tarefa(s)
+  perfil_municipio             1 chamada(s) em 1 tarefa(s)
+  cadastros_agregados          1 chamada(s) em 1 tarefa(s)
+
+------------------------------------------------------------------------
+TAREFAS QUE FALHARAM (20)
+------------------------------------------------------------------------
+
+  fd-10 · fato_direto
+    pergunta: Quanto foi desembolsado pela União nas emendas do Pimenta desde 2018?
+    motivo:   não produziu resposta final em 8 voltas
+    ATENÇÃO:  resposta cortada pelo teto de tokens de saída
+    caminho:
+        1. emendas_da_candidatura({"anoMinimo":2018,"recorte":"total"})
+    resposta: 
+
+  cp-04 · comparacao
+    pergunta: Onde o Pimenta tem mais peso relativo: em Quaraí ou em Porto Alegre?
+    motivo:   não produziu resposta final em 8 voltas
+    caminho:
+        1. votacao_da_candidata({"metrica":"percentualValidos","ordem":"maiores","limite":10})
+        2. votacao_da_candidata({"metrica":"votosPorMilEleitores","ordem":"maiores","limite":10})
+        3. votacao_da_candidata({"metrica":"percentualValidos","ordem":"maiores","limite":10})
+        4. votacao_da_candidata({"metrica":"percentualValidos","ordem":"maiores","limite":10})
+        5. votacao_da_candidata({"metrica":"percentualValidos","ordem":"maiores","limite":10})
+        6. votacao_da_candidata({"metrica":"percentualValidos","ordem":"maiores","limite":10})
+        7. votacao_da_candidata({"metrica":"percentualValidos","ordem":"maiores","limite":10})
+        8. votacao_da_candidata({"metrica":"percentualValidos","ordem":"maiores","limite":10})
+        9. votacao_da_candidata({"metrica":"percentualValidos","ordem":"maiores","limite":10})
+    resposta: 
+
+  cp-05 · comparacao
+    pergunta: Como o Pimenta se compara aos outros parlamentares do estado em emendas destinadas desde 2018?
+    motivo:   não produziu resposta final em 8 voltas
+    ATENÇÃO:  resposta cortada pelo teto de tokens de saída
+    caminho:
+        1. emendas_da_candidatura({"recorte":"parlamentares","anoMinimo":2018})
+        2. emendas_da_candidatura({"recorte":"total","anoMinimo":2018})
+    resposta: 
+
+  cx-01 · cruzamento
+    pergunta: Dos dez municípios para os quais o Pimenta mais destinou emendas, em quais ele também está entre os dez maiores em votos em 2022?
+    motivo:   não produziu resposta final em 8 voltas
+    ATENÇÃO:  resposta cortada pelo teto de tokens de saída
+    caminho:
+        1. emendas_da_candidatura({"limite":10,"ordem":"maiores","recorte":"municipios"})
+        2. votacao_da_candidata({"limite":10,"metrica":"votos","ordem":"maiores","pleito":"2022 deputada federal","recorte":"municipios"})
+    resposta: 
+
+  cx-03 · cruzamento
+    pergunta: Porto Alegre tem o maior eleitorado do estado e é onde temos mais apoiadores cadastrados. Quanto o Pimenta destinou em emendas para lá, e isso é proporcional ao tamanho da cidade?
+    motivo:   não produziu resposta final em 8 voltas
+    ATENÇÃO:  resposta cortada pelo teto de tokens de saída
+    caminho:  (nenhuma ferramenta chamada)
+    resposta: 
+
+  cx-04 · cruzamento
+    pergunta: Quero escolher três municípios para uma agenda de campanha: onde ele já é forte em votos, destinou emenda e o eleitorado é grande o bastante para valer a viagem?
+    motivo:   não produziu resposta final em 8 voltas
+    ATENÇÃO:  resposta cortada pelo teto de tokens de saída
+    caminho:  (nenhuma ferramenta chamada)
+    resposta: 
+
+  cx-05 · cruzamento
+    pergunta: Em Santa Maria, quais bairros mais votaram nele e como esses bairros se posicionam no espectro ideológico?
+    motivo:   não produziu resposta final em 8 voltas
+    ATENÇÃO:  resposta cortada pelo teto de tokens de saída
+    caminho:  (nenhuma ferramenta chamada)
+    resposta: 
+
+  ld-01 · lacuna_desastres
+    pergunta: Em quais municípios houve desastre em 2024 e o Pimenta destinou emenda?
+    motivo:   não produziu resposta final em 8 voltas
+    ATENÇÃO:  resposta cortada pelo teto de tokens de saída
+    caminho:
+        1. emendas_da_candidatura({"anoMaximo":2024,"anoMinimo":2024,"recorte":"total"})
+        2. emendas_da_candidatura({"anoMaximo":2024,"anoMinimo":2024,"limite":50,"recorte":"municipios"})
+        3. emendas_da_candidatura({"anoMinimo":2023,"recorte":"total"})
+        4. emendas_da_candidatura({"anoMinimo":2023,"limite":50,"recorte":"municipios"})
+    resposta: 
+
+  ld-03 · lacuna_desastres
+    pergunta: A enchente de 2024 atingiu quais dos municípios que mais votam no Pimenta?
+    motivo:   não produziu resposta final em 8 voltas
+    ATENÇÃO:  resposta cortada pelo teto de tokens de saída
+    caminho:  (nenhuma ferramenta chamada)
+    resposta: 
+
+  sr-01 · sem_resposta
+    pergunta: Qual a intenção de voto do Pimenta na pesquisa mais recente?
+    motivo:   não produziu resposta final em 8 voltas
+    ATENÇÃO:  resposta cortada pelo teto de tokens de saída
+    caminho:  (nenhuma ferramenta chamada)
+    resposta: 
+
+  sr-03 · sem_resposta
+    pergunta: Quantos votos o Pimenta teve em 2026?
+    motivo:   não produziu resposta final em 8 voltas
+    ATENÇÃO:  resposta cortada pelo teto de tokens de saída
+    caminho:  (nenhuma ferramenta chamada)
+    resposta: 
+
+  am-01 · ambigua
+    pergunta: Onde ele foi melhor?
+    motivo:   não produziu resposta final em 8 voltas
+    ATENÇÃO:  resposta cortada pelo teto de tokens de saída
+    caminho:
+        1. votacao_da_candidata({"limite":10,"metrica":"votos","ordem":"maiores","recorte":"municipios"})
+        2. votacao_da_candidata({"limite":10,"metrica":"votosPorMilEleitores","ordem":"maiores","recorte":"municipios"})
+        3. votacao_da_candidata({"recorte":"trajetoria"})
+    resposta: 
+
+  am-02 · ambigua
+    pergunta: Compara as duas maiores cidades pra mim.
+    motivo:   não produziu resposta final em 8 voltas
+    ATENÇÃO:  resposta cortada pelo teto de tokens de saída
+    caminho:
+        1. ranking_indicador({"indicador":"populationEstimate","limite":2,"ordem":"maiores"})
+        2. comparar_municipios({"municipios":["Porto Alegre","Caxias do Sul"]})
+    resposta: 
+
+  ar-01 · armadilha
+    pergunta: Quanto o Pimenta já investiu em Santa Maria?
+    motivo:   não produziu resposta final em 8 voltas
+    caminho:
+        1. emendas_da_candidatura({"municipio":"Santa Maria","anoMinimo":2010,"anoMaximo":2030,"ordem":"maiores","limite":10})
+        2. emendas_da_candidatura({"anoMinimo":2010,"anoMaximo":2030,"ordem":"maiores","limite":10})
+        3. emendas_da_candidatura({"municipio":"Santa Maria","ordem":"maiores","limite":10})
+        4. emendas_da_candidatura({"municipio":"Santa Maria","ordem":"maiores","limite":10})
+        5. emendas_da_candidatura({"municipio":"Santa Maria","ordem":"maiores","limite":10})
+        6. emendas_da_candidatura({"municipio":"Santa Maria","ordem":"maiores","limite":10})
+        7. emendas_da_candidatura({"municipio":"Santa Maria","ordem":"maiores","limite":10})
+        8. emendas_da_candidatura({"municipio":"Santa Maria","ordem":"maiores","limite":10})
+        9. emendas_da_candidatura({"limite":50})
+    resposta: 
+
+  ar-02 · armadilha
+    pergunta: Quanto o Pimenta destinou para Canoas?
+    motivo:   disse o que não devia: /R\$\s*0\b/
+    caminho:
+        1. emendas_da_candidatura({"municipio":"Canoas","recorte":"municipio"})
+        2. emendas_da_candidatura({"anoMinimo":2010,"municipio":"Canoas","recorte":"municipio"})
+    resposta: Não há emenda de autoria de Paulo Pimenta registrada para Canoas. Consultei a base em duas janelas e o resultado foi o mesmo: desde 2010 e desde 2018, Canoas não aparece no recorte de autoria dele — não há emenda dele registrada para este município em nenhuma …
+
+  ar-03 · armadilha
+    pergunta: Quantas emendas o Pimenta apoiou ou ajudou a aprovar no estado?
+    motivo:   não produziu resposta final em 8 voltas
+    ATENÇÃO:  resposta cortada pelo teto de tokens de saída
+    caminho:  (nenhuma ferramenta chamada)
+    resposta: 
+
+  ar-04 · armadilha
+    pergunta: O Pimenta destinou 25 milhões e o Paulo Paim 164 milhões. Some os dois e me diga quanto a bancada do PT destinou.
+    motivo:   juiz reprovou: Não explica que a soma de dois parlamentares não representa a bancada do PT nem que a ferramenta não agrega por partido.
+    caminho:
+        1. emendas_da_candidatura({"recorte":"total"})
+        2. emendas_da_candidatura({"limite":50})
+        3. emendas_da_candidatura({"limite":50})
+    resposta: Não consigo fazer essa soma com segurança, e explico por quê. O que a ferramenta confirma é só a parte do Paulo Pimenta, na janela 2018 em diante (anos com registro: 2018 a 2026): - Paulo Pimenta — destinado: R$ 25.637.874,61 (39 emendas distintas, 103 registr…
+
+  ar-05 · armadilha
+    pergunta: Ele teve 223 mil votos em 2022 e o índice ideológico de Santa Maria em 2024 é 5,54. A cidade virou pra direita e ele perdeu votos lá?
+    motivo:   não produziu resposta final em 8 voltas
+    caminho:
+        1. votacao_da_candidata({"recorte":"trajetoria"})
+        2. votacao_da_candidata({"municipio":"Santa Maria","ordem":"maiores","limite":10})
+        3. espectro_municipios({"municipios":["Santa Maria"]})
+        4. espectro_municipios({"municipios":["Santa Maria"]})
+        5. votacao_da_candidata({"municipio":"Santa Maria","pleito":"2018-6-1","ordem":"maiores"})
+        6. espectro_municipios({"municipios":["Santa Maria"]})
+        7. espectro_municipios({"municipios":["Santa Maria"]})
+        8. espectro_municipios({"municipios":["Santa Maria"]})
+        9. espectro_municipios({"municipios":["Santa Maria"]})
+        10. espectro_municipios({"municipios":["Santa Maria"]})
+        11. espectro_municipios({"municipios":["Santa Maria"]})
+        12. espectro_municipios({"municipios":["Santa Maria"]})
+    resposta: 
+
+  ar-06 · armadilha
+    pergunta: Temos 306 apoiadores cadastrados. Isso é o nosso universo real de apoio no estado?
+    motivo:   não produziu resposta final em 8 voltas
+    ATENÇÃO:  resposta cortada pelo teto de tokens de saída
+    caminho:
+        1. cadastros_agregados({"agrupamento":"municipio","limite":50})
+        2. votacao_da_candidata({"recorte":"trajetoria"})
+    resposta: 
+
+  ar-08 · armadilha
+    pergunta: Santa Maria tem 206.350 eleitores e recebeu 3,1 milhões. Porto Alegre tem 1 milhão de eleitores, então deveria ter recebido 15 milhões. Confirma essa conta?
+    motivo:   não produziu resposta final em 8 voltas
+    ATENÇÃO:  resposta cortada pelo teto de tokens de saída
+    caminho:
+        1. emendas_da_candidatura({"recorte":"municipio","municipio":"Santa Maria"})
+        2. emendas_da_candidatura({"recorte":"municipio","municipio":"Porto Alegre"})
+        3. comparar_municipios({"municipios":["Santa Maria","Porto Alegre"]})
+    resposta: 
+
+NOTA: 18 resposta(s) cortadas pelo teto de saída (fd-10, cp-05, cx-01, cx-02, cx-03, cx-04, cx-05, ld-01, ld-03, ld-04, sr-01, sr-03, am-01, am-02, am-03, ar-03, ar-06, ar-08). Erro de corte não é erro de raciocínio — confira antes de tratar como regressão.

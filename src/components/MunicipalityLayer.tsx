@@ -113,7 +113,7 @@ import {
 import { CandidateLegend } from "./CandidateLegend";
 import { EmendasLegend } from "./EmendasTab";
 import { useEmendasLayer } from "../hooks/useEmendasLayer";
-import { DesastresLegend } from "./DesastresTab";
+import { DesastresLegend } from "./desastres/DesastresLegend";
 import { formatDesastresValue } from "../utils/desastresLayer";
 import { DESASTRES_METRICS, useDesastresLayer } from "../hooks/useDesastresLayer";
 import { JANELAS } from "../hooks/useEmendas";

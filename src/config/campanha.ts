@@ -51,10 +51,16 @@ export function flexionar(feminino: string, masculino: string): string {
  * "dos") ficam de fora: elas não são nome, e uma inicial "D" não identifica
  * ninguém.
  *
- * Existe porque NÃO HÁ foto de candidatura no repositório e o `campanha.conf`
- * não tem campo para uma. Iniciais não fingem ser retrato: são o nome, escrito
- * curto. Quando a foto virar campo do conf, esta função vira o retrocesso —
- * o que se mostra enquanto o arquivo não chegou.
+ * É o RETROCESSO da foto, não um substituto provisório dela. O campo
+ * `CANDIDATA_FOTO` do campanha.conf é opcional por decisão — pré-campanha,
+ * candidatura sem material aprovado, ambiente de demonstração —, e a
+ * instalação sem retrato precisa de uma marca que identifique sem prometer
+ * um rosto. Iniciais são o nome, escrito curto.
+ *
+ * A foto em si não passa por aqui: ela é asset do bundler e mora em
+ * `config/fotoDaCandidatura.ts`, também gerado pelo aplicador. Esta fachada é
+ * importada por testes que rodam no node puro, que não sabe importar um
+ * .jpeg — pendurar o retrato nela derrubaria a suíte de identidade inteira.
  */
 const PARTICULAS = new Set(["de", "da", "do", "das", "dos", "e", "di", "del", "der"]);
 

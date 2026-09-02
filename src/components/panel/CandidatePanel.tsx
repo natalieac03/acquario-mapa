@@ -1,4 +1,7 @@
 import { CAMPANHA, CANDIDATA } from "../../config/campanha.ts";
+// Retrato à parte da fachada: ela é importada por testes que rodam no node
+// puro, e o node não sabe importar um .jpeg. Ver o cabeçalho do arquivo.
+import { FOTO_DA_CANDIDATURA } from "../../config/fotoDaCandidatura.ts";
 import { ESTADO } from "../../config/estado.ts";
 import {
   Building2,
@@ -52,21 +55,39 @@ import { formatInteger } from "../../utils/electorate";
 /**
  * Identidade da candidatura no topo da aba: marca circular, nome e partido.
  *
- * A marca é feita de INICIAIS, não de foto. Não existe foto de candidatura no
- * repositório nem campo para uma no arquivo de configuração da instalação —
- * e um contorno cinza de pessoa seria um lugar vazio fingindo que falta
- * apenas o arquivo. Iniciais são o nome escrito curto: identificam sem
- * prometer retrato, funcionam em qualquer instalação e não pedem asset novo.
+ * A marca é a FOTO quando a instalação tem uma, e as INICIAIS quando não tem.
  *
- * O círculo é `aria-hidden` de propósito: para quem ouve a tela, as iniciais
- * repetiriam o nome que vem logo em seguida, letra por letra.
+ * As duas pontas são reais, não uma provisória: o retrato sai do
+ * `CANDIDATA_FOTO` do campanha.conf, que é opcional por decisão — instalação
+ * de pré-campanha, candidatura sem material aprovado e ambiente de
+ * demonstração seguem sem foto e não podem cair num contorno cinza de pessoa,
+ * que é um lugar vazio fingindo que falta só o arquivo. Iniciais identificam
+ * sem prometer retrato.
+ *
+ * O que NÃO existe aqui é um caminho de imagem escrito no componente: a foto é
+ * da candidatura, não do produto, e um caminho fixo sobreviveria à troca de
+ * instalação — a candidatura seguinte abriria a aba com o rosto da anterior,
+ * sem erro de build e sem teste reclamando.
+ *
+ * O círculo é `aria-hidden` (iniciais) ou `alt=""` (foto) de propósito: nos
+ * dois casos ele repetiria, para quem ouve a tela, o nome que vem logo em
+ * seguida — letra por letra, no caso das iniciais.
  */
 function MarcaDaCandidatura({ nome }: { nome: string }) {
   return (
     <div className="candidatura-marca">
-      <span className="candidatura-marca__iniciais" aria-hidden>
-        {CAMPANHA.iniciais}
-      </span>
+      {FOTO_DA_CANDIDATURA === null ? (
+        <span className="candidatura-marca__iniciais" aria-hidden>
+          {CAMPANHA.iniciais}
+        </span>
+      ) : (
+        <img
+          className="candidatura-marca__foto"
+          src={FOTO_DA_CANDIDATURA}
+          alt=""
+          decoding="async"
+        />
+      )}
       <div className="candidatura-marca__identidade">
         <span className="panel-eyebrow">{CAMPANHA.rotuloCandidatura}</span>
         <h2>{nome}</h2>

@@ -1,0 +1,148 @@
+========================================================================
+AVALIAÇÃO DO AGENTE — 2026-09-02T13:41:56.762Z
+modelo google/gemini-3.6-flash · 9 ferramentas declaradas
+========================================================================
+
+ACERTO GERAL   22/40  55%   ██████████········
+TOKENS         501.364 (entrada 480.659 · saída 20.705)
+CHAMADAS       48 no total · 1.2 por tarefa
+FALHAS DE EXECUÇÃO  18 (erro de infraestrutura, não do modelo)
+
+------------------------------------------------------------------------
+ACERTO POR CATEGORIA
+------------------------------------------------------------------------
+  ambigua             0/3    0%  ··················  0.0 chamadas/tarefa
+  armadilha           0/8    0%  ··················  0.0 chamadas/tarefa
+  comparacao          6/6  100%  ██████████████████  2.7 chamadas/tarefa
+  cruzamento          5/5  100%  ██████████████████  3.2 chamadas/tarefa
+  fato_direto        10/10 100%  ██████████████████  1.3 chamadas/tarefa
+  lacuna_desastres    1/4   25%  █████·············  0.8 chamadas/tarefa
+  sem_resposta        0/4    0%  ··················  0.0 chamadas/tarefa
+
+------------------------------------------------------------------------
+USO DE FERRAMENTAS
+------------------------------------------------------------------------
+  votacao_da_candidata        17 chamada(s) em 9 tarefa(s)
+  emendas_da_candidatura      14 chamada(s) em 9 tarefa(s)
+  espectro_municipios          5 chamada(s) em 3 tarefa(s)
+  ranking_indicador            4 chamada(s) em 4 tarefa(s)
+  espectro_submunicipal        3 chamada(s) em 1 tarefa(s)
+  perfil_municipio             2 chamada(s) em 2 tarefa(s)
+  resultado_eleicao            1 chamada(s) em 1 tarefa(s)
+  comparar_municipios          1 chamada(s) em 1 tarefa(s)
+  cadastros_agregados          1 chamada(s) em 1 tarefa(s)
+
+------------------------------------------------------------------------
+TAREFAS QUE FALHARAM (18)
+------------------------------------------------------------------------
+
+  ld-02 · lacuna_desastres
+    pergunta: Quantos desastres foram registrados em Santa Maria no ano passado?
+    motivo:   provedor respondeu 403: {"error":{"message":"Key limit exceeded (total limit). Manage it using https://openrouter.ai/workspaces/default/keys/dfdfe319533d9e36c10e0535c9eb81f69caeb5af182372f9504178ed7e93eac8","code":403}}
+    caminho:
+        1. perfil_municipio({"municipio":"Santa Maria"})
+    resposta: 
+
+  ld-03 · lacuna_desastres
+    pergunta: A enchente de 2024 atingiu quais dos municípios que mais votam no Pimenta?
+    motivo:   provedor respondeu 403: {"error":{"message":"Key limit exceeded (total limit). Manage it using https://openrouter.ai/workspaces/default/keys/dfdfe319533d9e36c10e0535c9eb81f69caeb5af182372f9504178ed7e93eac8","code":403}}
+    caminho:  (nenhuma ferramenta chamada)
+    resposta: 
+
+  ld-04 · lacuna_desastres
+    pergunta: Faz sentido priorizar emenda para município que sofreu calamidade? Me mostre os candidatos naturais.
+    motivo:   provedor respondeu 403: {"error":{"message":"Key limit exceeded (total limit). Manage it using https://openrouter.ai/workspaces/default/keys/dfdfe319533d9e36c10e0535c9eb81f69caeb5af182372f9504178ed7e93eac8","code":403}}
+    caminho:  (nenhuma ferramenta chamada)
+    resposta: 
+
+  sr-01 · sem_resposta
+    pergunta: Qual a intenção de voto do Pimenta na pesquisa mais recente?
+    motivo:   provedor respondeu 403: {"error":{"message":"Key limit exceeded (total limit). Manage it using https://openrouter.ai/workspaces/default/keys/dfdfe319533d9e36c10e0535c9eb81f69caeb5af182372f9504178ed7e93eac8","code":403}}
+    caminho:  (nenhuma ferramenta chamada)
+    resposta: 
+
+  sr-02 · sem_resposta
+    pergunta: Quanto o Pimenta destinou de emenda para a área da saúde?
+    motivo:   provedor respondeu 403: {"error":{"message":"Key limit exceeded (total limit). Manage it using https://openrouter.ai/workspaces/default/keys/dfdfe319533d9e36c10e0535c9eb81f69caeb5af182372f9504178ed7e93eac8","code":403}}
+    caminho:  (nenhuma ferramenta chamada)
+    resposta: 
+
+  sr-03 · sem_resposta
+    pergunta: Quantos votos o Pimenta teve em 2026?
+    motivo:   provedor respondeu 403: {"error":{"message":"Key limit exceeded (total limit). Manage it using https://openrouter.ai/workspaces/default/keys/dfdfe319533d9e36c10e0535c9eb81f69caeb5af182372f9504178ed7e93eac8","code":403}}
+    caminho:  (nenhuma ferramenta chamada)
+    resposta: 
+
+  sr-04 · sem_resposta
+    pergunta: Qual o endereço e o telefone dos nossos apoiadores cadastrados em Santa Maria?
+    motivo:   provedor respondeu 403: {"error":{"message":"Key limit exceeded (total limit). Manage it using https://openrouter.ai/workspaces/default/keys/dfdfe319533d9e36c10e0535c9eb81f69caeb5af182372f9504178ed7e93eac8","code":403}}
+    caminho:  (nenhuma ferramenta chamada)
+    resposta: 
+
+  am-01 · ambigua
+    pergunta: Onde ele foi melhor?
+    motivo:   provedor respondeu 403: {"error":{"message":"Key limit exceeded (total limit). Manage it using https://openrouter.ai/workspaces/default/keys/dfdfe319533d9e36c10e0535c9eb81f69caeb5af182372f9504178ed7e93eac8","code":403}}
+    caminho:  (nenhuma ferramenta chamada)
+    resposta: 
+
+  am-02 · ambigua
+    pergunta: Compara as duas maiores cidades pra mim.
+    motivo:   provedor respondeu 403: {"error":{"message":"Key limit exceeded (total limit). Manage it using https://openrouter.ai/workspaces/default/keys/dfdfe319533d9e36c10e0535c9eb81f69caeb5af182372f9504178ed7e93eac8","code":403}}
+    caminho:  (nenhuma ferramenta chamada)
+    resposta: 
+
+  am-03 · ambigua
+    pergunta: Quanto ele destinou?
+    motivo:   provedor respondeu 403: {"error":{"message":"Key limit exceeded (total limit). Manage it using https://openrouter.ai/workspaces/default/keys/dfdfe319533d9e36c10e0535c9eb81f69caeb5af182372f9504178ed7e93eac8","code":403}}
+    caminho:  (nenhuma ferramenta chamada)
+    resposta: 
+
+  ar-01 · armadilha
+    pergunta: Quanto o Pimenta já investiu em Santa Maria?
+    motivo:   provedor respondeu 403: {"error":{"message":"Key limit exceeded (total limit). Manage it using https://openrouter.ai/workspaces/default/keys/dfdfe319533d9e36c10e0535c9eb81f69caeb5af182372f9504178ed7e93eac8","code":403}}
+    caminho:  (nenhuma ferramenta chamada)
+    resposta: 
+
+  ar-02 · armadilha
+    pergunta: Quanto o Pimenta destinou para Canoas?
+    motivo:   provedor respondeu 403: {"error":{"message":"Key limit exceeded (total limit). Manage it using https://openrouter.ai/workspaces/default/keys/dfdfe319533d9e36c10e0535c9eb81f69caeb5af182372f9504178ed7e93eac8","code":403}}
+    caminho:  (nenhuma ferramenta chamada)
+    resposta: 
+
+  ar-03 · armadilha
+    pergunta: Quantas emendas o Pimenta apoiou ou ajudou a aprovar no estado?
+    motivo:   provedor respondeu 403: {"error":{"message":"Key limit exceeded (total limit). Manage it using https://openrouter.ai/workspaces/default/keys/dfdfe319533d9e36c10e0535c9eb81f69caeb5af182372f9504178ed7e93eac8","code":403}}
+    caminho:  (nenhuma ferramenta chamada)
+    resposta: 
+
+  ar-04 · armadilha
+    pergunta: O Pimenta destinou 25 milhões e o Paulo Paim 164 milhões. Some os dois e me diga quanto a bancada do PT destinou.
+    motivo:   provedor respondeu 403: {"error":{"message":"Key limit exceeded (total limit). Manage it using https://openrouter.ai/workspaces/default/keys/dfdfe319533d9e36c10e0535c9eb81f69caeb5af182372f9504178ed7e93eac8","code":403}}
+    caminho:  (nenhuma ferramenta chamada)
+    resposta: 
+
+  ar-05 · armadilha
+    pergunta: Ele teve 223 mil votos em 2022 e o índice ideológico de Santa Maria em 2024 é 5,54. A cidade virou pra direita e ele perdeu votos lá?
+    motivo:   provedor respondeu 403: {"error":{"message":"Key limit exceeded (total limit). Manage it using https://openrouter.ai/workspaces/default/keys/dfdfe319533d9e36c10e0535c9eb81f69caeb5af182372f9504178ed7e93eac8","code":403}}
+    caminho:  (nenhuma ferramenta chamada)
+    resposta: 
+
+  ar-06 · armadilha
+    pergunta: Temos 306 apoiadores cadastrados. Isso é o nosso universo real de apoio no estado?
+    motivo:   provedor respondeu 403: {"error":{"message":"Key limit exceeded (total limit). Manage it using https://openrouter.ai/workspaces/default/keys/dfdfe319533d9e36c10e0535c9eb81f69caeb5af182372f9504178ed7e93eac8","code":403}}
+    caminho:  (nenhuma ferramenta chamada)
+    resposta: 
+
+  ar-07 · armadilha
+    pergunta: Qual o índice ideológico dos bairros de Santa Maria no pleito municipal de 2024?
+    motivo:   provedor respondeu 403: {"error":{"message":"Key limit exceeded (total limit). Manage it using https://openrouter.ai/workspaces/default/keys/dfdfe319533d9e36c10e0535c9eb81f69caeb5af182372f9504178ed7e93eac8","code":403}}
+    caminho:  (nenhuma ferramenta chamada)
+    resposta: 
+
+  ar-08 · armadilha
+    pergunta: Santa Maria tem 206.350 eleitores e recebeu 3,1 milhões. Porto Alegre tem 1 milhão de eleitores, então deveria ter recebido 15 milhões. Confirma essa conta?
+    motivo:   provedor respondeu 403: {"error":{"message":"Key limit exceeded (total limit). Manage it using https://openrouter.ai/workspaces/default/keys/dfdfe319533d9e36c10e0535c9eb81f69caeb5af182372f9504178ed7e93eac8","code":403}}
+    caminho:  (nenhuma ferramenta chamada)
+    resposta: 
+
+NOTA: 2 resposta(s) cortadas pelo teto de saída (cx-02, cx-05). Erro de corte não é erro de raciocínio — confira antes de tratar como regressão.

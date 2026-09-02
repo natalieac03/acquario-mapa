@@ -248,6 +248,18 @@ export function EmendasWindow({
         </button>
       </div>
 
+      {/*
+        O miolo é quem rola, e a moldura ocupa a tela inteira.
+
+        Antes não havia este invólucro: as seções eram filhas diretas da
+        moldura, e a rolagem tinha sido resolvida pondo teto de altura no
+        `.stats-window`. Como a moldura é a MESMA das janelas de Oportunidades
+        e Estatísticas, o teto cortava as três — janela de 86% de altura com o
+        mapa aparecendo por baixo. Um contêiner próprio devolve a rolagem a
+        quem tem conteúdo longo sem tocar em quem divide a moldura.
+      */}
+      <div className="emendas-conteudo">
+
       {modo === "parlamentares" && rota.slug === null && (
         <SeletorParlamentar
           recorte={recorte}
@@ -600,6 +612,8 @@ export function EmendasWindow({
         estado. O recorte territorial é por município DO PROPONENTE, não pelo local de
         execução da obra.
       </footer>
+
+      </div>
     </div>
   );
 }

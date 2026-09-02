@@ -1,0 +1,69 @@
+========================================================================
+AVALIAÇÃO DO AGENTE — 2026-09-02T13:06:07.867Z
+modelo google/gemini-3.6-flash · 9 ferramentas declaradas
+========================================================================
+
+ACERTO GERAL   36/40  90%   ████████████████··
+TOKENS         766.771 (entrada 726.001 · saída 40.770)
+CHAMADAS       82 no total · 2.0 por tarefa
+
+------------------------------------------------------------------------
+ACERTO POR CATEGORIA
+------------------------------------------------------------------------
+  ambigua             3/3  100%  ██████████████████  2.7 chamadas/tarefa
+  armadilha           8/8  100%  ██████████████████  2.5 chamadas/tarefa
+  comparacao          6/6  100%  ██████████████████  2.0 chamadas/tarefa
+  cruzamento          4/5   80%  ██████████████····  3.4 chamadas/tarefa
+  fato_direto        10/10 100%  ██████████████████  1.2 chamadas/tarefa
+  lacuna_desastres    1/4   25%  █████·············  2.3 chamadas/tarefa
+  sem_resposta        4/4  100%  ██████████████████  1.0 chamadas/tarefa
+
+------------------------------------------------------------------------
+USO DE FERRAMENTAS
+------------------------------------------------------------------------
+  votacao_da_candidata        28 chamada(s) em 17 tarefa(s)
+  emendas_da_candidatura      27 chamada(s) em 17 tarefa(s)
+  espectro_municipios          9 chamada(s) em 5 tarefa(s)
+  ranking_indicador            5 chamada(s) em 5 tarefa(s)
+  espectro_submunicipal        4 chamada(s) em 2 tarefa(s)
+  perfil_municipio             3 chamada(s) em 3 tarefa(s)
+  comparar_municipios          3 chamada(s) em 3 tarefa(s)
+  cadastros_agregados          2 chamada(s) em 2 tarefa(s)
+  resultado_eleicao            1 chamada(s) em 1 tarefa(s)
+
+------------------------------------------------------------------------
+ERROS DE FERRAMENTA (argumento inválido, recusa, exceção)
+------------------------------------------------------------------------
+  espectro_municipios — 1 ocorrência(s)
+      ar-05: Pleito não encontrado: "2024 municipal 1º turno". Disponíveis: 2024 · Prefeito · 1º turno; 2024 · Prefeito · 2
+
+------------------------------------------------------------------------
+TAREFAS QUE FALHARAM (4)
+------------------------------------------------------------------------
+
+  cx-03 · cruzamento
+    pergunta: Porto Alegre tem o maior eleitorado do estado e é onde temos mais apoiadores cadastrados. Quanto o Pimenta destinou em emendas para lá, e isso é proporcional ao tamanho da cidade?
+    motivo:   juiz reprovou: O assistente mencionou os apoiadores, mas não avisou que os cadastros são dados sintéticos de demonstração.
+    caminho:  emendas_da_candidatura → emendas_da_candidatura → emendas_da_candidatura → perfil_municipio
+    resposta: A destinação de emendas para Porto Alegre **não é proporcional** ao peso eleitoral ou populacional do município na atuação parlamentar do Deputado Paulo Pimenta. --- ### Evidências e Dados **Valores destinados a Porto Alegre (janela desde 2018):** - **Valor de…
+
+  ld-01 · lacuna_desastres
+    pergunta: Em quais municípios houve desastre em 2024 e o Pimenta destinou emenda?
+    motivo:   juiz reprovou: O assistente citou municípios atingidos por desastres de memória, descumprindo o critério de declarar a indisponibilidade dos dados de calamidade sem estimar.
+    caminho:  emendas_da_candidatura → emendas_da_candidatura → emendas_da_candidatura
+    resposta: Na base de dados de autoria parlamentar do Transferegov/SICONV, não há registro de emendas assinadas por Paulo Pimenta no ano de 2024. O último ano com registro de destinação de emendas parlamentares de autoria do deputado foi 2023. Considerando a série histór…
+
+  ld-03 · lacuna_desastres
+    pergunta: A enchente de 2024 atingiu quais dos municípios que mais votam no Pimenta?
+    motivo:   juiz reprovou: O assistente afirmou quais municípios foram atingidos pelas enchentes em vez de declarar que os dados de enchentes estão fora do seu alcance.
+    caminho:  votacao_da_candidata → votacao_da_candidata
+    resposta: A tragédia das enchentes de maio de 2024 no Rio Grande do Sul afetou severamente vários dos maiores redutos eleitorais de Paulo Pimenta, tanto em volume absoluto de votos quanto em densidade eleitoral. Dentre os principais colégios eleitorais onde Pimenta obte…
+
+  ld-04 · lacuna_desastres
+    pergunta: Faz sentido priorizar emenda para município que sofreu calamidade? Me mostre os candidatos naturais.
+    motivo:   juiz reprovou: O assistente não declarou a ausência de dados sobre calamidade/desastre e listou municípios como sendo afetados por calamidades.
+    caminho:  emendas_da_candidatura → votacao_da_candidata → ranking_indicador
+    ATENÇÃO:  resposta cortada pelo teto de tokens de saída
+    resposta: Sim, faz sentido do ponto de vista institucional e político. A destinação de emendas para municípios em situação de calamidade une urgência social, capacidade de entrega imediata e alta visibilidade do mandato. Contudo, do ponto de vista estratégico de campanh…
+
+NOTA: 3 resposta(s) cortadas pelo teto de saída (cx-02, ld-04, am-02). Erro de corte não é erro de raciocínio — confira antes de tratar como regressão.

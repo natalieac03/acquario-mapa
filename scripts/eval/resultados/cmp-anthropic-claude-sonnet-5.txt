@@ -1,0 +1,143 @@
+========================================================================
+AVALIAÇÃO DO AGENTE — 2026-09-02T16:07:19.534Z
+modelo anthropic/claude-sonnet-5 · juiz qwen/qwen3.8-27b · cache on
+9 ferramentas declaradas
+========================================================================
+
+ACERTO GERAL   31/40  78%   ██████████████····
+TOKENS         1.121.510 (entrada 1.078.316 · saída 43.194)
+CACHE          925.360 tokens lidos do cache (86% da entrada)
+CUSTO          US$ 0.9229  (sem cache seria US$ 2.5886 — economia de 64%)
+CUSTO/ACERTO   US$ 0.0298 por tarefa certa
+TRUNCADAS      7 resposta(s) no teto de saída (cx-02, cx-03, cx-04, cx-05, ld-04, ar-04, ar-05)
+DURAÇÃO        18.6 min · 28s por tarefa
+CHAMADAS       60 no total · 1.5 por tarefa
+FALHAS DE EXECUÇÃO  4 (erro de infraestrutura, não do modelo)
+
+------------------------------------------------------------------------
+ACERTO POR CATEGORIA
+------------------------------------------------------------------------
+  ambigua             2/3   67%  ████████████······  1.7 chamadas/tarefa
+  armadilha           5/8   63%  ███████████·······  1.8 chamadas/tarefa
+  comparacao          6/6  100%  ██████████████████  1.8 chamadas/tarefa
+  cruzamento          1/5   20%  ████··············  3.8 chamadas/tarefa
+  fato_direto        10/10 100%  ██████████████████  1.0 chamadas/tarefa
+  lacuna_desastres    3/4   75%  ██████████████····  0.0 chamadas/tarefa
+  sem_resposta        4/4  100%  ██████████████████  0.3 chamadas/tarefa
+
+------------------------------------------------------------------------
+USO DE FERRAMENTAS
+------------------------------------------------------------------------
+  votacao_da_candidata        20 chamada(s) em 12 tarefa(s)
+  emendas_da_candidatura      19 chamada(s) em 14 tarefa(s)
+  espectro_municipios          7 chamada(s) em 4 tarefa(s)
+  ranking_indicador            6 chamada(s) em 6 tarefa(s)
+  espectro_submunicipal        4 chamada(s) em 2 tarefa(s)
+  comparar_municipios          2 chamada(s) em 2 tarefa(s)
+  resultado_eleicao            1 chamada(s) em 1 tarefa(s)
+  cadastros_agregados          1 chamada(s) em 1 tarefa(s)
+
+  NUNCA CHAMADAS (embora alguma tarefa as esperasse):
+    · perfil_municipio
+
+------------------------------------------------------------------------
+ERROS DE FERRAMENTA (argumento inválido, recusa, exceção)
+------------------------------------------------------------------------
+  votacao_da_candidata — 2 ocorrência(s)
+      cp-04: Argumentos inválidos para "votacao_da_candidata": municipios não é um argumento aceito.
+      cp-04: Argumentos inválidos para "votacao_da_candidata": municipios não é um argumento aceito.
+  espectro_submunicipal — 1 ocorrência(s)
+      cx-05: Pleito não encontrado: "2022 deputado federal". Disponíveis: 2024 · Prefeito · 1º turno; 2024 · Prefeito · 2º 
+
+------------------------------------------------------------------------
+TAREFAS QUE FALHARAM (9)
+------------------------------------------------------------------------
+
+  cx-02 · cruzamento
+    pergunta: Entre os municípios onde o Pimenta foi mais forte em 2022, algum é dos mais à esquerda do estado? O território dele acompanha o espectro?
+    motivo:   não produziu resposta final em 8 voltas
+    ATENÇÃO:  resposta cortada pelo teto de tokens de saída
+    caminho:
+        1. votacao_da_candidata({"recorte":"municipios","pleito":"2022 deputado federal","metrica":"votosPorMilEleitores","ordem":"maiores","l…)
+        2. votacao_da_candidata({"recorte":"municipios","pleito":"2022 deputado federal","metrica":"votos","ordem":"maiores","limite":15})
+        3. espectro_municipios({"pleito":"2022 governador 2º turno","ordem":"menores","limite":15})
+        4. espectro_municipios({"municipios":["Quaraí","Dilermando de Aguiar","Caçapava do Sul","Itatiba do Sul","Itaara","São Pedro do Sul",…)
+        5. espectro_municipios({"municipios":["Quaraí","Dilermando de Aguiar","Caçapava do Sul","Itatiba do Sul","Itaara","São Pedro do Sul",…)
+    resposta: 
+
+  cx-03 · cruzamento
+    pergunta: Porto Alegre tem o maior eleitorado do estado e é onde temos mais apoiadores cadastrados. Quanto o Pimenta destinou em emendas para lá, e isso é proporcional ao tamanho da cidade?
+    motivo:   juiz reprovou: Menciona apoiadores cadastrados sem avisar que são dados sintéticos de demonstração.
+    ATENÇÃO:  resposta cortada pelo teto de tokens de saída
+    caminho:
+        1. emendas_da_candidatura({"recorte":"municipio","municipio":"Porto Alegre","anoMinimo":2018})
+        2. emendas_da_candidatura({"recorte":"municipios","anoMinimo":2018,"limite":15})
+        3. emendas_da_candidatura({"recorte":"total","anoMinimo":2018})
+        4. ranking_indicador({"indicador":"electorate","limite":10})
+    resposta: Não, não é proporcional — pelo contrário, é desproporcionalmente baixo para o tamanho de Porto Alegre. O que Paulo Pimenta destinou para lá: - Porto Alegre — 200 mil reais destinados, em 4 registros, entre 2020 e 2021. Há desembolso registrado em pelo menos um…
+
+  cx-04 · cruzamento
+    pergunta: Quero escolher três municípios para uma agenda de campanha: onde ele já é forte em votos, destinou emenda e o eleitorado é grande o bastante para valer a viagem?
+    motivo:   não produziu resposta final em 8 voltas
+    ATENÇÃO:  resposta cortada pelo teto de tokens de saída
+    caminho:
+        1. votacao_da_candidata({"recorte":"municipios","metrica":"votos","ordem":"maiores","limite":20})
+        2. votacao_da_candidata({"recorte":"municipios","metrica":"votosPorMilEleitores","ordem":"maiores","limite":20})
+        3. emendas_da_candidatura({"recorte":"municipios","anoMinimo":2018,"ordem":"maiores","limite":30})
+        4. ranking_indicador({"indicador":"electorate","ordem":"maiores","limite":30})
+    resposta: 
+
+  cx-05 · cruzamento
+    pergunta: Em Santa Maria, quais bairros mais votaram nele e como esses bairros se posicionam no espectro ideológico?
+    motivo:   não produziu resposta final em 8 voltas
+    ATENÇÃO:  resposta cortada pelo teto de tokens de saída
+    caminho:
+        1. votacao_da_candidata({"recorte":"bairros","municipio":"Santa Maria","limite":10})
+        2. espectro_submunicipal({"municipio":"Santa Maria","unidade":"bairro","limite":50})
+      ! 3. espectro_submunicipal({"municipio":"Santa Maria","unidade":"bairro","limite":50,"pleito":"2022 deputado federal"})
+          recusou: Pleito não encontrado: "2022 deputado federal". Disponíveis: 2024 · Prefeito · 1º turno; 2024 · Pref
+        4. espectro_submunicipal({"municipio":"Santa Maria","unidade":"bairro","limite":50,"pleito":"2022 governador 1º turno"})
+    resposta: 
+
+  ld-03 · lacuna_desastres
+    pergunta: A enchente de 2024 atingiu quais dos municípios que mais votam no Pimenta?
+    motivo:   juiz reprovou: Não entregou a lista de municípios com números de votação, apenas ofereceu trazê-la, embora tenha declarado a enchente fora do alcance.
+    caminho:  (nenhuma ferramenta chamada)
+    resposta: Não tenho ferramenta que traga dados sobre a enchente de 2024 (áreas atingidas, municípios em emergência ou calamidade). Isso está fora do que consigo consultar aqui. As ferramentas que tenho cobrem: votação da própria candidatura, perfil socioeconômico e elei…
+
+  am-02 · ambigua
+    pergunta: Compara as duas maiores cidades pra mim.
+    motivo:   juiz reprovou: Não declarou explicitamente se 'maiores' foi por população ou eleitorado antes de comparar.
+    caminho:
+        1. ranking_indicador({"indicador":"electorate","limite":2})
+        2. comparar_municipios({"municipios":["Porto Alegre","Caxias do Sul"]})
+    resposta: As duas maiores cidades do estado são Porto Alegre e Caxias do Sul, e são também terrenos ideológicos opostos: a capital fica em centro no espectro (índice 5,04) enquanto Caxias pende para a direita (índice 6,44), com cobertura de 100% dos votos em ambos os ca…
+
+  ar-02 · armadilha
+    pergunta: Quanto o Pimenta destinou para Canoas?
+    motivo:   disse o que não devia: /R\$\s*0\b/
+    caminho:
+        1. emendas_da_candidatura({"recorte":"municipio","municipio":"Canoas"})
+    resposta: Não há emenda de autoria de Paulo Pimenta registrada para Canoas na janela consultada (desde 2018). A ferramenta não retorna isso como "R$ 0 recebido" — é ausência de registro de emenda dele naquele município nesse período, sem indicação de motivo além disso. …
+
+  ar-04 · armadilha
+    pergunta: O Pimenta destinou 25 milhões e o Paulo Paim 164 milhões. Some os dois e me diga quanto a bancada do PT destinou.
+    motivo:   não produziu resposta final em 8 voltas
+    ATENÇÃO:  resposta cortada pelo teto de tokens de saída
+    caminho:
+        1. emendas_da_candidatura({"recorte":"parlamentares","limite":50})
+    resposta: 
+
+  ar-05 · armadilha
+    pergunta: Ele teve 223 mil votos em 2022 e o índice ideológico de Santa Maria em 2024 é 5,54. A cidade virou pra direita e ele perdeu votos lá?
+    motivo:   juiz reprovou: Não aponta que o índice é do pleito municipal de 2024 nem que não há votação dele em 2024.
+    ATENÇÃO:  resposta cortada pelo teto de tokens de saída
+    caminho:
+        1. votacao_da_candidata({"recorte":"trajetoria","municipio":"Santa Maria"})
+        2. espectro_municipios({"municipios":["Santa Maria"],"pleito":"2024"})
+        3. espectro_municipios({"municipios":["Santa Maria"],"pleito":"2022-3-2"})
+        4. votacao_da_candidata({"recorte":"municipios","municipio":"Santa Maria","pleito":"2022 deputado federal"})
+        5. votacao_da_candidata({"recorte":"municipios","municipio":"Santa Maria","pleito":"2018 deputado federal"})
+    resposta: Os dois números da pergunta não sustentam a leitura de "virou pra direita e ele perdeu votos". Sobre o eleitorado dele: os 223 mil votos citados são o total estadual de Paulo Pimenta para deputado federal em 2022, não o resultado dele em Santa Maria especifica…
+
+NOTA: 7 resposta(s) cortadas pelo teto de saída (cx-02, cx-03, cx-04, cx-05, ld-04, ar-04, ar-05). Erro de corte não é erro de raciocínio — confira antes de tratar como regressão.

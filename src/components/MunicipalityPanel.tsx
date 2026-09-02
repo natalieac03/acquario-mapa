@@ -60,7 +60,7 @@ import {
 } from "./panel/MunicipalityContextBar";
 import type { EmendasLayerController } from "../hooks/useEmendasLayer";
 import type { DesastresLayerController } from "../hooks/useDesastresLayer";
-import { DesastresTab } from "./DesastresTab";
+import { DesastresWindow } from "./desastres/DesastresWindow";
 import { formatDesastresValue } from "../utils/desastresLayer";
 import type {
   MapLayerId,
@@ -670,6 +670,21 @@ export function MunicipalityPanel({
       setMobileOpen(true);
       return;
     }
+    /*
+      A janela de Desastres SOBREVIVE à seleção que ela mesma provocou.
+
+      O ranking dela seleciona com origem "workspace", que cai no ramo
+      "overview" logo abaixo — clicar numa cidade da lista fechava a tela que
+      existe para mostrar aquela cidade. O detalhe municipal é uma seção DA
+      janela, alimentada pelo mesmo controller: a seleção precisa chegar lá,
+      não trocar de aba. É o mesmo acordo já feito com a comparação, uma linha
+      acima. Enquanto a janela cobre o mapa, nenhuma outra origem de seleção
+      alcança este ramo.
+    */
+    if (activeTab === "desastres") {
+      setMobileOpen(true);
+      return;
+    }
     setActiveTab(
       selectionEvent.source === "election"
         ? "elections"
@@ -982,33 +997,48 @@ export function MunicipalityPanel({
         <div className="sidebar-toolbar">
           <div className="sidebar-navegacao">
             {/*
-              Resumo fica FORA dos dois grupos, e por isso não é `role="tab"`:
-              não pertence a tablist nenhuma. É o cartão do município clicado —
-              contexto do painel inteiro, não uma seção que compita com as
-              outras. `aria-current` é o que descreve isso sem mentir a
-              estrutura.
-            */}
-            <button
-              type="button"
-              className={`sidebar-resumo${activeTab === "overview" ? " is-active" : ""}`}
-              aria-current={activeTab === "overview" ? true : undefined}
-              aria-controls="sidebar-overview-panel"
-              onClick={() => openTab("overview")}
-            >
-              <LayoutDashboard size={15} aria-hidden />
-              <span>{DEFINICAO_POR_ABA.get("overview")?.label}</span>
-              <small>
-                {selected ? selected.name : "nenhum município selecionado"}
-              </small>
-            </button>
+              UMA fileira para as três escolhas de navegação, e não três
+              faixas empilhadas.
 
-            {/*
-              Os dois grupos são um tablist de verdade: cada botão comanda a
-              GRADE abaixo, que é o tabpanel dele. Setas, Home e End navegam;
-              tabindex roving deixa o Tab entrar no grupo ativo e sair, em vez
-              de parar duas vezes.
+              Antes: "Resumo" numa barra de largura total, e abaixo os dois
+              grupos como cartões gigantes de 1fr cada — três linhas e ~105px
+              de altura para uma escolha entre duas áreas, comidos do espaço
+              do conteúdo. O tamanho não vinha de importância nenhuma; vinha
+              de `width: 100%` e de uma grade de duas colunas iguais.
+
+              Agora os dois grupos são um segmented control de largura
+              NATURAL, "Resumo" é o segmento que os precede no mesmo conjunto,
+              e o município em leitura vai para o fim da fileira, onde é
+              contexto e não título. A descrição de cada grupo continua
+              existindo — no `title` e para leitor de tela —, só deixou de
+              ocupar uma segunda linha dentro do botão.
             */}
-            <div className="sidebar-grupos" role="tablist" aria-label="Áreas do painel">
+            <div className="sidebar-segmentos">
+              {/*
+                Resumo fica FORA dos dois grupos, e por isso não é `role="tab"`:
+                não pertence a tablist nenhuma. É o cartão do município clicado —
+                contexto do painel inteiro, não uma seção que compita com as
+                outras. `aria-current` é o que descreve isso sem mentir a
+                estrutura.
+              */}
+              <button
+                type="button"
+                className={`sidebar-resumo${activeTab === "overview" ? " is-active" : ""}`}
+                aria-current={activeTab === "overview" ? true : undefined}
+                aria-controls="sidebar-overview-panel"
+                onClick={() => openTab("overview")}
+              >
+                <LayoutDashboard size={14} aria-hidden />
+                <span>{DEFINICAO_POR_ABA.get("overview")?.label}</span>
+              </button>
+
+              {/*
+                Os dois grupos são um tablist de verdade: cada botão comanda a
+                GRADE abaixo, que é o tabpanel dele. Setas, Home e End navegam;
+                tabindex roving deixa o Tab entrar no grupo ativo e sair, em vez
+                de parar duas vezes.
+              */}
+              <div className="sidebar-grupos" role="tablist" aria-label="Áreas do painel">
               {GRUPOS_DO_PAINEL.map((definicao, indice) => {
                 const Icone = definicao.icone;
                 const ativo = grupo === definicao.id;
@@ -1033,6 +1063,15 @@ export function MunicipalityPanel({
                     aria-selected={ativo}
                     aria-controls="sidebar-grupo-painel"
                     tabIndex={ativo ? 0 : -1}
+                    /*
+                      A descrição saiu de segunda linha dentro do botão e virou
+                      title + texto de leitor de tela. Ela é o que separa
+                      "Dados" de "Campanha" para quem vê os dois pela primeira
+                      vez, então não podia simplesmente sumir — mas pagar uma
+                      linha de altura permanente por uma frase que se lê uma
+                      vez era o que engordava a fileira.
+                    */
+                    title={`${definicao.rotulo} — ${definicao.descricao}`}
                     className={[
                       "sidebar-grupo",
                       ativo ? "is-active" : "",
@@ -1043,9 +1082,9 @@ export function MunicipalityPanel({
                     onClick={() => trocarGrupo(definicao.id)}
                     onKeyDown={(evento) => aoTeclarNosGrupos(evento, indice)}
                   >
-                    <Icone size={17} aria-hidden />
+                    <Icone size={14} aria-hidden />
                     <span className="sidebar-grupo__rotulo">{definicao.rotulo}</span>
-                    <small className="sidebar-grupo__descricao">{definicao.descricao}</small>
+                    <span className="sr-only">{` — ${definicao.descricao}`}</span>
                     {guardaAAbaAberta && (
                       <span className="sr-only">
                         {` — a aba aberta (${DEFINICAO_POR_ABA.get(activeTab)?.label ?? ""}) está aqui`}
@@ -1054,6 +1093,17 @@ export function MunicipalityPanel({
                   </button>
                 );
               })}
+              </div>
+
+              {/*
+                O município em leitura fecha a fileira. Era o `<small>` de
+                dentro do botão Resumo, o que fazia o botão crescer para caber
+                um nome que não é o rótulo dele. Aqui é contexto ao lado dos
+                comandos, e some para a linha de baixo quando a fileira aperta.
+              */}
+              <small className="sidebar-segmentos__contexto">
+                {selected ? selected.name : "nenhum município selecionado"}
+              </small>
             </div>
 
             {/*
@@ -1338,12 +1388,14 @@ export function MunicipalityPanel({
           />
         )}
 
-        {activeTab === "desastres" && (
-          <DesastresTab
-            controller={desastresController}
-            onSelectMunicipality={(id) => onSelectMunicipality(id, "workspace")}
-          />
-        )}
+        {/*
+          Desastres NÃO tem corpo aqui: virou janela de página inteira, montada
+          fora do <aside> (ver o fim deste componente). Continua sendo uma aba
+          de verdade — o botão da fileira segue marcado enquanto a janela está
+          aberta, e é ele que traz a camada ao mapa —, mas a tela em si não
+          cabia na coluna e passou a se abrir por cima, como Emendas,
+          Oportunidades e Estatísticas.
+        */}
 
         {activeTab === "spectrum" && (
           <SpectrumPanel
@@ -1423,6 +1475,27 @@ export function MunicipalityPanel({
           />
         )}
       </aside>
+
+      {/*
+        A janela de Desastres é IRMÃ do painel, nunca filha.
+
+        `.municipality-panel` é `position: absolute` com `z-index`, e por isso
+        abre um contexto de empilhamento próprio: uma `.stats-window` montada
+        lá dentro herdaria o z-index do painel e apareceria por baixo das
+        legendas e do cabeçalho, apesar do `inset: 0`. Montada aqui fora, ela
+        empilha no mesmo nível das janelas do ☰ — que é o que ela é.
+
+        Fechar devolve o painel ao Resumo, e não à aba de Desastres: uma aba
+        marcada como aberta cuja tela não está mais na frente é estado
+        mentindo sobre si mesmo.
+      */}
+      {activeTab === "desastres" && (
+        <DesastresWindow
+          controller={desastresController}
+          onSelectMunicipality={(id) => onSelectMunicipality(id, "workspace")}
+          onClose={() => setActiveTab("overview")}
+        />
+      )}
 
       {!mobileOpen && (
         <button

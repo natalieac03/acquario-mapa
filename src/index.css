@@ -6985,7 +6985,31 @@ select:focus-visible {
    Reaproveita a moldura de .stats-window; só o miolo é próprio.
    ========================================================================== */
 
-.stats-window { max-height: 86vh; overflow-y: auto; overscroll-behavior: contain; }
+/* AQUI MORAVA UM `.stats-window { max-height: 86vh; overflow-y: auto }`.
+   Ele existia para o conteúdo desta janela poder rolar — mas mirava a
+   MOLDURA, que é compartilhada, e por isso encolhia também Oportunidades e
+   Estatísticas: as três apareciam cortadas em 86% da altura, com o mapa
+   vazando por baixo de uma janela que se anuncia `inset: 0`.
+
+   O teto de altura era a resposta errada para o problema certo. Quem rola é o
+   MIOLO (`.emendas-conteudo`, abaixo), como já acontecia nas outras duas
+   janelas por meio de `.stats-content`. A moldura volta a ocupar a tela
+   inteira e o cabeçalho e o seletor de modo ficam fixos no topo. */
+
+/* Seletor de modo: fica ancorado sob o cabeçalho, fora da área que rola —
+   é o comando que troca o conteúdo, e comando que sobe junto com o conteúdo
+   deixa de estar à mão justamente na janela mais longa. */
+.emendas-modo { flex-shrink: 0; }
+
+/* O miolo rolante da janela de Emendas. `min-height: 0` é obrigatório: sem
+   ele o item flex adota a altura do próprio conteúdo e a barra de rolagem
+   nunca aparece — volta o corte, agora por baixo da tela. */
+.emendas-conteudo {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
 
 .emendas-totais {
   display: grid;
@@ -7629,10 +7653,6 @@ select:focus-visible {
   flex-direction: column;
   gap: 12px;
   padding: 16px 24px 24px;
-  /* O .stats-window é flex column com teto de altura: sem isto, a busca
-     ENCOLHE para caber e o excesso pinta por cima do rodapé — o resumo
-     aparecia carimbado sobre o "Fonte: Transferegov". A janela é quem rola. */
-  flex-shrink: 0;
 }
 
 .emendas-busca__topo {
@@ -8205,7 +8225,6 @@ select:focus-visible {
   flex-direction: column;
   gap: 22px;
   padding: 16px 24px 28px;
-  flex-shrink: 0; /* mesma razão da .emendas-busca: quem rola é a janela */
 }
 .emendas-guia__carregando,
 .emendas-guia__vazio {
@@ -8810,20 +8829,124 @@ select:focus-visible {
    feito em Emendas.
    ========================================================================== */
 
-.desastres-aba {
+/* --------------------------------------------------------------------------
+   Janela de página inteira (moldura `.stats-window`).
+
+   O que era coluna de 360–440px passou a ter a tela: a faixa de pintura fica
+   FIXA sob o cabeçalho, o miolo rola, e o conteúdo para de esticar junto com
+   a janela — linha de leitura de 1800px não se lê, então a coluna trava em
+   1240px e fica centrada, como já faz o painel expandido.
+   -------------------------------------------------------------------------- */
+
+/* Métrica e Série: o que o mapa PINTA. Fora da área rolante de propósito —
+   são as duas escolhas que repintam o mapa que está atrás desta janela, e
+   quem chegou ao fim do ranking não deve ter de subir para trocá-las. */
+.desastres-pintura {
+  flex-shrink: 0;
   display: flex;
-  flex-direction: column;
-  gap: 14px;
-  padding: 14px 16px;
-  max-height: 100%;
-  overflow-y: auto;
-  overscroll-behavior: contain;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: 10px 14px;
+  padding: 12px 24px;
+  border-bottom: 1px solid var(--borda, rgba(32, 26, 25, 0.09));
+  background: var(--superficie-1, rgba(32, 26, 25, 0.018));
 }
 
-.desastres-aba__cabecalho { display: flex; align-items: center; gap: 8px; }
-.desastres-aba__cabecalho div { display: flex; flex-direction: column; }
-.desastres-aba__cabecalho strong { font-size: 0.85rem; }
-.desastres-aba__cabecalho span { font-size: 0.68rem; color: #857a74; }
+.desastres-pintura__rotulo {
+  align-self: center;
+  margin-right: 2px;
+  font-size: 0.7rem;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  color: #857a74;
+}
+
+.desastres-pintura label {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  min-width: 0;
+  flex: 0 1 220px;
+  font-size: 0.68rem;
+  color: #6b615c;
+}
+
+.desastres-pintura select {
+  padding: 6px 8px;
+  border: 1px solid var(--linha, #e6e0dd);
+  border-radius: 8px;
+  background: var(--superficie, #fff);
+  font-size: 0.78rem;
+  color: #2f2a27;
+  cursor: pointer;
+}
+.desastres-pintura select:hover { border-color: #cfc7c0; }
+.desastres-pintura select:focus-visible {
+  outline: 2px solid var(--acento, #1f4d3d);
+  outline-offset: 1px;
+}
+
+/* O miolo rolante. Mesmo arranjo de `.emendas-conteudo`: `min-height: 0` para
+   o item flex poder encolher e a barra de rolagem existir. */
+.desastres-conteudo {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+  width: min(1240px, 100%);
+  margin: 0 auto;
+  padding: 18px 24px 34px;
+}
+
+/* Duas colunas em tela larga: o município selecionado e as séries de um lado,
+   o ranking inteiro do outro. Abaixo de 1000px vira coluna única, na mesma
+   ordem de leitura. */
+.desastres-colunas {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 18px;
+}
+
+@media (min-width: 1000px) {
+  .desastres-colunas { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
+}
+
+.desastres-colunas__lado {
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+}
+
+/* Paginação do ranking. Dois destinos porque as duas perguntas são
+   diferentes: "mais um pouco" e "a lista toda". */
+.desastres-ranking__mais { display: flex; flex-wrap: wrap; gap: 8px; }
+.desastres-ranking__mais button {
+  padding: 6px 12px;
+  border: 1px solid var(--borda-forte, rgba(32, 26, 25, 0.13));
+  border-radius: 999px;
+  background: var(--superficie, #fff);
+  font: inherit;
+  font-size: 0.72rem;
+  font-weight: 600;
+  color: #4c443f;
+  cursor: pointer;
+}
+.desastres-ranking__mais button:hover {
+  border-color: var(--acao-borda);
+  color: var(--cor-acao);
+}
+.desastres-ranking__todos { color: #6b615c; font-weight: 500 !important; }
+
+/* O contêiner `.desastres-aba`, o cabeçalho interno e a caixa
+   `--pintura` saíram com a aba: a moldura, o título e a faixa de pintura
+   agora são os da janela (`.stats-window`, `.desastres-pintura`). O prefixo
+   `desastres-aba__` continua nas seções porque são os MESMOS blocos, montados
+   pelos mesmos componentes — renomear tudo seria diff sem conteúdo. */
 
 /* Seção: a mesma unidade de composição da aba Emendas. O título em versalete
    é o que faltava aos h3, que saíam com o tamanho padrão do navegador e
@@ -8871,27 +8994,18 @@ select:focus-visible {
   outline-offset: 1px;
 }
 
-/* Métrica e Série repintam o mapa; Ano, Mês, Status e Natureza só estreitam o
-   recorte. O grupo que manda vem numa caixa; o que estreita fica solto na
-   coluna. A barra de acento à esquerda NÃO entra aqui de propósito: no
-   produto ela já quer dizer "município selecionado", e gastá-la num segundo
-   sentido apagaria o primeiro. */
-.desastres-aba__controles--pintura {
-  padding: 10px;
-  border: 1px solid var(--borda-forte, rgba(32, 26, 25, 0.13));
-  border-radius: 8px;
-  background: var(--superficie-2, rgba(32, 26, 25, 0.035));
-}
-
-/* Cartões em 2x2. Eram quatro colunas num painel estreito, e "Prejuízo
-   oficial" saía cortado. Três defesas, porque uma só volta a quebrar na
-   próxima métrica monetária: duas colunas, minmax(0, 1fr) para a coluna poder
-   encolher de verdade, e quebra de palavra no valor. O componente ainda
-   formata o prejuízo em notação compacta, com o exato no title. */
+/* Cartões: tantas colunas quantas couberem com 210px de piso — quatro em
+   página inteira, duas num painel estreito, uma no telefone. Eram quatro
+   colunas fixas e "Prejuízo oficial" saía cortado; depois duas fixas, que na
+   janela larga desperdiçavam metade da linha. O piso é que decide, e as três
+   defesas contra o corte continuam de pé, porque uma só volta a quebrar na
+   próxima métrica monetária: minmax(0, 1fr) para a coluna poder encolher de
+   verdade, quebra de palavra no valor, e o componente formatando o prejuízo
+   em notação compacta com o exato no title. */
 .desastres-cards {
   display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 8px;
+  grid-template-columns: repeat(auto-fit, minmax(210px, 1fr));
+  gap: 10px;
 }
 .desastres-cards article {
   display: flex;
@@ -9108,8 +9222,7 @@ select:focus-visible {
    A coluna de leitura para em 1080px e fica centrada; a moldura é que ocupa a
    página. */
 .municipality-panel--expandido .sidebar-view,
-.municipality-panel--expandido .emendas-aba,
-.municipality-panel--expandido .desastres-aba {
+.municipality-panel--expandido .emendas-aba {
   width: min(1080px, 100%);
   margin: 0 auto;
   padding: 26px 28px 34px;
@@ -9422,20 +9535,48 @@ select:focus-visible {
   gap: 7px;
 }
 
-.sidebar-resumo {
-  width: 100%;
-  min-width: 0;
-  padding: 7px 10px;
-  border: 1px solid var(--borda-forte);
-  border-radius: 10px;
+/* A fileira única: Resumo, o par de grupos e o município em leitura.
+
+   `flex-wrap` com o contexto em `flex: 1 1 110px`: enquanto sobram ~110px
+   depois dos comandos, o nome do município termina a linha; abaixo disso ele
+   cai sozinho para a linha seguinte, em vez de espremer os botões. Os
+   comandos NUNCA esticam — largura natural é o ponto de toda esta seção. */
+.sidebar-segmentos {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
-  gap: 8px;
+  gap: 6px 8px;
+}
+
+.sidebar-segmentos__contexto {
+  min-width: 0;
+  flex: 1 1 110px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: var(--texto-2);
+  font-size: 11px;
+  text-align: right;
+}
+
+/* Resumo: um segmento, não uma barra. Mesma altura e mesmo raio do par de
+   grupos ao lado, para os três lerem como um conjunto só. */
+.sidebar-resumo {
+  flex: 0 0 auto;
+  min-width: 0;
+  height: 30px;
+  padding: 0 11px;
+  border: 1px solid var(--borda-forte);
+  border-radius: 9px;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
   background: #fff;
   color: var(--tinta);
   font: inherit;
   font-size: 12px;
   font-weight: 600;
+  line-height: 1;
   text-align: left;
   cursor: pointer;
 }
@@ -9443,18 +9584,6 @@ select:focus-visible {
 .sidebar-resumo svg {
   flex: 0 0 auto;
   color: var(--tinta);
-}
-
-.sidebar-resumo small {
-  min-width: 0;
-  flex: 1;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-  color: var(--texto-2);
-  font-size: 11px;
-  font-weight: 400;
-  text-align: right;
 }
 
 .sidebar-resumo:hover {
@@ -9472,70 +9601,69 @@ select:focus-visible {
   color: var(--cor-acao);
 }
 
-/* Os dois botões grandes. O estado ativo não é só cor: muda o fundo, a borda e
-   o peso do rótulo, e a marca embaixo é uma barra sólida — impressa em preto e
-   branco ou vista por quem não separa os tons, continua legível qual é. */
+/* Segmented control de largura NATURAL.
+
+   Era uma grade de duas colunas de 1fr: dois cartões que esticavam por toda a
+   largura do painel, com ícone de 17px e uma segunda linha de descrição — a
+   escala de um destino principal para o que é uma chave de duas posições. Os
+   dois segmentos agora medem o que os rótulos medem, dividem uma moldura só e
+   se separam por uma linha interna, como qualquer chave binária.
+
+   O estado ativo continua NÃO sendo só cor: fundo, peso do rótulo e a barra
+   sólida no pé do segmento. Impresso em preto e branco, ou visto por quem não
+   separa os tons, continua legível qual está em vigor. */
 .sidebar-grupos {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 6px;
+  flex: 0 0 auto;
+  display: inline-flex;
+  align-items: stretch;
+  border: 1px solid var(--borda-forte);
+  border-radius: 9px;
+  background: #fff;
+  overflow: hidden;
 }
 
 .sidebar-grupo {
   position: relative;
   min-width: 0;
-  padding: 9px 10px 11px;
-  border: 1px solid var(--borda-forte);
-  border-radius: 11px;
-  display: grid;
-  grid-template-columns: auto minmax(0, 1fr);
-  grid-template-areas:
-    "icone rotulo"
-    "icone descricao";
+  height: 30px;
+  padding: 0 11px;
+  border: 0;
+  display: inline-flex;
   align-items: center;
-  column-gap: 9px;
-  background: #fff;
-  color: var(--texto-2);
+  gap: 6px;
+  background: transparent;
+  color: var(--tinta);
   font: inherit;
+  line-height: 1;
   text-align: left;
   cursor: pointer;
-  overflow: hidden;
+}
+
+/* Divisor interno do controle: separa os dois segmentos sem gastar a moldura
+   de cada um. Só entre eles — o primeiro não ganha linha à esquerda. */
+.sidebar-grupo + .sidebar-grupo {
+  border-left: 1px solid var(--borda-forte);
 }
 
 .sidebar-grupo svg {
-  grid-area: icone;
+  flex: 0 0 auto;
   color: var(--tinta);
 }
 
 .sidebar-grupo__rotulo {
-  grid-area: rotulo;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
   color: var(--tinta);
-  font-size: 13.5px;
+  font-size: 12px;
   font-weight: 600;
-  line-height: 1.2;
-}
-
-/* A descrição QUEBRA em vez de truncar. Ela é o que separa "Dados" de
-   "Campanha" para quem vê os dois botões pela primeira vez, e meia frase com
-   reticências não separa nada. No painel de 440px cabe numa linha; nos 360px
-   ocupa duas, e o par de botões cresce junto por estarem na mesma fileira. */
-.sidebar-grupo__descricao {
-  grid-area: descricao;
-  color: var(--texto-2);
-  font-size: 10.5px;
-  line-height: 1.3;
 }
 
 .sidebar-grupo:hover {
-  border-color: var(--acao-borda);
   background: var(--superficie-1);
 }
 
 .sidebar-grupo.is-active {
-  border-color: var(--acao-borda);
   background: var(--acao-fundo);
 }
 
@@ -9646,8 +9774,8 @@ select:focus-visible {
 }
 
 /* --------------------------------------------------------------------------
-   Marca da candidatura: iniciais em círculo, no lugar de uma foto que não
-   existe no repositório nem tem campo na configuração da instalação.
+   Marca da candidatura: a foto da instalação em círculo, ou as iniciais do
+   nome quando `CANDIDATA_FOTO` está vazio no campanha.conf.
    -------------------------------------------------------------------------- */
 
 .candidatura-marca {
@@ -9655,6 +9783,28 @@ select:focus-visible {
   align-items: center;
   gap: 13px;
   padding-bottom: 4px;
+}
+
+/* O retrato ocupa o MESMO círculo das iniciais — mesmo diâmetro, mesma
+   reserva de espaço —, então trocar de instalação com foto para uma sem foto
+   não mexe no layout da aba.
+
+   `object-position: 50% 0%` e não o centro: retrato de campanha é vertical
+   (o desta instalação mede 399x501, ~4:5), e um `cover` centrado recorta o
+   quadrado do MEIO da imagem — o que põe o queixo no centro do círculo, corta
+   o alto da cabeça e enche o resto de camisa. Ancorado no topo, o quadrado
+   recortado é o de cima: a cabeça entra inteira e os olhos caem por volta de
+   um terço da altura, que é onde se espera encontrá-los num avatar.
+   `object-fit: cover` cuida do resto — a foto nunca distorce, seja qual for a
+   proporção que a próxima instalação trouxer. */
+.candidatura-marca__foto {
+  width: 52px;
+  height: 52px;
+  flex: 0 0 52px;
+  border-radius: 999px;
+  object-fit: cover;
+  object-position: 50% 0%;
+  background: var(--superficie-2);
 }
 
 .candidatura-marca__iniciais {
@@ -9702,10 +9852,10 @@ select:focus-visible {
 .sidebar-grupo.is-com-aba-aberta::before {
   content: "";
   position: absolute;
-  top: 8px;
-  right: 8px;
-  width: 7px;
-  height: 7px;
+  top: 4px;
+  right: 4px;
+  width: 5px;
+  height: 5px;
   border-radius: 999px;
   background: var(--cor-acao);
 }
