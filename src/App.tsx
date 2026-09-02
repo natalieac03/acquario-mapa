@@ -1,7 +1,18 @@
 import { APIProvider, Map } from "@vis.gl/react-google-maps";
-import { BarChart3, CloudLightning, Compass, History, Landmark, LoaderCircle, Menu } from "lucide-react";
+import { BarChart3, CloudLightning, Compass, History, Landmark, LoaderCircle, Menu, X } from "lucide-react";
 import { CANDIDATA } from "./config/campanha.ts";
-import { Suspense, lazy, useEffect, useRef, useState } from "react";
+/*
+ * Logo do PRODUTO (ACQR), não da candidatura: não passa pelo campanha.conf e
+ * não muda ao trocar de instalação. Importada como módulo para o Vite
+ * versionar o arquivo com hash — caminho absoluto de máquina não existe
+ * dentro da imagem Docker.
+ *
+ * O arquivo de origem chegou como "Logo.jpg", mas é PNG com canal alpha; a
+ * extensão foi corrigida na cópia, porque é por ela que o bundler decide o
+ * tratamento do asset.
+ */
+import logoAcqr from "./assets/acqr-logo.png";
+import { Suspense, lazy, useEffect, useId, useRef, useState } from "react";
 import { useAuth } from "./auth/context";
 import { LoginScreen } from "./components/auth/LoginScreen";
 import { UserMenu } from "./components/auth/UserMenu";
@@ -141,9 +152,24 @@ export default function App() {
               }}
               onAbrirDesastres={() => pedirAbrirAba("desastres")}
             />
-            <div>
-              <strong>{CANDIDATA.nomeAba}</strong>
-              <span>Inteligência territorial</span>
+            {/*
+              A logo é branca com fundo transparente, então o header inteiro
+              vive escuro — não é escolha estética, é condição de existência da
+              marca. O alt é só "ACQR": o desenho É a palavra ACQR, e leitor de
+              tela já anuncia que se trata de imagem; escrever "logotipo da"
+              seria ruído. O descritor do produto vem no texto ao lado, que é
+              texto de verdade e não depende do alt.
+            */}
+            <div className="header-marca">
+              <img
+                className="header-marca__logo"
+                src={logoAcqr}
+                alt="ACQR"
+                width={2000}
+                height={622}
+                decoding="async"
+              />
+              <span className="header-marca__descritor">Inteligência territorial</span>
             </div>
           </div>
 
@@ -249,8 +275,21 @@ export default function App() {
 }
 
 /**
- * Menu do cabeçalho. Abre abas do painel via uiBus, que segura o pedido
- * enquanto o painel (lazy) ainda não montou.
+ * Gaveta lateral das áreas que não cabem na fileira de abas do painel.
+ *
+ * Era um balão flutuante (`role="menu"`) ancorado no ☰. Virou gaveta de altura
+ * total porque os cinco itens são DESTINOS — abrem janela ou aba —, e não
+ * comandos de um menu de aplicação; `dialog` é a semântica honesta, e traz
+ * junto o que um destino exige: foco preso, Escape, e devolução do foco.
+ *
+ * SOBREPÕE o mapa, não empurra. Empurrar mudaria a largura de `.map-container`,
+ * e o Google Maps refaz a projeção quando o container muda de tamanho: o
+ * enquadramento que a pessoa ajustou se perderia só por abrir o menu. Além
+ * disso o painel direito, as legendas e o robô são `position: absolute` ancorados
+ * nesse mesmo container, e saltariam todos juntos.
+ *
+ * Os handlers são os mesmos de antes — isto aqui é troca de apresentação, não
+ * de comportamento.
  */
 function HeaderMenu({
   onAbrirEstatisticas,
@@ -264,108 +303,187 @@ function HeaderMenu({
   onAbrirDesastres: () => void;
 }) {
   const [aberto, setAberto] = useState(false);
-  const raiz = useRef<HTMLDivElement | null>(null);
+  // A gaveta continua no DOM durante a animação de saída; `aberto` manda na
+  // direção, `montado` na existência.
+  const [montado, setMontado] = useState(false);
+  const gatilho = useRef<HTMLButtonElement | null>(null);
+  const painel = useRef<HTMLDivElement | null>(null);
+  const estavaAberta = useRef(false);
+  const tituloId = useId();
 
+  const areas = [
+    {
+      id: "history",
+      Icone: History,
+      titulo: "Histórico e salvos",
+      descricao: "municípios visitados e favoritos",
+      acao: () => pedirAbrirAba("history"),
+    },
+    {
+      id: "estatisticas",
+      Icone: BarChart3,
+      titulo: "Estatísticas",
+      descricao: `campanhas de ${CANDIDATA.nomeCompleto}`,
+      acao: onAbrirEstatisticas,
+    },
+    {
+      id: "oportunidades",
+      Icone: Compass,
+      titulo: "Oportunidades",
+      descricao: "onde investir, por tipo de território",
+      acao: onAbrirOportunidades,
+    },
+    {
+      id: "emendas",
+      Icone: Landmark,
+      titulo: "Emendas",
+      descricao: "recursos federais por município e partido",
+      acao: onAbrirEmendas,
+    },
+    {
+      id: "desastres",
+      Icone: CloudLightning,
+      titulo: "Desastres",
+      descricao: "eventos, impactos e recorrência municipal",
+      acao: onAbrirDesastres,
+    },
+  ];
+
+  /* Desmontagem atrasada pelo tempo da animação de saída. Com movimento
+     reduzido não há animação, então também não há espera. */
   useEffect(() => {
-    if (!aberto) return;
-    const aoClicarFora = (evento: MouseEvent) => {
-      if (!raiz.current?.contains(evento.target as Node)) setAberto(false);
-    };
+    if (aberto) {
+      setMontado(true);
+      return;
+    }
+    if (!montado) return;
+    if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
+      setMontado(false);
+      return;
+    }
+    const tempo = setTimeout(() => setMontado(false), 190);
+    return () => clearTimeout(tempo);
+  }, [aberto, montado]);
+
+  /*
+    Escape e armadilha de foco. Um diálogo modal que deixa o Tab escapar para o
+    mapa atrás é modal só no atributo: quem navega por teclado sai da gaveta sem
+    perceber e não acha o caminho de volta.
+  */
+  useEffect(() => {
+    if (!aberto || !montado) return;
+    const caixa = painel.current;
+    if (!caixa) return;
+
+    const focaveis = () =>
+      Array.from(
+        caixa.querySelectorAll<HTMLElement>(
+          'button, [href], input, select, textarea, [tabindex]:not([tabindex="-1"])',
+        ),
+      ).filter((elemento) => !elemento.hasAttribute("disabled"));
+
+    focaveis()[0]?.focus();
+
     const aoTeclar = (evento: KeyboardEvent) => {
-      if (evento.key === "Escape") setAberto(false);
+      if (evento.key === "Escape") {
+        setAberto(false);
+        return;
+      }
+      if (evento.key !== "Tab") return;
+      const lista = focaveis();
+      if (lista.length === 0) return;
+      const primeiro = lista[0];
+      const ultimo = lista[lista.length - 1];
+      const ativo = document.activeElement;
+      const dentro = ativo instanceof Node && caixa.contains(ativo);
+      if (evento.shiftKey && (ativo === primeiro || !dentro)) {
+        evento.preventDefault();
+        ultimo.focus();
+      } else if (!evento.shiftKey && (ativo === ultimo || !dentro)) {
+        evento.preventDefault();
+        primeiro.focus();
+      }
     };
-    document.addEventListener("mousedown", aoClicarFora);
+
     document.addEventListener("keydown", aoTeclar);
-    return () => {
-      document.removeEventListener("mousedown", aoClicarFora);
-      document.removeEventListener("keydown", aoTeclar);
-    };
+    return () => document.removeEventListener("keydown", aoTeclar);
+  }, [aberto, montado]);
+
+  /* O foco volta para o ☰ — e só quando a gaveta REALMENTE esteve aberta, para
+     não roubar o foco de ninguém na primeira renderização. */
+  useEffect(() => {
+    if (aberto) {
+      estavaAberta.current = true;
+      return;
+    }
+    if (!estavaAberta.current) return;
+    estavaAberta.current = false;
+    gatilho.current?.focus();
   }, [aberto]);
 
   return (
-    <div className="header-menu" ref={raiz}>
+    <>
       <button
+        ref={gatilho}
         type="button"
         className="header-menu__trigger"
-        aria-haspopup="menu"
+        aria-haspopup="dialog"
         aria-expanded={aberto}
-        aria-controls="menu-do-cabecalho"
+        aria-controls="gaveta-de-areas"
         title="Mais áreas"
         onClick={() => setAberto((atual) => !atual)}
       >
         <Menu size={18} aria-hidden />
-        <span className="sr-only">Abrir menu</span>
+        <span className="sr-only">Abrir menu de áreas</span>
       </button>
 
-      {aberto && (
-        <div
-          className="header-menu__list"
-          id="menu-do-cabecalho"
-          role="menu"
-          aria-label="Mais áreas"
-        >
-          <button
-            type="button"
-            role="menuitem"
-            onClick={() => {
-              setAberto(false);
-              pedirAbrirAba("history");
-            }}
+      {montado && (
+        <>
+          <div
+            className={aberto ? "gaveta__veu" : "gaveta__veu is-saindo"}
+            onClick={() => setAberto(false)}
+            aria-hidden
+          />
+          <div
+            ref={painel}
+            id="gaveta-de-areas"
+            className={aberto ? "gaveta" : "gaveta is-saindo"}
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby={tituloId}
           >
-            <History size={15} aria-hidden />
-            <span>Histórico e salvos</span>
-            <small>municípios visitados e favoritos</small>
-          </button>
-          <button
-            type="button"
-            role="menuitem"
-            onClick={() => {
-              setAberto(false);
-              onAbrirEstatisticas();
-            }}
-          >
-            <BarChart3 size={15} aria-hidden />
-            <span>Estatísticas</span>
-            <small>campanhas de {CANDIDATA.nomeCompleto}</small>
-          </button>
-          <button
-            type="button"
-            role="menuitem"
-            onClick={() => {
-              setAberto(false);
-              onAbrirOportunidades();
-            }}
-          >
-            <Compass size={15} aria-hidden />
-            <span>Oportunidades</span>
-            <small>onde investir, por tipo de território</small>
-          </button>
-          <button
-            type="button"
-            role="menuitem"
-            onClick={() => {
-              setAberto(false);
-              onAbrirEmendas();
-            }}
-          >
-            <Landmark size={15} aria-hidden />
-            <span>Emendas</span>
-            <small>recursos federais por município e partido</small>
-          </button>
-          <button
-            type="button"
-            role="menuitem"
-            onClick={() => {
-              setAberto(false);
-              onAbrirDesastres();
-            }}
-          >
-            <CloudLightning size={15} aria-hidden />
-            <span>Desastres</span>
-            <small>eventos, impactos e recorrência municipal</small>
-          </button>
-        </div>
+            <header className="gaveta__cabecalho">
+              <h2 id={tituloId}>Áreas</h2>
+              <button
+                type="button"
+                className="gaveta__fechar"
+                onClick={() => setAberto(false)}
+              >
+                <X size={18} aria-hidden />
+                <span className="sr-only">Fechar menu de áreas</span>
+              </button>
+            </header>
+
+            <nav className="gaveta__nav">
+              {areas.map(({ id, Icone, titulo, descricao, acao }) => (
+                <button
+                  key={id}
+                  type="button"
+                  className="gaveta__item"
+                  onClick={() => {
+                    setAberto(false);
+                    acao();
+                  }}
+                >
+                  <Icone size={18} aria-hidden />
+                  <span className="gaveta__item-titulo">{titulo}</span>
+                  <small className="gaveta__item-descricao">{descricao}</small>
+                </button>
+              ))}
+            </nav>
+          </div>
+        </>
       )}
-    </div>
+    </>
   );
 }
