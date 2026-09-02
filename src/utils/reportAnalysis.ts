@@ -825,7 +825,7 @@ function escreverInterpretacao(
   if (correlacao.amostraInsuficiente || classificacao.coeficiente === null) {
     return (
       `Só ${contarMunicipios(correlacao.n)} ${correlacao.n === 1 ? "tem" : "têm"}, ao mesmo tempo, ` +
-      `percentual dos válidos apurado e valor de ${nome.toLowerCase()} — ` +
+      `percentual dos válidos apurado e valor de ${nome.toLowerCase()}. ` +
       `abaixo do mínimo de ${PEARSON_MIN_N}. Nenhum coeficiente é publicado ` +
       "para este cruzamento."
     );
@@ -835,7 +835,7 @@ function escreverInterpretacao(
   partes.push(
     `Entre os ${contarMunicipios(correlacao.n)} com percentual dos ` +
       `válidos apurado e valor de ${nome.toLowerCase()}, o coeficiente de ` +
-      `Spearman é ${formatAssociationCoefficient(classificacao.coeficiente)} — ` +
+      `Spearman é ${formatAssociationCoefficient(classificacao.coeficiente)}. ` +
       `${classificacao.label}.`,
   );
 

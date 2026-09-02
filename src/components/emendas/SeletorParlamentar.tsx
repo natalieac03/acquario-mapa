@@ -283,7 +283,7 @@ export function SeletorParlamentar({
           <input
             type="search"
             value={q}
-            placeholder="Selecionar parlamentar — buscar por nome"
+            placeholder="Buscar parlamentar por nome"
             aria-label="Selecionar parlamentar: buscar por nome"
             onFocus={() => setListaAberta(true)}
             onChange={(evento) => {

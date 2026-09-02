@@ -196,7 +196,7 @@ export function classifyTerritory(
 
   if (atual.validos < LIMIARES.minimoDeValidos) {
     avisos.push(
-      `Apenas ${atual.validos} votos válidos — abaixo do mínimo de ` +
+      `Apenas ${atual.validos} votos válidos. Abaixo do mínimo de ` +
         `${LIMIARES.minimoDeValidos} para classificação confiável.`,
     );
   }
@@ -207,7 +207,7 @@ export function classifyTerritory(
     avisos.push("Similaridade indisponível: faltam variáveis para comparar o perfil.");
   }
   if (anterior === null) {
-    avisos.push("Apenas uma eleição comparável — não há como avaliar tendência.");
+    avisos.push("Apenas uma eleição comparável. Não há como avaliar tendência.");
   } else if (evidencia.avisoDeComparacao) {
     avisos.push(evidencia.avisoDeComparacao);
   }
@@ -339,7 +339,7 @@ function montarExplicacao(
 
   const tipo = TIPOS[tipoPrincipal];
   const partes = [
-    `${evidencia.nome} — ${tipo.label}.`,
+    `${evidencia.nome}: ${tipo.label}.`,
     razoes.length > 0
       ? `Foi classificado assim porque ${razoes.join("; ")}.`
       : "",

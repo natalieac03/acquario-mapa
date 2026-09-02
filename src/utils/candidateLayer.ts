@@ -66,7 +66,7 @@ const DENOMINADOR_NOTAS: Record<CandidateRankingMetricId, string | null> = {
   percentualPartido:
     "Denominador: votos do partido dela apurados no município.",
   votosPorMilEleitores:
-    "Denominador: eleitorado apto do município (TSE) — não a população.",
+    "Denominador: eleitorado apto do município (TSE), não a população.",
 };
 
 export function getCandidateLayerDenominadorNota(
@@ -343,7 +343,7 @@ export function describeCandidateLayerItem(
 
   if (item.status === "foraDaDisputa") {
     const cidade = model.escopoMunicipal?.nome ?? "outra cidade";
-    return `Fora da disputa — ${model.contest.electionYear} foi pleito municipal, disputado em ${cidade}`;
+    return `Fora da disputa. ${model.contest.electionYear} foi pleito municipal, disputado em ${cidade}`;
   }
 
   if (item.status === "semDenominador") {

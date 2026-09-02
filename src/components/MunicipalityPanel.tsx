@@ -614,7 +614,7 @@ export function MunicipalityPanel({
           rotulo: "Oportunidade",
           valor: "—",
           ausente:
-            "Sem classificação — abaixo do mínimo de votos ou sem razão que o enquadre.",
+            "Sem classificação: abaixo do mínimo de votos, ou sem razão que o enquadre.",
         };
       return {
         rotulo: "Tipo de território",
@@ -1071,7 +1071,7 @@ export function MunicipalityPanel({
                       linha de altura permanente por uma frase que se lê uma
                       vez era o que engordava a fileira.
                     */
-                    title={`${definicao.rotulo} — ${definicao.descricao}`}
+                    title={`${definicao.rotulo}: ${definicao.descricao}`}
                     className={[
                       "sidebar-grupo",
                       ativo ? "is-active" : "",
@@ -1084,10 +1084,10 @@ export function MunicipalityPanel({
                   >
                     <Icone size={14} aria-hidden />
                     <span className="sidebar-grupo__rotulo">{definicao.rotulo}</span>
-                    <span className="sr-only">{` — ${definicao.descricao}`}</span>
+                    <span className="sr-only">{`: ${definicao.descricao}`}</span>
                     {guardaAAbaAberta && (
                       <span className="sr-only">
-                        {` — a aba aberta (${DEFINICAO_POR_ABA.get(activeTab)?.label ?? ""}) está aqui`}
+                        {`. A aba aberta (${DEFINICAO_POR_ABA.get(activeTab)?.label ?? ""}) está aqui.`}
                       </span>
                     )}
                   </button>
@@ -1139,9 +1139,9 @@ export function MunicipalityPanel({
                       aria-controls={`sidebar-${tab.id}-panel`}
                       title={
                         tab.id === "elections" && electionsPendente
-                          ? "Histórico do TSE ainda não gerado — rode bash gerar_dados.sh"
+                          ? "Histórico do TSE ainda não gerado. Rode bash gerar_dados.sh"
                         : tab.id === "candidate" && candidatePendente
-                          ? `Trajetória ${CAMPANHA.daCandidatura} ainda não gerada — rode bash gerar_dados.sh`
+                          ? `Trajetória ${CAMPANHA.daCandidatura} ainda não gerada. Rode bash gerar_dados.sh`
                         : tab.id === "emendasCandidato"
                           ? `Emendas ${CAMPANHA.daCandidatura}: a mesma tela de Emendas, com o recorte pessoal fixado`
                           : undefined

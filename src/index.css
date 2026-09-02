@@ -4773,9 +4773,19 @@ select:focus-visible {
   outline-offset: -2px;
 }
 
+/* Ícones das áreas em PRETO, e não no vermelho de ação.
+
+   O vermelho é reservado a ação e destaque neste produto. Aqui os cinco
+   ícones não são cinco ações concorrentes: são cinco destinos de igual peso,
+   e pintá-los de vermelho fazia a gaveta inteira gritar sem hierarquia
+   nenhuma. Em preto eles voltam a ser o que são, marcas de leitura ao lado do
+   rótulo, e o vermelho fica livre para marcar o item sob o cursor.
+
+   Só vale para o corpo BRANCO da gaveta. O botão de fechar vive no cabeçalho
+   escuro e continua claro, senão some no fundo. */
 .gaveta__item svg {
   grid-row: span 2;
-  color: #c1121f;
+  color: #000000;
 }
 
 .gaveta__item-titulo {

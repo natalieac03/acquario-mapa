@@ -412,10 +412,10 @@ export const DEFINICOES = {
     "diferir do valor assinado.",
   valor_assinado:
     "Valor existente no campo de assinatura da emenda. Fica separado do valor " +
-    "cadastrado nas propostas — os dois nunca são somados.",
+    "cadastrado nas propostas. Os dois nunca são somados.",
   desembolso_atribuido:
     "Parte do desembolso do convênio atribuída proporcionalmente à participação " +
-    "da emenda na proposta. Desembolso é a saída do cofre federal — não é " +
+    "da emenda na proposta. Desembolso é a saída do cofre federal, não é " +
     "pagamento na ponta. Sem convênio ou sem desembolso registrado, fica em " +
     "branco, nunca em zero.",
   percentual_execucao:
@@ -563,7 +563,7 @@ export function resumoDaSelecao(consolidado: RespostaConsolidado): ItemDoResumo[
       chave: "destinado",
       rotulo: "destinado",
       valor: moedaLonga(t.valor_base),
-      nota: "soma das parcelas de cada um — valor não deduplica",
+      nota: "soma das parcelas de cada um. Valor não deduplica",
     },
     {
       chave: "desembolsado",

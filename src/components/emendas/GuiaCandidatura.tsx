@@ -619,8 +619,8 @@ function OndeMorreu({ panorama }: { panorama: Panorama }) {
             <small>
               {contar(
                 barradas.reduce((soma, item) => soma + item.registros, 0),
-                "registro — não chegou a virar convênio por análise, não por falta de recurso.",
-                "registros — não chegaram a virar convênio por análise, não por falta de recurso.",
+                "registro barrado na análise, não por falta de recurso.",
+                "registros barrados na análise, não por falta de recurso.",
               )}
             </small>
           </article>
@@ -632,8 +632,8 @@ function OndeMorreu({ panorama }: { panorama: Panorama }) {
             <small>
               {contar(
                 desfeitos.reduce((soma, item) => soma + item.registros, 0),
-                "registro — foi celebrado e desfeito.",
-                "registros — foram celebrados e desfeitos.",
+                "registro celebrado e depois desfeito.",
+                "registros celebrados e depois desfeitos.",
               )}
             </small>
           </article>

@@ -281,7 +281,7 @@ export function buildMunicipiosTable(
     ]),
     notes: [
       "Todas as métricas do município aparecem como coluna. O quadro é ordenado por votos absolutos porque essa é a única ordem que não depende de denominador: assim nenhum município fica de fora por falta de dado em uma métrica específica.",
-      "Célula vazia significa denominador não apurado para aquela métrica — não é zero.",
+      "Célula vazia significa denominador não apurado para aquela métrica, não é zero.",
       "O que estiver selecionado na tela não altera este quadro: ele traz o universo inteiro do recorte.",
     ],
     source: fonteTse(
@@ -362,7 +362,7 @@ function notasDoIndicador(
 
   if (item.quadrantes) {
     const contagem = item.quadrantes.quadrantes
-      .map((quadrante) => `${quadrante.label} — ${formatInteger(quadrante.municipios)}`)
+      .map((quadrante) => `${quadrante.label}: ${formatInteger(quadrante.municipios)}`)
       .join("; ");
     notas.push(`Grupos por mediana dos dois eixos: ${contagem}.`);
   }
@@ -604,7 +604,7 @@ export function buildExclusionTable(
       exclusao.descricao,
     ]),
     notes: [
-      "Estes municípios não entram em nenhuma correlação, comparação de grupos ou quadrante — e não entram valendo zero em lugar nenhum.",
+      "Estes municípios não entram em nenhuma correlação, comparação de grupos ou quadrante. E não entram valendo zero em lugar nenhum.",
       "Os votos deles continuam contados no total do pleito e na curva de concentração.",
     ],
     source: fonteTse(
@@ -655,7 +655,7 @@ export function buildContestReport(input: {
       variante === "resumido"
         ? `relatorio-resumido-${contest.electionYear}-${slugifyReport(cargoLabel)}`
         : `relatorio-${contest.electionYear}-${slugifyReport(cargoLabel)}`,
-    title: `Desempenho eleitoral — ${contest.electionYear} · ${cargoLabel}`,
+    title: `Desempenho eleitoral. ${contest.electionYear} · ${cargoLabel}`,
     subtitle: `${contest.candidatura.nomeUrna} · ${contest.candidatura.partido} ${contest.candidatura.numero}`,
     scope: escopo
       ? `${contest.electionYear} · ${cargoLabel} · ${escopo.nome}`
@@ -804,7 +804,7 @@ export function buildGrowthTable(
     columns: COLUNAS_CRESCIMENTO,
     rows,
     notes: [
-      "Célula de votos vazia significa recorte sem apuração naquele pleito — não é zero voto.",
+      "Célula de votos vazia significa recorte sem apuração naquele pleito, não é zero voto.",
       "A coluna Cargo reproduz o nome como o TSE publica (masculino genérico), para o número continuar rastreável até a fonte.",
       model.temCargosDiferentes
         ? "As séries deste grupo atravessam cargos diferentes: a variação marcada como “cargos diferentes” compara disputas de natureza distinta e não mede a mesma corrida duas vezes."
@@ -829,7 +829,7 @@ function highlightsCrescimento(model: GrowthModel): ReportHighlight[] {
           : `${total.variacaoTotalPct > 0 ? "+" : ""}${formatDecimal(total.variacaoTotalPct)}%`,
       note: total.variacaoTotalComparavel
         ? `${total.label}, do primeiro ao último pleito com voto (mesmo cargo e turno)`
-        : `${total.label}, do primeiro ao último pleito com voto — pontas de cargos ou turnos diferentes`,
+        : `${total.label}, do primeiro ao último pleito com voto. Pontas de cargos ou turnos diferentes`,
     },
     {
       label: "Pleitos comparados",

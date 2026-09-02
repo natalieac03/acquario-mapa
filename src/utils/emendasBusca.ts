@@ -434,7 +434,7 @@ export function planoDeExportacao(
   if (total <= 0) {
     return {
       situacao: "vazio",
-      mensagem: "Nenhuma emenda no filtro atual — nada a exportar.",
+      mensagem: "Nenhuma emenda no filtro atual. Nada a exportar.",
     };
   }
   if (total > teto) {
@@ -445,7 +445,7 @@ export function planoDeExportacao(
       excedente,
       mensagem:
         `O filtro atual tem ${NUMERO.format(total)} emendas e a exportação ` +
-        `vai até ${NUMERO.format(teto)} — ${NUMERO.format(excedente)} ficariam ` +
+        `vai até ${NUMERO.format(teto)}: ${NUMERO.format(excedente)} ficariam ` +
         "de fora. Refine o filtro (por ano, município, partido ou autor) até " +
         "caber; o arquivo não sai cortado.",
     };

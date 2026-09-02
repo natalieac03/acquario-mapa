@@ -1454,18 +1454,18 @@ export function describePollingLayer(model: PollingModel) {
   if (model.metric === "votosCandidata") {
     const nome = model.candidate?.nomeUrna ?? "a candidata";
     const onde = model.candidate?.municipal
-      ? `Ela disputou só em ${model.candidate.scopeLabel}: local fora dessa cidade não recebe zero, recebe "fora da disputa" — ela não estava naquela urna.`
+      ? `Ela disputou só em ${model.candidate.scopeLabel}: local fora dessa cidade não recebe zero, recebe "fora da disputa". Ela não estava naquela urna.`
       : "Ela estava na urna em todo o estado, então local sem registro de voto dela é zero de verdade.";
     const escala = model.candidateRate
       ? "Cada bolha mostra os votos dela por 1.000 eleitores do local, para comparar colégio grande com colégio pequeno."
       : "Cada bolha mostra quantos votos ela teve naquele local.";
-    return `Recorte submunicipal: os votos nominais de ${nome} em cada local de votação no pleito escolhido, e a soma desses locais por bairro. ${escala} ${onde} Esta medida tem lista de pleitos própria — só as eleições dela com cadastro de locais publicado.`;
+    return `Recorte submunicipal: os votos nominais de ${nome} em cada local de votação no pleito escolhido, e a soma desses locais por bairro. ${escala} ${onde} Esta medida tem lista de pleitos própria. Só as eleições dela com cadastro de locais publicado.`;
   }
   if (model.metric === "indice") {
     return "Recorte submunicipal: o índice ideológico 0–10 calculado sobre os votos apurados em cada local de votação, e a soma desses locais por bairro. É a mesma régua da camada de espectro, aplicada abaixo do município. Para ler distribuição de voto em vez de posição no espectro, troque a medida para o percentual de uma sigla.";
   }
   const party = model.partyCode || "uma sigla";
-  return `Recorte submunicipal: quanto do voto apurado em cada local de votação foi para o ${party}, e a soma desses locais por bairro. Aqui o mapa mostra distribuição de voto, não posição no espectro — o índice ideológico 0–10 continua a um clique, na outra medida da camada.`;
+  return `Recorte submunicipal: quanto do voto apurado em cada local de votação foi para o ${party}, e a soma desses locais por bairro. Aqui o mapa mostra distribuição de voto, não posição no espectro. O índice ideológico 0–10 continua a um clique, na outra medida da camada.`;
 }
 
 /**
@@ -1477,12 +1477,12 @@ export function describePollingScope(model: PollingModel) {
   if (model.metric === "votosCandidata") {
     const nome = model.candidate?.nomeUrna ?? "A candidata";
     if (model.summary.candidateVotes === null) {
-      return `${nome} não era candidata em ${scope} neste pleito: ela disputou apenas em ${model.candidate?.scopeLabel ?? "outra cidade"}, então os locais daqui ficam sem valor e fora do ranking — nunca com 0 voto, que diria outra coisa.`;
+      return `${nome} não era candidata em ${scope} neste pleito: ela disputou apenas em ${model.candidate?.scopeLabel ?? "outra cidade"}, então os locais daqui ficam sem valor e fora do ranking. Nunca com 0 voto, que diria outra coisa.`;
     }
     const taxa =
       model.summary.candidateVotesPerThousand === null
         ? ""
-        : ` — ${formatDecimal(model.summary.candidateVotesPerThousand)} votos por 1.000 eleitores`;
+        : `. ${formatDecimal(model.summary.candidateVotesPerThousand)} votos por 1.000 eleitores`;
     // Com recorte estadual, o total do pleito entra na frase: sem ele a soma
     // dos locais casados pareceria ser a votação dela, e a diferença (locais
     // fora do cadastro, voto sem local) sumiria da leitura.
@@ -1496,10 +1496,10 @@ export function describePollingScope(model: PollingModel) {
   }
   if (model.metric === "votoPartido") {
     if (!model.partyCode) {
-      return `Nenhum voto apurado nos locais de ${scope} neste pleito: sem denominador não existe percentual, e o recorte fica sem valor — nunca zerado.`;
+      return `Nenhum voto apurado nos locais de ${scope} neste pleito: sem denominador não existe percentual, e o recorte fica sem valor. Nunca zerado.`;
     }
     if (model.summary.partySharePct === null) {
-      return `Nenhum voto apurado nos locais de ${scope} neste pleito: sem denominador não existe percentual do ${model.partyCode}, e o recorte fica fora do ranking — nunca contado como 0%.`;
+      return `Nenhum voto apurado nos locais de ${scope} neste pleito: sem denominador não existe percentual do ${model.partyCode}, e o recorte fica fora do ranking. Nunca contado como 0%.`;
     }
     return `Nos ${model.summary.placeCount} locais de votação de ${scope}, o ${model.partyCode} teve ${formatPercent(model.summary.partySharePct)} do voto apurado (${formatInteger(model.summary.partyVotes)} de ${formatInteger(model.summary.totalVotes)} votos). O mapa mostra onde essa fatia é maior e onde é menor, local a local. A medida é do local onde se vota, não do bairro onde se mora.`;
   }
@@ -1513,7 +1513,7 @@ export function describePollingScope(model: PollingModel) {
       : block === "right"
         ? "tende a votar em partidos mais à direita"
         : "distribui votos entre partidos de posições opostas, sem predominância clara";
-  return `Nos ${model.summary.placeCount} locais de votação de ${scope}, o índice agregado é ${formatDecimal(model.summary.index)} — quem vota nesses locais ${tendency}. A medida é do local onde se vota, não do bairro onde se mora.`;
+  return `Nos ${model.summary.placeCount} locais de votação de ${scope}, o índice agregado é ${formatDecimal(model.summary.index)}. Quem vota nesses locais ${tendency}. A medida é do local onde se vota, não do bairro onde se mora.`;
 }
 
 export function createPollingCsv(model: PollingModel) {

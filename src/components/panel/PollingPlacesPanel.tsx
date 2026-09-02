@@ -93,7 +93,7 @@ type PollingPlacesPanelProps = {
 const INITIAL_RANKING_SIZE = 10;
 
 const PENDING_DATA_MESSAGE =
-  "Dados por local de votação ainda não gerados — rode scripts/process_tse_sections.py";
+  "Dados por local de votação ainda não gerados. Rode scripts/process_tse_sections.py";
 
 export function PollingPlacesPanel({
   contests,
@@ -425,7 +425,7 @@ export function PollingPlacesPanel({
           <small>
             {model.partyOptions.length === 0
               ? "Sem votos apurados neste pleito, nenhuma sigla pode ser medida."
-              : `Siglas com voto apurado neste pleito, da mais votada para a menos votada. Cada bolha mostra o percentual do ${model.partyCode} sobre os votos apurados naquele ${model.viewMode === "neighborhoods" ? "bairro" : "local"}.`}
+              : `Siglas com voto apurado, da mais para a menos votada. Cada bolha é o percentual do ${model.partyCode} naquele ${model.viewMode === "neighborhoods" ? "bairro" : "local"}.`}
           </small>
         </label>
       )}
@@ -467,7 +467,7 @@ export function PollingPlacesPanel({
           </div>
           <small className="registration-metric-help">
             {model.candidateRate
-              ? "Votos dela dividídos pelo eleitorado do local, ×1.000: compara colégio grande com colégio pequeno. Local sem eleitorado cadastrado fica sem taxa — nunca com 0."
+              ? "Votos dela por 1.000 eleitores do local: compara colégio grande com pequeno. Local sem eleitorado cadastrado fica sem taxa, nunca com 0."
               : "Votos nominais dela naquele local, como saíram da urna. Para comparar locais de tamanhos diferentes, troque para a taxa por 1.000 eleitores."}
           </small>
         </>
@@ -873,7 +873,7 @@ export function PollingPlacesPanel({
               {model.viewMode === "neighborhoods" ? "bairros" : "locais"} do
               recorte{" "}
               {isCandidate
-                ? `estão fora desta medida: ${candidateName || "a candidata"} não era candidata ali${model.candidate?.municipal ? ` (ela disputou só em ${model.candidate.scopeLabel})` : ""}. Ficam com valor ausente, fora do ranking e das faixas — nunca com 0 voto, que diria outra coisa.`
+                ? `estão fora desta medida: ${candidateName || "a candidata"} não era candidata ali${model.candidate?.municipal ? ` (ela disputou só em ${model.candidate.scopeLabel})` : ""}. Ficam com valor ausente, fora do ranking e das faixas. Nunca com 0 voto, que diria outra coisa.`
                 : isPartyShare
                   ? "não têm nenhum voto apurado: sem denominador não existe percentual, então ficam fora do ranking e das faixas, nunca como 0%."
                   : "não têm nenhum voto em partido com nota: ficam sem índice, fora do ranking e das faixas, nunca contados como zero."}
@@ -943,10 +943,10 @@ export function PollingPlacesPanel({
 
       <p className="comparison-note analysis-note">
         {isCandidate
-          ? `Os votos de ${candidateName || "a candidata"} são apuração publicada do pleito de ${model.candidate?.electionYear ?? ""}, local a local. Descrevem uma eleição que já aconteceu: não são intenção de voto, projeção nem pesquisa eleitoral, e voto de eleições diferentes não se soma.`
+          ? `Apuração publicada do pleito de ${model.candidate?.electionYear ?? ""}, local a local. É eleição passada, não intenção de voto. Voto de pleitos diferentes não se soma.`
           : isPartyShare
-            ? `O percentual descreve como os votos já apurados em cada local se distribuíram entre as siglas${model.partyCode ? `, com o recorte do ${model.partyCode}` : ""}. Não é intenção de voto, projeção nem pesquisa eleitoral.`
-            : "O índice descreve como os votos já apurados em cada local se distribuíram entre partidos com nota. Não é intenção de voto, projeção nem pesquisa eleitoral, e não mede a posição de eleitores individuais."}
+            ? `Como os votos apurados se distribuíram entre as siglas em cada local${model.partyCode ? `, no recorte do ${model.partyCode}` : ""}. Não é intenção de voto.`
+            : "Como os votos apurados se distribuíram entre partidos com nota, em cada local. Não é intenção de voto, e não mede eleitor individual."}
       </p>
     </div>
   );

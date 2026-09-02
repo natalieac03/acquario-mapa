@@ -133,7 +133,7 @@ export function CandidateLegend({
         {model.escalaPorQuantil
           ? `faixas por quintis dos ${formatInteger(model.medidosCount)} municípios com valor`
           : cidade
-            ? `pleito municipal: a disputa aconteceu só em ${cidade.nome}, e os demais municípios ficam cinza porque ela não estava na urna deles — não porque tiveram zero voto`
+            ? `pleito municipal: a disputa aconteceu só em ${cidade.nome}, os demais ficam cinza porque ela não estava na urna deles, não porque tiveram zero voto`
             : `${formatInteger(model.medidosCount)} município(s) com valor nesta métrica: sem distribuição, não há faixas por quintil para desenhar`}
         {model.denominadorNota ? ` · ${model.denominadorNota}` : ""}
         {model.eleitoradoPendente && model.metricId === "votos"

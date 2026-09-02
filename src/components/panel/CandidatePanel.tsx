@@ -427,7 +427,7 @@ export function CandidatePanel({
                 disabled={disabled}
                 title={
                   disabled
-                    ? "Eleitorado ainda não gerado — rode bash gerar_dados.sh"
+                    ? "Eleitorado ainda não gerado. Rode bash gerar_dados.sh"
                     : item.description
                 }
                 onClick={() => onMetricChange(item.id)}

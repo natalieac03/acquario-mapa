@@ -210,7 +210,7 @@ export function useDataAgent(entrada: EntradaContextoAgente) {
             autor: "agente",
             texto:
               "Consultei os dados várias vezes e não cheguei a uma resposta fechada. " +
-              "Tente uma pergunta mais específica — por exemplo, citando o município e o pleito.",
+              "Tente uma pergunta mais específica. Por exemplo, citando o município e o pleito.",
             ferramentas: ferramentasUsadas,
           },
         ]);

@@ -764,7 +764,7 @@ function secaoAnexo(table: ReportTable): ReportSection {
     blocks: [
       {
         kind: "paragrafo",
-        text: "Esta é a mesma base que a pasta de trabalho em Excel e o CSV entregam — aqui ela vem impressa, para consulta em papel. Para cruzar com outra base, use os arquivos: eles trazem também as colunas técnicas (código IBGE, denominadores) que ficam fora do PDF.",
+        text: "Esta é a mesma base que a pasta de trabalho em Excel e o CSV entregam. Aqui ela vem impressa, para consulta em papel. Para cruzar com outra base, use os arquivos: eles trazem também as colunas técnicas (código IBGE, denominadores) que ficam fora do PDF.",
         tone: "suave",
       },
       {

@@ -648,7 +648,7 @@ async function executarRankingIndicador(
 
   if (modelo.missingMunicipalityCount > 0) {
     avisos.push(
-      `${modelo.missingMunicipalityCount} de ${contexto.municipios.length} municípios não têm dado de "${metrica.label}" e ficaram fora do ranking — valor null, nunca zero.`,
+      `${modelo.missingMunicipalityCount} de ${contexto.municipios.length} municípios não têm dado de "${metrica.label}" e ficaram fora do ranking. Valor null, nunca zero.`,
     );
   }
 
@@ -670,7 +670,7 @@ async function executarRankingIndicador(
       eleitorado: item.municipality.electorate,
     })),
     fonte: {
-      descricao: `${metrica.sourceLabel} — ${metrica.label} (${metrica.unit})`,
+      descricao: `${metrica.sourceLabel}: ${metrica.label} (${metrica.unit})`,
       ano: metrica.referenceYear,
       url: metrica.sourceUrl,
     },
@@ -1269,7 +1269,7 @@ async function executarResultadoEleicao(
   const semApuracao = modelo.allItems.filter((item) => item.validVotes === 0);
   if (semApuracao.length > 0) {
     avisos.push(
-      `${semApuracao.length} ${plural(semApuracao.length, "município não tem", "municípios não têm")} resultado apurado neste pleito e ${plural(semApuracao.length, "aparece", "aparecem")} com 0 votos e 0% — mesmo comportamento do mapa.`,
+      `${semApuracao.length} ${plural(semApuracao.length, "município não tem", "municípios não têm")} resultado apurado neste pleito e ${plural(semApuracao.length, "aparece", "aparecem")} com 0 votos e 0%. Mesmo comportamento do mapa.`,
     );
   }
 
@@ -1291,7 +1291,7 @@ async function executarResultadoEleicao(
       eleitorado2026: item.municipality.electorate,
     })),
     fonte: {
-      descricao: `${eleicoes.metadata.source} — ${eleicoes.metadata.dataset}`,
+      descricao: `${eleicoes.metadata.source}: ${eleicoes.metadata.dataset}`,
       ano: pleito.electionYear,
       pleito: `${pleito.electionYear} · ${pleito.officeName} · ${pleito.round}º turno`,
       url: eleicoes.metadata.sourceUrl,
@@ -1409,7 +1409,7 @@ const MOTIVO_TRAJETORIA_PENDENTE =
   "src/data/candidato/<slug>.json continua sendo o placeholder do repositório " +
   "(metadata.status \"pendente\", nenhum pleito). Rode `bash gerar_dados.sh` na " +
   "raiz do projeto para processar a votação nominal dela a partir do TSE. O " +
-  "dado existe no TSE — o que falta é o processamento local.";
+  "dado existe no TSE. O que falta é o processamento local.";
 
 const MOTIVO_TRAJETORIA_AUSENTE =
   "A trajetória da candidata não foi entregue a esta sessão do agente: o " +
@@ -1483,7 +1483,7 @@ function fonteDaCandidata(
   // pleito escolhido, o recorte é a trajetória até o pleito mais recente.
   const maisRecente = pleitosDaCandidataOrdenados(dataset.contests)[0];
   return {
-    descricao: `${dataset.metadata.source ?? "TSE — votação nominal por seção"} — votação de ${nomeDaCandidata(dataset)}`,
+    descricao: `${dataset.metadata.source ?? "TSE, votação nominal por seção"}: votação de ${nomeDaCandidata(dataset)}`,
     ano: contest?.electionYear ?? ano ?? maisRecente?.electionYear,
     pleito: contest ? getContestLabel(contest) : undefined,
     url: dataset.metadata.sourceUrl,
@@ -1602,7 +1602,7 @@ async function executarVotacaoDaCandidata(
       return {
         ok: false,
         motivo:
-          `O recorte por bairros precisa do argumento "municipio" — o recorte submunicipal sempre olha uma cidade por vez (ex.: ${ESTADO.capital.nome}).`,
+          `O recorte por bairros precisa do argumento "municipio". O recorte submunicipal sempre olha uma cidade por vez (ex.: ${ESTADO.capital.nome}).`,
       };
     }
     const comBairros = listContestsComBairros(dataset, municipio.ibgeCode);
@@ -1905,7 +1905,7 @@ const ANO_MINIMO_EMENDAS = 2018;
 const MOTIVO_EMENDAS_SEM_CARREGADOR =
   "Não consigo consultar as emendas nesta sessão: o painel não entregou o " +
   "carregador do warehouse e o módulo de API não está disponível fora do " +
-  "navegador. Isso é limitação desta sessão do agente, NÃO ausência do dado — " +
+  "navegador. Isso é limitação desta sessão do agente, NÃO ausência do dado. " +
   "as emendas continuam no warehouse e na aba Emendas do painel.";
 
 function motivoEmendasFalhou(erro: unknown) {
@@ -1953,7 +1953,7 @@ const AVISO_DESTINADO_NAO_EXECUTADO =
   "Destinado não é executado. 'Destinado' é o valor da emenda assinada; " +
   "'desembolsado pela União' é quanto o cofre federal já pagou nos convênios " +
   "das propostas emendadas. Escreva as duas expressões com essas palavras: " +
-  "nem 'recebido', nem 'aplicado', nem 'investido' — o dado afirma a saída do " +
+  "nem 'recebido', nem 'aplicado', nem 'investido'. O dado afirma a saída do " +
   "dinheiro da União, não a chegada na ponta nem a obra pronta. Troque a " +
   "frase inteira e não só a palavra: 'o município que mais recebeu' vira 'o " +
   "município para o qual mais destinou'. Quem destina é o sujeito do verbo.";
@@ -1999,7 +1999,7 @@ const AVISO_SUPRAMUNICIPAL =
  */
 const AVISO_SEM_VALOR_DE_DESEMBOLSO_MUNICIPAL =
   "ESTE RECORTE NÃO TEM VALOR DE DESEMBOLSO. Não existe, em município nenhum " +
-  "desta lista, quantia nem percentual desembolsado — o desembolso só é " +
+  "desta lista, quantia nem percentual desembolsado. O desembolso só é " +
   "apurado agregado por autor, no recorte 'total'. NUNCA escreva valor ou " +
   "porcentagem de desembolso para um município, e NUNCA repita o valor " +
   "destinado como se fosse o desembolsado.";
@@ -2013,7 +2013,7 @@ const AVISO_SEM_DESEMBOLSO =
 
 const AVISO_CATEGORIA_CARTOGRAFICA =
   "Município no recorte com valor municipal zerado não é município que 'não " +
-  "recebeu': 'categoriaCartografica' diz o porquê — zero_confirmado (a emenda " +
+  "recebeu': 'categoriaCartografica' diz o porquê: zero_confirmado (a emenda " +
   "existe e vale zero), registro_supramunicipal (o valor é de entidade sediada " +
   "ali), em_revisao (a classificação territorial ainda não foi revisada).";
 
@@ -2043,10 +2043,10 @@ function fonteEmendas(
 ): FonteFerramenta {
   const ate = anoMaximo === undefined ? "em diante" : `a ${anoMaximo}`;
   const observado =
-    primeiroAno && ultimoAno ? ` — anos com registro: ${primeiroAno} a ${ultimoAno}` : "";
+    primeiroAno && ultimoAno ? `. Anos com registro: ${primeiroAno} a ${ultimoAno}` : "";
   return {
     descricao:
-      "Transferegov/SICONV — emendas parlamentares, linhagem de autoria " +
+      "Transferegov/SICONV. Emendas parlamentares, linhagem de autoria " +
       `(warehouse acquario-data); janela ${anoMinimo} ${ate}${observado}`,
     ano: ultimoAno ?? anoMaximo ?? undefined,
   };
@@ -2364,7 +2364,7 @@ async function executarComparacaoDeParlamentares(
   const destinadoAutoria = valorEmendas(execucao.execucao.valor_destinado);
   const fonte: FonteFerramenta = {
     descricao:
-      "Transferegov/SICONV — ranking de parlamentares pela mart geral de " +
+      "Transferegov/SICONV. Ranking de parlamentares pela mart geral de " +
       `atribuição (valor_repasse_emenda); janela ${anoMinimo}` +
       `${anoMaximo === undefined ? " em diante" : ` a ${anoMaximo}`}`,
     ano: anoMaximo ?? undefined,
@@ -2403,8 +2403,8 @@ async function executarComparacaoDeParlamentares(
     "COMPARAÇÃO ENTRE MEDIDAS. Este ranking sai da mart geral de atribuição " +
       "(valor_repasse_emenda); os recortes municipais desta ferramenta saem da " +
       "linhagem de autoria (valor_emenda_assinada). No total estadual por " +
-      `parlamentar as duas coincidem nesta janela — conferido: ${destinadoAutoria} ` +
-      "nas duas —, e é só por isso que a posição no ranking é legítima.",
+      `parlamentar as duas coincidem nesta janela. Conferido: ${destinadoAutoria} ` +
+      "nas duas, e é só por isso que a posição no ranking é legítima.",
     "A territorialização das duas linhagens NÃO coincide: aqui o valor " +
       "destinado a entidade estadual sediada num município é lançado nesse " +
       "município, e no recorte 'municipios' ele fica de fora, em " +
@@ -2524,7 +2524,7 @@ async function executarCadastrosAgregados(
   const fonte: FonteFerramenta = {
     descricao:
       metadados.modo === "synthetic-demo"
-        ? "Cadastros de apoiadores — base sintética de demonstração (não representa pessoas reais)"
+        ? "Cadastros de apoiadores. Base sintética de demonstração (não representa pessoas reais)"
         : "Cadastros de apoiadores da campanha",
     ano: Number(metadados.dataReferencia.slice(0, 4)) || undefined,
   };

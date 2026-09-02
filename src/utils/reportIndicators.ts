@@ -129,7 +129,7 @@ const ESPECIFICOS: Partial<Record<AnalysisMetricId, Partial<IndicatorMetadata>>>
     method: "Rendimento médio mensal dos trabalhadores formais, em salários mínimos.",
     expectedRange: "Entre 1,5 e 4 salários mínimos na maior parte dos municípios.",
     limitation:
-      "Só quem tem carteira assinada entra na conta — em municípios com muita " +
+      "Só quem tem carteira assinada entra na conta. Em municípios com muita " +
       "informalidade o valor descreve uma minoria. " + LIMITACAO_AGREGADA,
   },
   lowIncomePopulation: {

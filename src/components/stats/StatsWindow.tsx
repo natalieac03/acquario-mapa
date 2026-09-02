@@ -822,7 +822,7 @@ function OverviewView({
               >
                 <title>
                   {/* resultadoLabel vem vazio quando não é para carimbar. */}
-                  {`${point.electionYear} · ${point.officeName}${turno} · ${formatInteger(point.votos)} votos${point.resultadoLabel ? ` · ${point.resultadoLabel}` : ""} — clique para abrir o pleito`}
+                  {`${point.electionYear} · ${point.officeName}${turno} · ${formatInteger(point.votos)} votos${point.resultadoLabel ? ` · ${point.resultadoLabel}` : ""}. Clique para abrir o pleito`}
                 </title>
                 {/* alvo de clique maior que a marca */}
                 <rect
@@ -938,8 +938,8 @@ function ElectionView({
 
       <p className="stats-note stats-note--intro">
         {escopo
-          ? `Prefeitura se disputa dentro de uma cidade só, então os cartões abaixo são de ${escopo.nome}: quantos votos ela fez ali, em que posição terminou entre as candidaturas da cidade e quanto isso representa dos votos válidos.`
-          : "Os cartões resumem o pleito: quantos votos ela fez, em que posição terminou entre as candidaturas do cargo e quanto da votação veio das maiores cidades."}
+          ? `Prefeitura se disputa numa cidade só. Os cartões são de ${escopo.nome}: votos, posição entre as candidaturas da cidade e fatia dos válidos.`
+          : "Resumo do pleito: votos, posição entre as candidaturas do cargo e quanto veio das maiores cidades."}
       </p>
 
       <ContestCards
@@ -1004,7 +1004,7 @@ function ElectionView({
             disabled={eleitoradoPendente}
             title={
               eleitoradoPendente
-                ? "Eleitorado ainda não gerado — rode bash gerar_dados.sh"
+                ? "Eleitorado ainda não gerado. Rode bash gerar_dados.sh"
                 : "Votos a cada 1.000 eleitores aptos do município"
             }
             onClick={() => onRankingMetric("votosPorMilEleitores")}
@@ -1218,7 +1218,7 @@ function ScatterSection({
             textAnchor="middle"
           >
             {indicator.label}
-            {indicator.logScale ? " — eixo em escala log10" : ""} →
+            {indicator.logScale ? ". Eixo em escala log10" : ""} →
           </text>
           {points.map((point) => (
             <g key={point.ibgeCode} className="stats-scatter-dot">

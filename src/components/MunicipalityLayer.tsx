@@ -1363,7 +1363,7 @@ export function MunicipalityLayer() {
       {searchMarker && (
         <AdvancedMarker
           position={searchMarker.position}
-          title={`${searchMarker.title} — ${searchMarker.address}`}
+          title={`${searchMarker.title}: ${searchMarker.address}`}
           zIndex={10}
         >
           <div className="address-marker" aria-label={searchMarker.title}>
@@ -1434,7 +1434,7 @@ export function MunicipalityLayer() {
           <AdvancedMarker
             key={bubble.id}
             position={{ lat: bubble.latitude, lng: bubble.longitude }}
-            title={`${bubble.name} — ${pollingMetricLabel} ${formatPollingValue(pollingModel.metric, bubble.value, { ...pollingLabelOptions, inScope: bubble.candidateInScope })} · ${bubble.electorate} eleitores`}
+            title={`${bubble.name}: ${pollingMetricLabel} ${formatPollingValue(pollingModel.metric, bubble.value, { ...pollingLabelOptions, inScope: bubble.candidateInScope })} · ${bubble.electorate} eleitores`}
             zIndex={bubble.focused ? 9 : 6}
           >
             <button

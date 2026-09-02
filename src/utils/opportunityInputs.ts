@@ -127,7 +127,7 @@ export function selecionarPleitos(
         `${anterior?.electionYear}. O snapshot não traz dois pleitos do mesmo ` +
         "cargo com cobertura estadual. O lift é uma posição relativa dentro de " +
         "cada pleito, o que torna a comparação possível, mas ela mistura " +
-        "disputas de natureza diferente — leia a tendência com essa ressalva."
+        "disputas de natureza diferente. Leia a tendência com essa ressalva."
       : null,
     descartados,
     minimoDeMunicipios,
@@ -196,8 +196,8 @@ export function avaliarInsumos(argumentos: {
     disponivel: false,
     motivo:
       ancoras.length === 0
-        ? "Depende de territórios âncora — os de desempenho comprovadamente " +
-          "acima da média — e nenhum território do pleito atual atinge o lift " +
+        ? "Depende de territórios âncora. Os de desempenho comprovadamente " +
+          "acima da média. E nenhum território do pleito atual atinge o lift " +
           "mínimo com o volume mínimo de válidos. Sem âncora não há perfil de " +
           "referência com que comparar."
         : "Depende de similaridade de perfil, e nenhum território reuniu " +

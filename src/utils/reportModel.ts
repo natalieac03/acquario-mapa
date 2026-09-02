@@ -622,7 +622,7 @@ export function buildCoverBlocks(doc: ReportDocument): CoverBlock[] {
   blocks.push({ kind: "nota", text: doc.attribution });
   blocks.push({
     kind: "nota",
-    text: "Célula vazia significa dado não apurado. Zero significa zero apurado — os dois nunca se confundem neste arquivo.",
+    text: "Célula vazia significa dado não apurado. Zero significa zero apurado. Os dois nunca se confundem neste arquivo.",
   });
   return blocks;
 }

@@ -156,7 +156,7 @@ export function avaliarClusterizacao(
         `dado sem estrutura ${formatar(referencia.media)})`,
       exigido: `≥ ${formatar(criterios.margemSobreReferencia)}`,
       significado:
-        "Dado uniforme, sem grupo nenhum, também produz silhouette alto — " +
+        "Dado uniforme, sem grupo nenhum, também produz silhouette alto. " +
         "qualquer partição de uma nuvem é compacta. Só há estrutura real se o " +
         "dado observado bate o sorteio aleatório com folga.",
     });
@@ -218,7 +218,7 @@ export function avaliarModelo(
       exigido: `≥ ${formatar(criterios.r2Minimo)}`,
       significado:
         "Abaixo do limiar, a diferença entre estimado e observado é " +
-        "principalmente erro do modelo — a 'lacuna' apontaria ruído de " +
+        "principalmente erro do modelo. A 'lacuna' apontaria ruído de " +
         "previsão como oportunidade.",
     },
   ];
@@ -235,7 +235,7 @@ export function avaliarModelo(
     significado:
       distancia > 0.3
         ? "Diferença grande: o modelo se ajusta bem ao treino e mal ao teste. " +
-          "Sinal de sobreajuste — leia os coeficientes com reserva."
+          "Sinal de sobreajuste. Leia os coeficientes com reserva."
         : "Ajuste dentro e fora da amostra são compatíveis.",
   });
 

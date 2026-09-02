@@ -76,7 +76,7 @@ export const CANDIDATE_RANKING_METRICS: CandidateRankingMetric[] = [
     label: "Votos por 1.000 eleitores",
     shortLabel: "Por 1.000 eleitores",
     description:
-      "Densidade da votação sobre o eleitorado apto do município — compara " +
+      "Densidade da votação sobre o eleitorado apto do município. Compara " +
       "cidades de tamanhos muito diferentes.",
     csvHeader: "Votos por 1.000 eleitores",
     requiresElectorate: true,

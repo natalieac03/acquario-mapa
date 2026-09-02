@@ -365,7 +365,7 @@ export function BuscaEmendas({ filtroInicial, municipioNome }: Props) {
           , no período escolhido.{" "}
           {filtros.parlamentar
             ? "Tente em Todas: a emenda pode ser de outro autor."
-            : "Confira o período — a série completa alcança 2010."}
+            : "Confira o período. A série completa alcança 2010."}
         </p>
       )}
 
@@ -460,7 +460,7 @@ function ResumoDaBusca({
             sobre um arroio homônimo, de outro autor) — resumido a "procurado
             como texto", o total se confundia com o número da candidatura.
           */}
-          {termo.texto_livre ? "Procurado como texto — casou " : "Lido como "}
+          {termo.texto_livre ? "Procurado como texto, casou " : "Lido como "}
           {termo.interpretacoes.map((item, indice) => (
             <span key={item.campo}>
               {indice > 0 &&

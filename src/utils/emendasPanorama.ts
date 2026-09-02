@@ -387,7 +387,7 @@ export const TITULO_DO_FUNIL: Record<EstadoDesembolso, string> = {
 export const EXPLICACAO_DO_FUNIL: Record<EstadoDesembolso, string> = {
   sem_convenio:
     "A emenda foi assinada e a proposta cadastrada, mas o convênio nunca " +
-    "foi celebrado. Não há o que desembolsar — e isso não é a União ter " +
+    "foi celebrado. Não há o que desembolsar. E isso não é a União ter " +
     "pago zero.",
   sem_desembolso:
     "O convênio existe e nenhum evento de desembolso foi registrado nesta " +
@@ -452,7 +452,7 @@ export function caminhoDoDinheiro(panorama: Panorama): EtapaDoCaminho[] {
       valor: comConvenio,
       fatia: fatia(comConvenio),
       explicacao:
-        "A parte cujo convênio foi celebrado — com ou sem desembolso ainda. O que fica " +
+        "A parte cujo convênio foi celebrado. Com ou sem desembolso ainda. O que fica " +
         "de fora aqui não é dinheiro mal pago: é dinheiro que nunca chegou a ter contrato.",
     },
     {
@@ -462,7 +462,7 @@ export function caminhoDoDinheiro(panorama: Panorama): EtapaDoCaminho[] {
       fatia: fatia(desembolsado),
       explicacao:
         "Saída do cofre federal nos convênios, rateada pela participação de cada emenda " +
-        "na proposta. Não é pagamento na ponta nem obra entregue.",
+        "na proposta, não é pagamento na ponta nem obra entregue.",
     },
   ];
 }

@@ -88,7 +88,7 @@ export function buildAnalysisTable(model: AnalysisModel): ReportTable {
     ]),
     notes: [
       metric.description,
-      "Quintis comparam somente municípios com dado no mesmo ano de referência. Municípios sem valor oficial ficam fora da tabela e são contados na capa — nunca entram com zero.",
+      "Quintis comparam somente municípios com dado no mesmo ano de referência. Municípios sem valor oficial ficam fora da tabela e são contados na capa. Nunca entram com zero.",
       "Faixa e posição descrevem o indicador escolhido; não representam voto nem desempenho eleitoral.",
     ],
     source: {
@@ -135,7 +135,7 @@ export function buildAnalysisReport(input: {
       {
         label: "Sem dado oficial",
         value: formatInteger(model.missingMunicipalityCount),
-        note: `de ${formatInteger(input.municipalityCount)} municípios — aparecem em cinza no mapa e fora da tabela`,
+        note: `de ${formatInteger(input.municipalityCount)} municípios. Aparecem em cinza no mapa e fora da tabela`,
       },
     ],
     tables: [buildAnalysisTable(model)],
@@ -202,7 +202,7 @@ export function buildSpectrumTable(model: SpectrumModel): ReportTable {
       item.leadingPartyCode,
     ]),
     notes: [
-      "O índice é a média das notas ideológicas dos partidos votados, ponderada pelos votos de cada partido no município — mede o voto, não a opinião de quem votou.",
+      "O índice é a média das notas ideológicas dos partidos votados, ponderada pelos votos de cada partido no município. Mede o voto, não a opinião de quem votou.",
       "Índice vazio significa que nenhum voto do município caiu em partido com nota no survey. Na escala 0–10, escrever 0 ali significaria “extrema esquerda”: por isso a célula fica vazia.",
       `Cobertura é a fatia dos votos apurados que caiu em partido com nota. Municípios sem índice no recorte: ${formatInteger(model.missingMunicipalityCount)}.`,
     ],
@@ -487,7 +487,7 @@ export function buildPollingTable(model: PollingModel): ReportTable {
         ? `Célula de votos vazia significa que ${nomeCandidata} não era candidata naquele local (pleito municipal, outra cidade): valor ausente, fora do ranking. Zero votos com ela na urna é zero de verdade.`
         : porPartido
           ? "Percentual vazio significa unidade sem voto apurado (sem denominador). Zero votos da sigla com votos apurados é zero de verdade."
-          : "Índice vazio significa que nenhum voto da unidade caiu em partido com nota no survey — jamais é zero.",
+          : "Índice vazio significa que nenhum voto da unidade caiu em partido com nota no survey. Jamais é zero.",
       `${formatInteger(model.missingValueCount)} unidades do recorte ficaram fora por não terem valor na métrica ativa.`,
       ...(porCandidata && model.candidate
         ? [

@@ -386,7 +386,7 @@ function secaoTerritorio(input: {
     ],
     description:
       "Cada painel mostra a distribuição de uma leitura diferente entre os municípios: a caixa marca a metade central, o traço branco é a mediana e cada ponto é um município. " +
-      "As quatro leituras não se substituem — um município pode estar no alto do volume e no meio do desempenho relativo, e chamá-lo de forte apenas pelo voto absoluto trocaria uma leitura pela outra.",
+      "As quatro leituras não se substituem. Um município pode estar no alto do volume e no meio do desempenho relativo, e chamá-lo de forte apenas pelo voto absoluto trocaria uma leitura pela outra.",
     semDado: {
       count: municipios.length - percentuais.length,
       label: "municípios sem total de votos válidos apurado",
@@ -400,7 +400,7 @@ function secaoTerritorio(input: {
     id: "territorio-cinco-maiores",
     title: "Os cinco maiores em votos, lidos pelas quatro leituras",
     subtitle:
-      "O mesmo município ocupa posições diferentes conforme a leitura — volume não é desempenho.",
+      "O mesmo município ocupa posições diferentes conforme a leitura. Volume não é desempenho.",
     columns: [
       { header: "Município", format: "texto" },
       { header: "Votos", format: "inteiro" },
@@ -426,7 +426,7 @@ function secaoTerritorio(input: {
     id: "territorio",
     title: "Distribuição territorial",
     subtitle:
-      "Volume, desempenho relativo, importância para a campanha e competitividade — quatro perguntas diferentes sobre o mesmo mapa.",
+      "Volume, desempenho relativo, importância para a campanha e competitividade. Quatro perguntas diferentes sobre o mesmo mapa.",
     startsNewPage: true,
     blocks: [
       {
@@ -559,7 +559,7 @@ function secoesConcentracao(input: {
     id: "concentracao",
     title: "Concentração dos votos",
     subtitle:
-      "Quanto do resultado veio de poucas cidades — a curva acumulada e os cortes.",
+      "Quanto do resultado veio de poucas cidades. A curva acumulada e os cortes.",
     startsNewPage: true,
     blocks: [
       { kind: "grafico", chart: grafico },
@@ -642,7 +642,7 @@ function secoesConcentracao(input: {
             municipio.validos,
           ]),
           notes: [
-            `${contarMunicipios(reportDataset.municipios.length - reportDataset.analiticos.length)} ficaram fora desta tabela por não ter total de válidos apurado — nenhum deles entra valendo zero.`,
+            `${contarMunicipios(reportDataset.municipios.length - reportDataset.analiticos.length)} ficaram fora desta tabela por não ter total de válidos apurado. Nenhum deles entra valendo zero.`,
           ],
           source: fonteEleitoral,
           totalDisponivel: reportDataset.analiticos.length,
@@ -957,7 +957,7 @@ function secaoIndicador(
       { label: "reta de tendência (mínimos quadrados)", kind: "linha", step: 2 },
     ],
     description:
-      `Cada ponto é um município: a posição horizontal é o valor do indicador, a vertical é o percentual dos válidos, e o tamanho é o eleitorado — para não confundir uma capital com um distrito. ` +
+      `Cada ponto é um município: a posição horizontal é o valor do indicador, a vertical é o percentual dos válidos, e o tamanho é o eleitorado. Para não confundir uma capital com um distrito. ` +
       `A reta é a tendência do conjunto, não uma previsão para nenhum município. A leitura do que essa nuvem mostra está logo abaixo, em “Leitura”.`,
     semDado: {
       count: semValor,
@@ -1031,7 +1031,7 @@ function secaoIndicador(
   return {
     id: `indicador-${indicator.id}`,
     title: item.destaque
-      ? `Análise em destaque — ${metric.label}`
+      ? `Análise em destaque. ${metric.label}`
       : metric.label,
     subtitle: item.destaque
       ? "Indicador selecionado na tela quando o relatório foi gerado. O destaque muda a ordem e o detalhe; não muda o conteúdo do documento."
@@ -1146,7 +1146,7 @@ function secoesComparativo(
           { label: "reta de tendência", kind: "linha", step: 2 },
         ],
         description:
-          "Os painéis servem para comparar a FORMA das nuvens — inclinação e dispersão —, não para ler valores: cada capítulo traz o gráfico grande do seu indicador, com escala rotulada.",
+          "Os painéis servem para comparar a FORMA das nuvens, inclinação e dispersão, não para ler valores: cada capítulo traz o gráfico grande do seu indicador, com escala rotulada.",
         spec: { kind: "multiplos", panels: paineis, colunas: 3 },
       },
     });
@@ -1166,7 +1166,7 @@ function secoesComparativo(
       id: "resumo-comparativo-graficos",
       title: "Todos os cruzamentos em miniatura",
       subtitle:
-        "A mesma nuvem de cada capítulo, em escala reduzida, para comparar formas — a leitura de valores é a do gráfico grande.",
+        "A mesma nuvem de cada capítulo, em escala reduzida, para comparar formas. A leitura de valores é a do gráfico grande.",
       startsNewPage: true,
       blocks,
     },
@@ -1276,7 +1276,7 @@ function secaoMetodologia(input: {
     {
       kind: "lista",
       items: [
-        "Município sem total de votos válidos apurado fica fora de toda correlação, comparação de grupos e quadrante — e continua contado no total de votos e na curva de concentração.",
+        "Município sem total de votos válidos apurado fica fora de toda correlação, comparação de grupos e quadrante. E continua contado no total de votos e na curva de concentração.",
         "Município sem valor de um indicador fica fora daquele cruzamento e é contado na legenda de sem-dado do gráfico.",
         "Indicador que dependa de um campo ausente no snapshot não é preenchido com zero: fica declarado como não analisado, com o motivo.",
         analysis.notaExclusoes ||
@@ -1485,7 +1485,7 @@ function criterioDosCapitulos(input: {
   return (
     `Régua desta versão, aplicada sem exceção: no máximo ${formatInteger(MAX_CAPITULOS_RESUMIDO)} indicadores ganham capítulo próprio. ` +
     (temDestaque
-      ? "A primeira vaga é do indicador que estava selecionado na tela quando o relatório foi gerado — é a única coisa que a tela decide aqui, e ela não tira nenhum indicador da tabela comparativa nem muda um número deste documento. "
+      ? "A primeira vaga é do indicador que estava selecionado na tela quando o relatório foi gerado. É a única coisa que a tela decide aqui, e ela não tira nenhum indicador da tabela comparativa nem muda um número deste documento. "
       : "Nenhum indicador estava selecionado na tela quando o relatório foi gerado, então todas as vagas foram por força de associação. ") +
     "As demais vagas vão para os de maior módulo do coeficiente de Spearman entre os que têm associação classificada, isto é, os que passam do corte de classificação declarado na metodologia; " +
     "abaixo desse corte um capítulo gastaria uma página para dizer que não há associação a ler. " +
@@ -1514,10 +1514,10 @@ function avisoDeEscopoResumido(input: {
     `${foraDoCapitulo === 0 ? "nenhum ficou sem capítulo" : `${formatInteger(foraDoCapitulo)} ficaram sem capítulo`} nesta versão. ` +
     "Os que ficaram de fora não sumiram: estão na tabela de resumo comparativo, com direção, coeficiente e número de municípios.";
   return {
-    title: "Esta é a versão resumida — o que ela não traz",
+    title: "Esta é a versão resumida. O que ela não traz",
     text: input.detalhado
       ? `${contagem} ` +
-        "O capítulo inteiro de cada indicador — dispersão grande, comparação de grupos, municípios atípicos e quadrantes —, os quatro recortes do território e os três rankings municipais estão na VERSÃO COMPLETA deste relatório. " +
+        "O capítulo inteiro de cada indicador (dispersão grande, comparação de grupos, municípios atípicos e quadrantes), os quatro recortes do território e os três rankings municipais estão na VERSÃO COMPLETA deste relatório. " +
         "A base municipal linha a linha está na pasta de trabalho em Excel e no CSV. " +
         "O critério que escolheu os capítulos está logo abaixo e não depende de quem lê."
       : `${contagem} O capítulo inteiro de cada indicador, os quatro recortes do território e os rankings municipais estão na VERSÃO COMPLETA; a base município a município, na pasta em Excel e no CSV. O critério de escolha dos capítulos está na página de metodologia.`,
@@ -1558,7 +1558,7 @@ function secaoTerritorioResumida(input: {
     description:
       `A caixa marca a metade central dos municípios e o traço claro é a mediana, de ${pct(mediana(percentuais))} dos válidos; cada ponto é um município. ` +
       "Esta é a métrica eleitoral principal do relatório, e é a que todos os cruzamentos usam. " +
-      "As outras três leituras do território — volume em votos, importância de cada município para a campanha e competitividade — estão na versão completa.",
+      "As outras três leituras do território. Volume em votos, importância de cada município para a campanha e competitividade. Estão na versão completa.",
     semDado: {
       count: municipios.length - percentuais.length,
       label: "municípios sem total de votos válidos apurado",
@@ -1729,7 +1729,7 @@ function secaoCruzamentosResumida(input: {
     // gráfico logo abaixo.
     blocks.push({
       kind: "subtitulo",
-      text: `${metric.label} — ${item.classificacao.label}${item.destaque ? " · selecionado na tela" : ""}`,
+      text: `${metric.label}: ${item.classificacao.label}${item.destaque ? " · selecionado na tela" : ""}`,
     });
     blocks.push({
       kind: "grafico",
@@ -1814,7 +1814,7 @@ function secaoComparativaResumida(input: {
     id: "resumo-comparativo",
     title: "Resumo comparativo",
     subtitle:
-      "Uma linha por indicador analisado, na mesma régua — inclusive os que não ganharam capítulo nesta versão.",
+      "Uma linha por indicador analisado, na mesma régua. Inclusive os que não ganharam capítulo nesta versão.",
     // Folha nova para a tabela caber INTEIRA: partida ao meio, ela deixa de
     // provar que nenhum indicador sumiu.
     startsNewPage: true,
