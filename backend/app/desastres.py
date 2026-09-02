@@ -4,6 +4,7 @@
 from __future__ import annotations
 
 import json
+import logging
 from collections.abc import Iterator
 from contextlib import contextmanager
 from dataclasses import dataclass
@@ -11,6 +12,9 @@ from datetime import date, datetime
 from decimal import Decimal
 from pathlib import Path
 from typing import Any, Literal
+
+
+logger = logging.getLogger(__name__)
 
 
 class DesastresUnavailable(RuntimeError):
@@ -212,6 +216,7 @@ class DesastresWarehouse:
         except (DesastresUnavailable, DesastresQueryError):
             raise
         except Exception as exc:
+            logger.exception("Falha original ao consultar o warehouse de desastres")
             raise DesastresQueryError("Falha ao consultar o produto de desastres.") from exc
         finally:
             if connection is not None:
@@ -324,6 +329,7 @@ class DesastresWarehouse:
     ) -> dict[str, Any]:
         where, params = self._where(filters)
         aggregates = ", ".join(f"{sql} AS {name}" for name, sql in METRICS.items())
+        metric_expression = METRICS[metric]
         sort = "municipio_nome" if sort_by == "municipio" else sort_by
         direction = "ASC" if order == "asc" else "DESC"
         base = f"FROM api.eventos_municipais{where} GROUP BY municipio_ibge_codigo, municipio_nome"
@@ -333,7 +339,7 @@ class DesastresWarehouse:
             ).fetchone()[0]
             items = _rows(
                 connection.execute(
-                    f"SELECT municipio_ibge_codigo, municipio_nome, {aggregates}, {metric} AS valor {base} ORDER BY {sort} {direction} NULLS LAST, municipio_nome ASC LIMIT ? OFFSET ?",
+                    f"SELECT municipio_ibge_codigo, municipio_nome, {aggregates}, {metric_expression} AS valor {base} ORDER BY {sort} {direction} NULLS LAST, municipio_nome ASC LIMIT ? OFFSET ?",
                     [*params, limit, offset],
                 )
             )

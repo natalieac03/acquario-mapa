@@ -11,7 +11,14 @@ from fastapi.testclient import TestClient
 
 from app.config import Settings, get_settings
 from app.dependencies import get_auth_context
-from app.desastres import API_VIEWS, DesastresUnavailable, DesastresWarehouse, Filters
+from app.desastres import (
+    API_VIEWS,
+    METRICS,
+    DesastresQueryError,
+    DesastresUnavailable,
+    DesastresWarehouse,
+    Filters,
+)
 from app.main import create_app
 
 
@@ -239,3 +246,31 @@ def test_authentication_is_required(warehouse_path: Path) -> None:
 def test_municipality_without_records_is_not_zero(warehouse_path: Path) -> None:
     response = client_for(warehouse_path).get("/api/v1/desastres/municipios/4300000")
     assert response.status_code == 404
+
+
+@pytest.mark.parametrize("metric", sorted(METRICS))
+def test_all_municipality_metrics_execute(warehouse_path: Path, metric: str) -> None:
+    result = DesastresWarehouse(warehouse_path).municipios(
+        Filters(), metric=metric, offset=0, limit=10, sort_by=metric, order="desc"
+    )
+
+    assert result["metric"] == metric
+    assert result["items"]
+    assert all(item["valor"] == item[metric] for item in result["items"])
+
+
+def test_query_failure_logs_original_exception(
+    warehouse_path: Path, monkeypatch: pytest.MonkeyPatch, caplog: pytest.LogCaptureFixture
+) -> None:
+    import duckdb
+
+    def fail_to_connect(*_args, **_kwargs):
+        raise duckdb.BinderException("original-duckdb-error-marker")
+
+    monkeypatch.setattr(duckdb, "connect", fail_to_connect)
+    with caplog.at_level("ERROR", logger="app.desastres"):
+        with pytest.raises(DesastresQueryError, match="Falha ao consultar"):
+            DesastresWarehouse(warehouse_path).status()
+
+    assert "BinderException" in caplog.text
+    assert "original-duckdb-error-marker" in caplog.text

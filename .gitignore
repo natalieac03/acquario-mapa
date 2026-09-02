@@ -27,3 +27,5 @@ dist/
 
 # Ambiente local do frontend (chave do Google Maps — nunca commitar)
 .env.local
+acquario-mapa-backend/.env
+acquario-mapa-backend/
