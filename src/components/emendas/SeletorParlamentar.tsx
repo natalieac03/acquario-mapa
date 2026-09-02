@@ -1,5 +1,16 @@
-import { ArrowDown, ArrowUp, LoaderCircle, Search, Users, X } from "lucide-react";
-import { useEffect, useMemo, useState } from "react";
+import {
+  ArrowDown,
+  ArrowUp,
+  ChevronDown,
+  ChevronUp,
+  GitCompareArrows,
+  LoaderCircle,
+  Search,
+  SlidersHorizontal,
+  Users,
+  X,
+} from "lucide-react";
+import { type ReactNode, useEffect, useId, useMemo, useState } from "react";
 import {
   type ConsultaRanking,
   TAMANHO_DA_PAGINA_RANKING,
@@ -7,18 +18,23 @@ import {
 } from "../../hooks/useEmendasPerfil";
 import { moeda } from "../../utils/emendasBusca";
 import {
+  EXPLICACAO_DESEMBOLSO_ATRIBUIDO,
   type FiltrosDisponiveis,
+  type ItemRanking,
   type Metrica,
   type Ordenacao,
   type RecortePerfil,
   ROTULO_METRICA,
   ROTULO_ORDENACAO,
   ROTULO_TIPO_AUTORIA,
+  TETO_DA_SELECAO,
   percentualPerfil,
   rotuloPartidoPerfil,
   rotuloPeriodo,
   rotuloTipo,
 } from "../../utils/emendasPerfil";
+import { BarraDeResumo } from "./BarraDeResumo";
+import { ComparacaoSelecionados } from "./ComparacaoSelecionados";
 import { Dica } from "./Dica";
 
 /**
@@ -169,10 +185,42 @@ export function SeletorParlamentar({
   const [order, setOrder] = useState<"asc" | "desc">("desc");
   const [pagina, setPagina] = useState(0);
   const [listaAberta, setListaAberta] = useState(false);
+  /*
+    Os filtros nascem RECOLHIDOS. Cinco selects ocupavam ~120px acima da
+    tabela, e o que se lê nesta tela é a tabela: recolhidos, ela ganha essas
+    linhas de altura sem perder nada — o resumo ao lado do botão diz, em texto,
+    qual recorte está em vigor, então filtro escondido nunca é filtro
+    esquecido.
+  */
+  const [filtrosAbertos, setFiltrosAbertos] = useState(false);
+  const idDosFiltros = useId();
+  const [comparando, setComparando] = useState(false);
+
+  /*
+    A seleção guarda a LINHA inteira, não só o slug: é ela que a comparação
+    lado a lado usa, e assim as colunas comparadas são as mesmas que a tabela
+    mostrou, medidas na mesma consulta. A barra de resumo é outra história —
+    essa vai ao warehouse, porque deduplicar proposta e município exige saber
+    quais são, e a linha só traz contagens.
+  */
+  const [selecionados, setSelecionados] = useState<Map<string, ItemRanking>>(
+    () => new Map(),
+  );
 
   // Mudar qualquer filtro volta à primeira página: "página 4 de 1" não é
   // uma resposta.
   useEffect(() => setPagina(0), [q, partido, ordenar, order, recorte]);
+
+  /*
+    Trocar o recorte zera a seleção. As linhas guardadas foram medidas com o
+    filtro anterior; mantê-las produziria uma comparação em que uma coluna é da
+    série inteira e a outra de um ano só, com a mesma cara. Some com o número
+    em vez de apresentá-lo velho.
+  */
+  useEffect(() => {
+    setSelecionados(new Map());
+    setComparando(false);
+  }, [recorte]);
 
   const consulta: ConsultaRanking = { q, partido, ordenar, order, pagina };
   const ranking = useRankingParlamentares(recorte, consulta);
@@ -195,7 +243,37 @@ export function SeletorParlamentar({
       <ArrowUp size={12} aria-hidden />
     );
 
+  /* `order=desc` é "maior primeiro" — que em posição significa 1º no topo. */
+  const ordemAria = (chave: Ordenacao): "ascending" | "descending" | "none" =>
+    chave !== ordenar ? "none" : order === "desc" ? "descending" : "ascending";
+
   const rotuloValor = ROTULO_METRICA[recorte.metrica];
+
+  const alternarSelecao = (item: ItemRanking) => {
+    setSelecionados((atual) => {
+      const proxima = new Map(atual);
+      if (proxima.delete(item.parlamentar_slug)) return proxima;
+      if (proxima.size >= TETO_DA_SELECAO) return atual;
+      proxima.set(item.parlamentar_slug, item);
+      return proxima;
+    });
+  };
+
+  const slugsSelecionados = [...selecionados.keys()];
+  /* Ordenados pela POSIÇÃO no ranking, não pela ordem dos cliques: a
+     comparação lado a lado tem de ler como a tabela de onde veio. */
+  const itensSelecionados = [...selecionados.values()].sort(
+    (a, b) => a.posicao - b.posicao,
+  );
+  const selecaoCheia = selecionados.size >= TETO_DA_SELECAO;
+
+  /* Resumo textual do recorte, para o botão de filtros dizer o que esconde. */
+  const resumoDoRecorte = [
+    rotuloPeriodo({ ano_min: recorte.anoMin, ano_max: recorte.anoMax }, filtros?.anos),
+    recorte.uf ?? "todas as UFs",
+    ROTULO_TIPO_AUTORIA[recorte.tipoAutoria] ?? rotuloTipo(recorte.tipoAutoria),
+    ROTULO_METRICA[recorte.metrica].toLowerCase(),
+  ].join(" · ");
 
   return (
     <section className="emendas-perfil__seletor" aria-label="Selecionar parlamentar">
@@ -278,29 +356,59 @@ export function SeletorParlamentar({
         </ul>
       )}
 
-      <FiltrosDoRecorte recorte={recorte} aoTrocarRecorte={aoTrocarRecorte} filtros={filtros} />
+      <div className="emendas-perfil__filtros-caixa">
+        <button
+          type="button"
+          className="emendas-perfil__filtros-gatilho"
+          aria-expanded={filtrosAbertos}
+          aria-controls={idDosFiltros}
+          onClick={() => setFiltrosAbertos((atual) => !atual)}
+        >
+          <SlidersHorizontal size={14} aria-hidden />
+          <span>Filtros do recorte</span>
+          <small>{resumoDoRecorte}</small>
+          {filtrosAbertos ? (
+            <ChevronUp size={15} aria-hidden />
+          ) : (
+            <ChevronDown size={15} aria-hidden />
+          )}
+        </button>
+        <div id={idDosFiltros} hidden={!filtrosAbertos}>
+          <FiltrosDoRecorte
+            recorte={recorte}
+            aoTrocarRecorte={aoTrocarRecorte}
+            filtros={filtros}
+          />
+        </div>
+      </div>
 
       {compacto ? null : (
       <>
       <header className="emendas-perfil__ranking-topo">
         <h3>
-          Ranking geral · {rotuloPeriodo(recorte === null ? { ano_min: null, ano_max: null } : { ano_min: recorte.anoMin, ano_max: recorte.anoMax }, filtros?.anos)}
+          Ranking geral · {rotuloPeriodo({ ano_min: recorte.anoMin, ano_max: recorte.anoMax }, filtros?.anos)}
         </h3>
-        <div className="emendas-perfil__ordenar" role="group" aria-label="Ordenar por">
-          <span>Ordenar por</span>
-          {(filtros?.ordenacoes ?? ["valor", "execucao", "propostas", "municipios"]).map((chave) => (
-            <button
-              key={chave}
-              type="button"
-              className={ordenar === chave ? "is-active" : ""}
-              aria-pressed={ordenar === chave}
-              onClick={() => alternarOrdem(chave as Ordenacao)}
-            >
-              {chave === "valor" ? rotuloValor : ROTULO_ORDENACAO[chave as Ordenacao] ?? chave}
-              {seta(chave as Ordenacao)}
-            </button>
-          ))}
-        </div>
+        {/*
+          Comparar sai da seleção, e não de um campo de busca próprio: quem
+          está lendo a tabela já sabe quem quer comparar — o trabalho é marcar,
+          não procurar de novo.
+        */}
+        <button
+          type="button"
+          className={`emendas-perfil__comparar${comparando ? " is-active" : ""}`}
+          aria-pressed={comparando}
+          disabled={selecionados.size < 2}
+          title={
+            selecionados.size < 2
+              ? "Marque ao menos dois parlamentares na tabela"
+              : undefined
+          }
+          onClick={() => setComparando((atual) => !atual)}
+        >
+          <GitCompareArrows size={14} aria-hidden />
+          Comparar selecionados
+          {selecionados.size > 0 && <small>{NUMERO.format(selecionados.size)}</small>}
+        </button>
       </header>
 
       {ranking.erro && (
@@ -321,59 +429,115 @@ export function SeletorParlamentar({
               </>
             )}
           </p>
-          <div className="emendas-busca__tabela-rolagem">
-            <table className="emendas-perfil__tabela">
+
+          {selecaoCheia && (
+            <p className="emendas-perfil__aviso-selecao" role="status">
+              A seleção chegou ao teto de {TETO_DA_SELECAO} parlamentares.
+              Desmarque alguém para trocar.
+            </p>
+          )}
+
+          {/*
+            Rolagem própria com cabeçalho grudado: com os filtros recolhidos a
+            tabela ganhou altura, e altura sem cabeçalho fixo é rolar até o meio
+            e não saber mais qual coluna é qual.
+          */}
+          <div className="emendas-busca__tabela-rolagem emendas-perfil__tabela-rolagem">
+            <table className="emendas-perfil__tabela emendas-perfil__tabela--selecionavel">
               <thead>
                 <tr>
-                  <th scope="col">#</th>
+                  <th scope="col" className="is-marca">
+                    <span className="sr-only">Selecionar</span>
+                  </th>
+                  <th scope="col" className="is-num">
+                    #
+                  </th>
                   <th scope="col">Parlamentar</th>
                   <th scope="col">Partido</th>
                   <th scope="col">Tipo</th>
+                  <ColunaOrdenavel
+                    chave="valor"
+                    rotulo={rotuloValor}
+                    ordemAria={ordemAria}
+                    seta={seta}
+                    aoOrdenar={alternarOrdem}
+                  />
                   <th scope="col" className="is-num">
-                    {rotuloValor}
+                    Desembolsado pela União
+                    <Dica
+                      rotulo="o desembolso atribuído"
+                      texto={EXPLICACAO_DESEMBOLSO_ATRIBUIDO}
+                    />
                   </th>
-                  <th scope="col" className="is-num">
-                    Desembolso atribuído
-                  </th>
-                  <th scope="col" className="is-num">
-                    Execução
-                  </th>
-                  <th scope="col" className="is-num">
-                    Propostas
-                  </th>
-                  <th scope="col" className="is-num">
-                    Municípios
-                  </th>
+                  <ColunaOrdenavel
+                    chave="execucao"
+                    rotulo="Execução"
+                    ordemAria={ordemAria}
+                    seta={seta}
+                    aoOrdenar={alternarOrdem}
+                  />
+                  <ColunaOrdenavel
+                    chave="propostas"
+                    rotulo="Propostas"
+                    ordemAria={ordemAria}
+                    seta={seta}
+                    aoOrdenar={alternarOrdem}
+                  />
+                  <ColunaOrdenavel
+                    chave="municipios"
+                    rotulo="Municípios"
+                    ordemAria={ordemAria}
+                    seta={seta}
+                    aoOrdenar={alternarOrdem}
+                  />
                 </tr>
               </thead>
               <tbody>
-                {resposta.items.map((item) => (
-                  <tr
-                    key={item.parlamentar_slug}
-                    className={item.parlamentar_slug === slugAtual ? "is-atual" : ""}
-                  >
-                    <td className="is-num">{item.posicao}</td>
-                    <td>
-                      <button
-                        type="button"
-                        className="emendas-perfil__link"
-                        onClick={() => aoAbrirPerfil(item.parlamentar_slug)}
-                      >
-                        {item.nome_parlamentar ?? item.parlamentar_slug}
-                      </button>
-                    </td>
-                    <td>{rotuloPartidoPerfil(item.partido)}</td>
-                    <td>{rotuloTipo(item.tipo_parlamentar)}</td>
-                    <td className="is-num">{moeda(item.valor_base)}</td>
-                    <td className="is-num">{moeda(item.desembolso_atribuido)}</td>
-                    <td className="is-num">{percentualPerfil(item.percentual_execucao)}</td>
-                    <td className="is-num">{NUMERO.format(item.propostas)}</td>
-                    <td className="is-num">{NUMERO.format(item.municipios)}</td>
-                  </tr>
-                ))}
+                {resposta.items.map((item) => {
+                  const marcado = selecionados.has(item.parlamentar_slug);
+                  const nome = item.nome_parlamentar ?? item.parlamentar_slug;
+                  return (
+                    <tr
+                      key={item.parlamentar_slug}
+                      className={[
+                        item.parlamentar_slug === slugAtual ? "is-atual" : "",
+                        marcado ? "is-selecionada" : "",
+                      ]
+                        .filter(Boolean)
+                        .join(" ")}
+                    >
+                      <td className="is-marca">
+                        <input
+                          type="checkbox"
+                          checked={marcado}
+                          disabled={!marcado && selecaoCheia}
+                          aria-label={`Selecionar ${nome}`}
+                          onChange={() => alternarSelecao(item)}
+                        />
+                      </td>
+                      <td className="is-num">{item.posicao}</td>
+                      <td>
+                        <button
+                          type="button"
+                          className="emendas-perfil__link"
+                          onClick={() => aoAbrirPerfil(item.parlamentar_slug)}
+                        >
+                          {nome}
+                        </button>
+                      </td>
+                      <td>{rotuloPartidoPerfil(item.partido)}</td>
+                      <td>{rotuloTipo(item.tipo_parlamentar)}</td>
+                      <td className="is-num">{moeda(item.valor_base)}</td>
+                      <td className="is-num">{moeda(item.desembolso_atribuido)}</td>
+                      <td className="is-num">{percentualPerfil(item.percentual_execucao)}</td>
+                      <td className="is-num">{NUMERO.format(item.propostas)}</td>
+                      <td className="is-num">{NUMERO.format(item.municipios)}</td>
+                    </tr>
+                  );
+                })}
                 {resposta.items.length === 0 && (
                   <tr>
-                    <td colSpan={9} className="emendas-busca__vazio">
+                    <td colSpan={10} className="emendas-busca__vazio">
                       Nenhum parlamentar neste recorte.
                     </td>
                   </tr>
@@ -381,6 +545,30 @@ export function SeletorParlamentar({
               </tbody>
             </table>
           </div>
+
+          {/* A barra fecha a tabela: é o total do que está marcado nela. */}
+          <BarraDeResumo
+            slugs={slugsSelecionados}
+            recorte={recorte}
+            teto={TETO_DA_SELECAO}
+          />
+
+          {comparando && (
+            <ComparacaoSelecionados
+              itens={itensSelecionados}
+              recorte={recorte}
+              aoFechar={() => setComparando(false)}
+              aoRemover={(slug) =>
+                setSelecionados((atual) => {
+                  const proxima = new Map(atual);
+                  proxima.delete(slug);
+                  return proxima;
+                })
+              }
+              aoAbrirPerfil={aoAbrirPerfil}
+            />
+          )}
+
           {ultimaPagina > 0 && (
             <nav className="emendas-busca__paginacao" aria-label="Páginas do ranking">
               <button type="button" disabled={pagina === 0} onClick={() => setPagina((p) => p - 1)}>
@@ -403,5 +591,40 @@ export function SeletorParlamentar({
       </>
       )}
     </section>
+  );
+}
+
+/**
+ * Cabeçalho de coluna que ordena ao clique.
+ *
+ * Só as quatro colunas que o warehouse sabe ordenar viram botão. Fazer
+ * "Partido" ou "Tipo" parecerem clicáveis para depois não ordenar seria pior
+ * que não oferecer — e ordenar só a página visível seria pior ainda: daria um
+ * ranking que muda de dono conforme a página em que se está.
+ */
+function ColunaOrdenavel({
+  chave,
+  rotulo,
+  ordemAria,
+  seta,
+  aoOrdenar,
+}: {
+  chave: Ordenacao;
+  rotulo: string;
+  ordemAria: (chave: Ordenacao) => "ascending" | "descending" | "none";
+  seta: (chave: Ordenacao) => ReactNode;
+  aoOrdenar: (chave: Ordenacao) => void;
+}) {
+  return (
+    <th scope="col" className="is-num is-ordenavel" aria-sort={ordemAria(chave)}>
+      <button
+        type="button"
+        onClick={() => aoOrdenar(chave)}
+        title={`Ordenar por ${(ROTULO_ORDENACAO[chave] ?? rotulo).toLowerCase()}`}
+      >
+        {rotulo}
+        {seta(chave)}
+      </button>
+    </th>
   );
 }

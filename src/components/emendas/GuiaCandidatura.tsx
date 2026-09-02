@@ -12,6 +12,7 @@ import {
   TITULO_DO_FUNIL,
   type Panorama,
   anosImaturos,
+  caminhoDoDinheiro,
   calcularConcentracao,
   contar,
   cruzarComVotacao,
@@ -19,6 +20,7 @@ import {
   municipiosSemDesembolso,
   percentual,
 } from "../../utils/emendasPanorama";
+import { EXPLICACAO_DESEMBOLSO_ATRIBUIDO } from "../../utils/emendasPerfil";
 
 /**
  * Guia da candidatura: o que o mandato quer saber sobre as próprias emendas.
@@ -130,17 +132,40 @@ export function GuiaCandidatura({
   );
 }
 
+/**
+ * Topo da guia: quem é, de que período, e as SEIS medidas do mandato.
+ *
+ * Eram cinco números em fila, com rótulo de 0,64rem no cinza #857a74 — 4,17:1
+ * sobre o branco, abaixo do mínimo de 4,5:1 para texto. Rótulo que não se lê
+ * transforma card em número solto, e número solto num painel de emendas é
+ * exatamente o que produz a leitura errada. Agora são cards separados, com
+ * rótulo legível e o valor em corpo grande.
+ *
+ * A sexta medida é a execução, que faltava: destinado e desembolsado lado a
+ * lado sem a razão entre eles obriga cada leitor a fazer a divisão de cabeça —
+ * e a fazer errado, porque a tentação é comparar com a execução de outro
+ * período.
+ *
+ * Partido e período vão JUNTO DO NOME, não numa linha abaixo: é a credencial
+ * de quem está sendo lido, e separada dele virava legenda de rodapé.
+ */
 function Cabecalho({ panorama }: { panorama: Panorama }) {
-  const { totais, janela } = panorama;
+  const { totais, janela, taxas } = panorama;
+  const credencial = [
+    panorama.parlamentar.partido ?? "sem partido no cadastro",
+    janela.primeiro_ano && janela.ultimo_ano
+      ? `${janela.primeiro_ano}–${janela.ultimo_ano}`
+      : null,
+  ]
+    .filter(Boolean)
+    .join(" · ");
+
   return (
     <header className="emendas-guia__cabecalho">
-      <div>
-        <h3>Emendas de {CANDIDATA.nomeCompleto}</h3>
-        <p>
-          {janela.primeiro_ano} a {janela.ultimo_ano} ·{" "}
-          {panorama.parlamentar.partido ?? "sem partido no cadastro"}
-        </p>
-      </div>
+      <h3 className="emendas-guia__titulo">
+        Emendas de {CANDIDATA.nomeCompleto}
+        <span className="emendas-guia__credencial">{credencial}</span>
+      </h3>
       <dl className="emendas-guia__numeros">
         <div>
           <dt>Emendas assinadas</dt>
@@ -155,14 +180,26 @@ function Cabecalho({ panorama }: { panorama: Panorama }) {
           <dd>{NUMERO.format(totais.municipios)}</dd>
         </div>
         <div>
-          <dt>Destinado</dt>
-          <dd className="emendas-guia__destaque">{moeda(totais.valor_destinado)}</dd>
+          <dt>Valor destinado</dt>
+          <dd>{moeda(totais.valor_destinado)}</dd>
         </div>
-        <div>
-          <dt>Desembolsado pela União</dt>
-          <dd className="emendas-guia__destaque">
-            {moeda(totais.valor_desembolsado_uniao)}
-          </dd>
+        <div className="is-explicada">
+          <dt>Valor desembolsado</dt>
+          <dd>{moeda(totais.valor_desembolsado_uniao)}</dd>
+          {/*
+            A explicação fica AQUI, colada no número, e não no rodapé: quem lê
+            "desembolsado" ao lado do nome de um parlamentar entende "ele
+            pagou", e o rodapé chega tarde demais para desfazer isso.
+          */}
+          <p className="emendas-guia__cartao-nota">{EXPLICACAO_DESEMBOLSO_ATRIBUIDO}</p>
+        </div>
+        <div className="is-explicada">
+          <dt>Execução</dt>
+          <dd>{percentual(taxas.sobre_destinado_total)}</dd>
+          <p className="emendas-guia__cartao-nota">
+            Desembolsado ÷ destinado. Inclui o que nunca virou convênio — por
+            isso o funil abaixo, que separa os três destinos do dinheiro.
+          </p>
         </div>
       </dl>
     </header>
@@ -196,6 +233,17 @@ function Funil({
         jeito de emperrar.
       </p>
 
+      {/*
+        Uma linha por destino, e nela as TRÊS medidas juntas: quantas emendas,
+        quanto valor e que fatia do destinado. Antes a quantidade ficava na nota
+        embaixo, separada do valor a que se refere — quem batia o olho lia o
+        dinheiro sem saber sobre quantas emendas ele estava espalhado.
+
+        A cor é fixa e semântica (vermelho parou antes do convênio, amarelo
+        parou no convênio, verde andou), mas NUNCA carrega o significado
+        sozinha: o título de cada degrau diz em palavras o que a cor diz em
+        tinta, e é o título que um leitor de tela anuncia.
+      */}
       <ol className="emendas-guia__funil">
         {ORDEM_DO_FUNIL.map((estado) => {
           const item = porEstado.get(estado);
@@ -205,10 +253,18 @@ function Funil({
             <li key={estado} className={`is-${estado}`}>
               <button type="button" onClick={() => aoBuscar({ desembolso: estado })}>
                 <span className="emendas-guia__funil-topo">
+                  <span className="emendas-guia__funil-marca" aria-hidden />
                   <strong>{TITULO_DO_FUNIL[estado]}</strong>
-                  <span className="emendas-guia__funil-valor">
-                    {moeda(item?.valor_destinado ?? null)}
-                    <small>{percentual(fatia)} do destinado</small>
+                  <span className="emendas-guia__funil-medidas">
+                    <span>
+                      {item
+                        ? contar(item.emendas, "emenda", "emendas")
+                        : "nenhuma emenda"}
+                    </span>
+                    <span className="emendas-guia__funil-valor">
+                      {moeda(item?.valor_destinado ?? null)}
+                    </span>
+                    <span>{percentual(fatia)} do destinado</span>
                   </span>
                 </span>
                 <span
@@ -217,20 +273,15 @@ function Funil({
                   style={{ ["--fatia" as string]: `${100 * fatia}%` }}
                 />
                 <span className="emendas-guia__funil-nota">
-                  {item
-                    ? `${contar(item.emendas, "emenda", "emendas")} · ${contar(
-                        item.municipios,
-                        "município",
-                        "municípios",
-                      )}`
-                    : "nenhuma emenda neste estado"}{" "}
-                  — {EXPLICACAO_DO_FUNIL[estado]}
+                  {EXPLICACAO_DO_FUNIL[estado]}
                 </span>
               </button>
             </li>
           );
         })}
       </ol>
+
+      <CaminhoDoDinheiro panorama={panorama} />
 
       {/*
         As duas taxas, lado a lado e com o denominador escrito por extenso.
@@ -268,6 +319,44 @@ function Funil({
         de uma emenda e o valor é estimativa; nos demais é o valor do próprio
         convênio.
       </p>
+    </section>
+  );
+}
+
+/**
+ * O caminho do dinheiro: destinado → virou convênio → desembolsado.
+ *
+ * O funil conta ONDE cada parcela parou; este gráfico conta QUANTO sobrou
+ * depois de cada porta. São a mesma soma vista por ângulos diferentes, e a
+ * segunda é a que responde "quanto ainda podia andar" — a pergunta que decide
+ * para quem se telefona na segunda-feira.
+ *
+ * As barras dividem o mesmo denominador (o destinado), então o encurtamento de
+ * uma para a outra é literalmente o que se perdeu naquela porta. Denominadores
+ * diferentes dariam três barras incomparáveis com cara de comparação.
+ */
+function CaminhoDoDinheiro({ panorama }: { panorama: Panorama }) {
+  const etapas = caminhoDoDinheiro(panorama);
+  return (
+    <section className="emendas-guia__caminho" aria-label="Caminho do dinheiro">
+      <h5>Do assinado ao desembolsado</h5>
+      <ol>
+        {etapas.map((etapa) => (
+          <li key={etapa.chave} className={`is-${etapa.chave}`}>
+            <span className="emendas-guia__caminho-rotulo">{etapa.rotulo}</span>
+            <span
+              className="emendas-guia__caminho-trilho"
+              aria-hidden
+              style={{ ["--fatia" as string]: `${100 * (etapa.fatia ?? 0)}%` }}
+            />
+            <span className="emendas-guia__caminho-valor">
+              <strong>{moeda(etapa.valor)}</strong>
+              <span>{percentual(etapa.fatia)} do destinado</span>
+            </span>
+            <p className="emendas-guia__caminho-nota">{etapa.explicacao}</p>
+          </li>
+        ))}
+      </ol>
     </section>
   );
 }

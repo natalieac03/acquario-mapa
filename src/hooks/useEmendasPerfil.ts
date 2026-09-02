@@ -6,6 +6,7 @@ import {
   type RecortePerfil,
   type RespostaAutoria,
   type RespostaComparacao,
+  type RespostaConsolidado,
   type RespostaEvolucao,
   type RespostaMunicipios,
   type RespostaPropostas,
@@ -231,6 +232,30 @@ export function useExportacaoDePropostas() {
     [],
   );
   return { baixar, exportando, erro };
+}
+
+/**
+ * Totais de uma SELEÇÃO do ranking, num pedido só.
+ *
+ * Os slugs vão ordenados na URL de propósito: a seleção é um conjunto, e sem
+ * a ordenação marcar A e depois B produziria uma URL diferente de marcar B e
+ * depois A — mesma pergunta, duas requisições, dois estados de carregamento.
+ *
+ * Nada é somado no cliente. Deduplicar proposta e município exige saber QUAIS
+ * propostas e QUAIS municípios cada um alcançou, e a tabela do ranking só
+ * carrega contagens: somá-las contaria duas vezes o que os selecionados têm em
+ * comum. Quem sabe é o warehouse.
+ */
+export function useConsolidadoParlamentares(
+  slugs: readonly string[],
+  recorte: RecortePerfil,
+) {
+  const chave = [...slugs].sort().join(",");
+  return useRecurso<RespostaConsolidado>(
+    chave
+      ? `${BASE}/parlamentares/consolidado?${montarQueryRecorte(recorte, { slugs: chave })}`
+      : null,
+  );
 }
 
 export function useComparacaoParlamentares(

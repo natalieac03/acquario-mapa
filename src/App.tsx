@@ -150,7 +150,7 @@ export default function App() {
                 setBuscaDeEmendas(undefined);
                 setEmendasAbertas(true);
               }}
-              onAbrirDesastres={() => pedirAbrirAba("desastres")}
+              onAbrirDesastres={() => pedirAbrirAba("desastres", { expandir: true })}
             />
             {/*
               A logo é branca com fundo transparente, então o header inteiro
@@ -317,7 +317,7 @@ function HeaderMenu({
       Icone: History,
       titulo: "Histórico e salvos",
       descricao: "municípios visitados e favoritos",
-      acao: () => pedirAbrirAba("history"),
+      acao: () => pedirAbrirAba("history", { expandir: true }),
     },
     {
       id: "estatisticas",

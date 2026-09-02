@@ -6,6 +6,7 @@ import { CANDIDATA } from "../../src/config/candidata.ts";
 import {
   CAMPANHA,
   cargoPorExtenso as cargoPorExtensoDireto,
+  iniciaisDoNome,
 } from "../../src/config/campanha.ts";
 import { ESTADO } from "../../src/config/estado.ts";
 
@@ -191,4 +192,41 @@ test("a fachada entrega os textos já montados, sem concatenação no componente
   assert.equal(CAMPANHA.escopo, `${CANDIDATA.nomeCompleto} · ${ESTADO_NOME}`);
   assert.equal(CAMPANHA.marca, CANDIDATA.nomeAba);
   assert.equal(CAMPANHA.municipios, ESTADO_MUNICIPIOS);
+});
+
+
+// ------------------------------------------- identidade sem foto -----------
+
+/**
+ * Não há foto de candidatura no repositório, e o conf não tem campo para uma.
+ * As iniciais são o substituto honesto — nome escrito curto, sem fingir
+ * retrato. O que estes testes travam é que elas continuem saindo do CONF, e
+ * não de uma string qualquer, seja qual for a instalação.
+ */
+
+test("as iniciais saem do nome configurado, sem partículas", () => {
+  assert.equal(iniciaisDoNome("Maria de Souza Lima"), "ML");
+  assert.equal(iniciaisDoNome("joão da silva"), "JS");
+  assert.equal(iniciaisDoNome("Ana"), "A");
+  assert.equal(iniciaisDoNome("  Ana   Paula  Reis  "), "AR");
+  // Nome vazio não vira letra inventada.
+  assert.equal(iniciaisDoNome("   "), "");
+  assert.equal(iniciaisDoNome("de da dos"), "");
+});
+
+test("a marca da candidatura desta instalação vem do conf", () => {
+  const conf = lerConf();
+  const nome = conf.get("CANDIDATA_NOME_COMPLETO") ?? "";
+  assert.equal(CAMPANHA.iniciais, iniciaisDoNome(nome));
+  assert.ok(CAMPANHA.iniciais.length > 0 && CAMPANHA.iniciais.length <= 2);
+  assert.equal(CAMPANHA.partido, conf.get("CANDIDATA_PARTIDO"));
+});
+
+test("o rótulo da aba da candidatura é o papel flexionado, nunca o sobrenome", () => {
+  // O sobrenome só diz quem é para quem já sabe, e obrigava cada instalação a
+  // acertar o rótulo à mão. O papel é sempre o mesmo e sai do gênero do conf.
+  const feminino = CANDIDATA.genero === "F";
+  assert.equal(CAMPANHA.rotuloCandidatura, feminino ? "Candidata" : "Candidato");
+  assert.equal(CAMPANHA.daCandidatura, feminino ? "da candidata" : "do candidato");
+  assert.notEqual(CAMPANHA.rotuloCandidatura, CANDIDATA.rotuloAba);
 });

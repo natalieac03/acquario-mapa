@@ -1,4 +1,4 @@
-import { CANDIDATA } from "../../config/campanha.ts";
+import { CAMPANHA, CANDIDATA } from "../../config/campanha.ts";
 import { ESTADO } from "../../config/estado.ts";
 import {
   Building2,
@@ -48,6 +48,33 @@ import { formatInteger } from "../../utils/electorate";
  * por props: é o mesmo par que pinta a camada "candidato" do mapa e precisa
  * sobreviver à desmontagem da aba.
  */
+
+/**
+ * Identidade da candidatura no topo da aba: marca circular, nome e partido.
+ *
+ * A marca é feita de INICIAIS, não de foto. Não existe foto de candidatura no
+ * repositório nem campo para uma no arquivo de configuração da instalação —
+ * e um contorno cinza de pessoa seria um lugar vazio fingindo que falta
+ * apenas o arquivo. Iniciais são o nome escrito curto: identificam sem
+ * prometer retrato, funcionam em qualquer instalação e não pedem asset novo.
+ *
+ * O círculo é `aria-hidden` de propósito: para quem ouve a tela, as iniciais
+ * repetiriam o nome que vem logo em seguida, letra por letra.
+ */
+function MarcaDaCandidatura({ nome }: { nome: string }) {
+  return (
+    <div className="candidatura-marca">
+      <span className="candidatura-marca__iniciais" aria-hidden>
+        {CAMPANHA.iniciais}
+      </span>
+      <div className="candidatura-marca__identidade">
+        <span className="panel-eyebrow">{CAMPANHA.rotuloCandidatura}</span>
+        <h2>{nome}</h2>
+        <span className="candidatura-marca__partido">{CAMPANHA.partido}</span>
+      </div>
+    </div>
+  );
+}
 
 type CandidatePanelProps = {
   state: CandidateLayerState;
@@ -128,12 +155,7 @@ export function CandidatePanel({
         role="tabpanel"
         id="sidebar-candidate-panel"
       >
-        <div className="workspace-view-header">
-          <div>
-            <span className="panel-eyebrow">Trajetória nominal</span>
-            <h2>{CANDIDATA.nomeCompleto}</h2>
-          </div>
-        </div>
+        <MarcaDaCandidatura nome={CANDIDATA.nomeCompleto} />
         <div className="workspace-empty-state candidate-empty-state">
           <TrendingUp size={26} />
           <strong>Trajetória ainda não gerada</strong>
@@ -198,12 +220,9 @@ export function CandidatePanel({
     >
       {selectedIbge !== null && <CandidateMunicipioCard ibgeCode={selectedIbge} />}
 
-      <div className="workspace-view-header">
-        <div>
-          <span className="panel-eyebrow">Trajetória nominal</span>
-          <h2>{dataset.metadata.nomeConsultado ?? CANDIDATA.nomeCompleto}</h2>
-        </div>
-      </div>
+      <MarcaDaCandidatura
+        nome={dataset.metadata.nomeConsultado ?? CANDIDATA.nomeCompleto}
+      />
 
       <p className="workspace-description">
         Voto nominal da candidata separado do voto do partido, eleição por

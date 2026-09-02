@@ -7,29 +7,43 @@ import type { SidebarTab } from "../types/workspace";
  * hooks.
  */
 
-type AssinanteAbrirAba = (aba: SidebarTab) => void;
+/**
+ * Como o destino deve aparecer.
+ *
+ * `expandir` existe porque o MESMO pedido tem duas origens com expectativas
+ * opostas. Vindo da gaveta de áreas, a aba é um DESTINO — a pessoa escolheu ir
+ * para Histórico ou Desastres e espera a página inteira, como já acontece com
+ * Estatísticas, Oportunidades e Emendas, que abrem em janela. Vindo de um
+ * clique no mapa, a mesma aba é uma LEITURA do que se acabou de clicar: cobrir
+ * o mapa ali seria esconder justamente o que motivou o clique.
+ */
+export type ModoDeAbertura = { expandir?: boolean };
+
+type PedidoDeAba = { aba: SidebarTab; modo: ModoDeAbertura };
+
+type AssinanteAbrirAba = (aba: SidebarTab, modo: ModoDeAbertura) => void;
 
 const assinantes = new Set<AssinanteAbrirAba>();
 
 /** Pedido pendente feito antes de o painel montar (mapa ainda carregando). */
-let pendente: SidebarTab | null = null;
+let pendente: PedidoDeAba | null = null;
 
-export function pedirAbrirAba(aba: SidebarTab): void {
+export function pedirAbrirAba(aba: SidebarTab, modo: ModoDeAbertura = {}): void {
   if (assinantes.size === 0) {
     // Painel ainda não montou: guarda o último pedido para entregar na
     // assinatura, senão clicar no menu durante o carregamento cai no vazio.
-    pendente = aba;
+    pendente = { aba, modo };
     return;
   }
-  for (const assinante of assinantes) assinante(aba);
+  for (const assinante of assinantes) assinante(aba, modo);
 }
 
 export function assinarAbrirAba(assinante: AssinanteAbrirAba): () => void {
   assinantes.add(assinante);
   if (pendente !== null) {
-    const aba = pendente;
+    const pedido = pendente;
     pendente = null;
-    assinante(aba);
+    assinante(pedido.aba, pedido.modo);
   }
   return () => {
     assinantes.delete(assinante);

@@ -3,7 +3,7 @@ import type { AnalysisBand } from "../types/analysis";
 import { ALL_ANALYSIS_BANDS } from "../utils/analysis";
 import { ELECTORATE_COLORS } from "../utils/electorate";
 import { CINZA_SEM_LEGENDA, corDoPartido } from "../config/coresPartidos";
-import { CANDIDATA, FLEXAO } from "../config/campanha";
+import { CAMPANHA, CANDIDATA, FLEXAO } from "../config/campanha";
 import type { EmendasLayerController } from "../hooks/useEmendasLayer";
 import type { EmendaPartido } from "../hooks/useEmendas";
 import { JANELAS, SEM_LEGENDA, rotularPartido } from "../hooks/useEmendas";
@@ -150,10 +150,23 @@ export function EmendasTab({
   controller,
   municipioNome,
   onSelectMunicipality,
+  recorteFixo = false,
 }: {
   controller: EmendasLayerController;
   municipioNome?: string | null;
   onSelectMunicipality: (id: string) => void;
+  /**
+   * Trava o recorte na guia da candidatura e esconde o seletor.
+   *
+   * É o que faz esta MESMA aba servir aos dois grupos do painel: em "Dados"
+   * ela é o panorama do estado, com os quatro recortes à escolha; em
+   * "Campanha" ela é o recorte pessoal, e oferecer ali um botão "Geral" seria
+   * oferecer a saída para fora da própria aba.
+   *
+   * Quem manda no recorte é o controller, que é UM só — a prop não guarda
+   * estado, só esconde um controle cujo valor a aba de destino já fixou.
+   */
+  recorteFixo?: boolean;
 }) {
   const {
     state,
@@ -172,12 +185,24 @@ export function EmendasTab({
       <header className="emendas-aba__cabecalho">
         <Landmark size={16} aria-hidden />
         <div>
-          <strong>Emendas no mapa</strong>
-          <span>federais · município do proponente</span>
+          <strong>
+            {recorteFixo ? `Emendas ${FLEXAO.dela}` : "Emendas no mapa"}
+          </strong>
+          <span>
+            {recorteFixo
+              ? `assinadas ${FLEXAO.pela} candidatura · município do proponente`
+              : "federais · município do proponente"}
+          </span>
         </div>
         {carregando && <LoaderCircle size={14} className="spin" aria-label="Carregando" />}
       </header>
 
+      {/*
+        O seletor de recorte só existe na aba de Dados. Na aba da campanha o
+        recorte já é o da candidatura, e oferecer "Geral" ali seria oferecer a
+        porta de saída da própria aba.
+      */}
+      {!recorteFixo && (
       <div className="emendas-aba__grupo" role="group" aria-label="Recorte">
         <button
           type="button"
@@ -211,9 +236,10 @@ export function EmendasTab({
           className={state.modo === "candidatura" ? "is-active" : ""}
           onClick={() => controller.setModo("candidatura")}
         >
-          {CANDIDATA.rotuloAba}
+          {CAMPANHA.rotuloCandidatura}
         </button>
       </div>
+      )}
 
       {state.modo === "partido" && (
         <label className="emendas-aba__seletor">

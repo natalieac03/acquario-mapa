@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import re
 from dataclasses import dataclass
+from collections.abc import Iterable
 from typing import Any, Literal
 
 from .transferegov import TransferegovWarehouse, WarehouseQueryError, _rows
@@ -70,6 +71,35 @@ _SLUG = re.compile(r"^[a-z0-9]+(?:-[a-z0-9]+)*$")
 
 def slug_valido(slug: str) -> bool:
     return bool(slug) and len(slug) <= 120 and _SLUG.match(slug) is not None
+
+
+#: Teto de slugs por consolidação. Não é limite técnico — é o ponto em que uma
+#: "barra de resumo" deixa de resumir coisa alguma.
+TETO_CONSOLIDADO = 60
+
+
+def normalizar_slugs(slugs: Iterable[str], *, teto: int = TETO_CONSOLIDADO) -> list[str]:
+    """Limpa, valida e DEDUPLICA a lista de slugs de uma seleção.
+
+    Fica fora do método de consulta porque quem valida entrada é a fronteira da
+    API: dentro do `_safe_call` um `ValueError` viraria 500, e pedir um slug
+    malformado é erro de quem pede (422), não do warehouse.
+    """
+    limpos: list[str] = []
+    for slug in slugs:
+        limpo = (slug or "").strip().lower()
+        if not limpo or limpo in limpos:
+            continue
+        if not slug_valido(limpo):
+            raise ValueError(f"slug inválido: {slug}")
+        limpos.append(limpo)
+    if not limpos:
+        raise ValueError("Informe ao menos um parlamentar.")
+    if len(limpos) > teto:
+        raise ValueError(
+            f"A consolidação vai até {teto} parlamentares; foram pedidos {len(limpos)}."
+        )
+    return limpos
 
 
 @dataclass(frozen=True)
@@ -860,6 +890,114 @@ class AnalisePorParlamentar:
                 "solicitou uma emenda de comissão ou bancada. A lista mostra as "
                 "emendas coletivas que caíram nas mesmas propostas emendadas por ele, "
                 "e nunca é somada à autoria direta."
+            ),
+            "criterios": recorte.declarado(),
+        }
+
+    # ------------------------------------------------------- seleção múltipla
+
+    def consolidado(self, slugs: list[str], recorte: Recorte) -> dict[str, Any]:
+        """Totais de um CONJUNTO de parlamentares, num número só por medida.
+
+        Existe porque a soma correta NÃO é derivável das linhas do ranking, e
+        as duas metades da conta seguem regras opostas:
+
+        * **Contagens deduplicam.** Dois parlamentares que assinaram emendas
+          para a mesma proposta alcançaram UMA proposta, não duas; o mesmo vale
+          para município e para a chave da emenda. `count(DISTINCT ...)` sobre
+          as linhas dos selecionados é a única forma de saber isso — somar as
+          contagens por parlamentar contaria o encontro duas vezes.
+
+        * **Valores NÃO deduplicam.** Cada autor tem a sua parcela na proposta,
+          e as parcelas somam. Deduplicar valor apagaria dinheiro real do
+          orçamento. O desembolso já vem rateado na proporção da participação
+          de cada emenda na proposta (ver REGRA_EXECUCAO), então somá-lo entre
+          autores também não dupla-conta.
+
+        O percentual de execução sai de `sum(desembolso) / sum(valor_base)` —
+        a razão dos totais, nunca a média dos percentuais individuais. Média de
+        percentual daria o mesmo peso a quem destinou mil reais e a quem
+        destinou dez milhões, e é assim que uma execução consolidada mente.
+        """
+        recorte.validar()
+        pedidos = normalizar_slugs(slugs)
+
+        onde, params = recorte.clausula()
+        base = self._base(recorte.metrica)
+        marcadores = ", ".join("?" for _ in pedidos)
+        with self._conexao() as connection:
+            self._preparar(connection)
+            linhas = _rows(
+                connection.execute(
+                    f"""{base}
+                    SELECT count(DISTINCT parlamentar_slug)::BIGINT AS parlamentares,
+                           count(*)::BIGINT AS registros,
+                           count(DISTINCT chave_emenda)::BIGINT AS emendas,
+                           count(DISTINCT id_proposta)::BIGINT AS propostas,
+                           count(DISTINCT cod_municipio_ibge)
+                               FILTER (WHERE abrangencia_territorial = 'municipal')::BIGINT
+                               AS municipios,
+                           count(DISTINCT cod_municipio_ibge)::BIGINT
+                               AS municipios_com_registro,
+                           sum(valor_cadastrado)::DECIMAL(38, 2) AS valor_cadastrado,
+                           sum(valor_assinado)::DECIMAL(38, 2) AS valor_assinado,
+                           sum(valor_base)::DECIMAL(38, 2) AS valor_base,
+                           sum(desembolso_atribuido)::DECIMAL(38, 2)
+                               AS desembolso_atribuido,
+                           count(*) FILTER (WHERE rateio_estimado)::BIGINT
+                               AS registros_rateio_estimado,
+                           count(*) FILTER (WHERE estado_desembolso = 'sem_convenio')::BIGINT
+                               AS registros_sem_convenio,
+                           count(*) FILTER (WHERE estado_desembolso = 'sem_desembolso')::BIGINT
+                               AS registros_sem_desembolso,
+                           min(ano_emenda) AS primeiro_ano,
+                           max(ano_emenda) AS ultimo_ano
+                    FROM linhas
+                    WHERE {onde} AND parlamentar_slug IN ({marcadores})
+                    """,
+                    [*params, *pedidos],
+                )
+            )
+            presentes = [
+                str(linha["parlamentar_slug"])
+                for linha in _rows(
+                    connection.execute(
+                        f"""{base}
+                        SELECT DISTINCT parlamentar_slug
+                        FROM linhas
+                        WHERE {onde} AND parlamentar_slug IN ({marcadores})
+                        ORDER BY parlamentar_slug
+                        """,
+                        [*params, *pedidos],
+                    )
+                )
+            ]
+
+        totais = linhas[0] if linhas else {}
+        base_valor = totais.get("valor_base")
+        desembolso = totais.get("desembolso_atribuido")
+        # Sem denominador não há taxa — e nunca 0%, que seria afirmar execução
+        # nenhuma onde o que existe é ausência de base para calcular.
+        execucao = (
+            float(desembolso) / float(base_valor)
+            if base_valor is not None
+            and desembolso is not None
+            and float(base_valor) != 0
+            else None
+        )
+        return {
+            "totais": {**totais, "percentual_execucao": execucao},
+            "slugs_pedidos": pedidos,
+            "slugs_com_dados": presentes,
+            "slugs_sem_dados": [slug for slug in pedidos if slug not in presentes],
+            "regra_contagem": (
+                "propostas, municípios e emendas contam DISTINTOS no conjunto "
+                "selecionado; valores somam sem deduplicar, porque cada autor "
+                "tem parcela própria na proposta"
+            ),
+            "regra_execucao_consolidada": (
+                "sum(desembolso_atribuido) / sum(valor_base) do conjunto — "
+                "razão dos totais, nunca média dos percentuais individuais"
             ),
             "criterios": recorte.declarado(),
         }

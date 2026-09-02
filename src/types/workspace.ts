@@ -56,6 +56,12 @@ export type SidebarTab =
   | "spectrum"
   | "polling"
   | "emendas"
+  /**
+   * O MESMO conteúdo de "emendas", com o recorte da candidatura já fixado.
+   * É aba própria por pertencer ao outro grupo do painel (Campanha, não
+   * Dados) — o componente, o controller e o estado continuam sendo um só.
+   */
+  | "emendasCandidato"
   | "desastres"
   | "oportunidades"
   | "selection"

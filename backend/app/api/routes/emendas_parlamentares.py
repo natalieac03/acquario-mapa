@@ -12,6 +12,7 @@ from ...emendas_parlamentares import (
     TETO_PROPOSTAS,
     AnalisePorParlamentar,
     Recorte,
+    normalizar_slugs,
     slug_valido,
 )
 from ...transferegov import TransferegovWarehouse
@@ -103,6 +104,27 @@ def filtros_parlamentares(
 ) -> dict[str, Any]:
     """As opções de filtro que o dado oferece — partidos, tipos, UFs, anos."""
     return _safe_call(lambda: analise.filtros(recorte))
+
+
+@router.get("/parlamentares/consolidado", response_model=dict[str, Any])
+def consolidado_parlamentares(
+    _context: Annotated[AuthContext, Depends(get_auth_context)],
+    analise: Annotated[AnalisePorParlamentar, Depends(get_analise)],
+    recorte: Annotated[Recorte, Depends(_recorte)],
+    slugs: str = Query(min_length=1, max_length=4000),
+) -> dict[str, Any]:
+    """Um número por medida para o CONJUNTO selecionado no ranking.
+
+    Não é a soma das linhas da tabela: proposta e município alcançados por mais
+    de um dos selecionados contam uma vez só, enquanto os valores somam — cada
+    autor tem parcela própria. A regra inteira, e o porquê, em
+    `AnalisePorParlamentar.consolidado`.
+    """
+    try:
+        lista = normalizar_slugs(slugs.split(","))
+    except ValueError as exc:
+        raise HTTPException(status_code=422, detail=str(exc)) from exc
+    return _safe_call(lambda: analise.consolidado(lista, recorte))
 
 
 @router.get("/comparacao", response_model=dict[str, Any])

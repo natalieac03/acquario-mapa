@@ -1,3 +1,74 @@
+/* ==========================================================================
+   Tipografia — Montserrat, hospedada no próprio bundle.
+
+   Até aqui o `:root` pedia "Inter, Arial, sans-serif" e a Inter NUNCA era
+   carregada: sem @font-face, sem link, sem pacote. A declaração era decorativa
+   e a tela inteira caía no Arial do sistema. Trocar de fonte, portanto, não é
+   trocar um nome — é passar a carregar uma.
+
+   Autoinstalada de propósito (arquivos em `assets/fonts/`), e não pedida ao
+   fonts.googleapis.com: tipografia é condição de leitura da tela, e uma tela
+   que perde a fonte porque a rede de terceiros caiu não é uma tela pronta. O
+   Vite versiona cada .woff2 com hash a partir destes `url()` relativos.
+
+   Faces VARIÁVEIS: um arquivo por estilo cobre a faixa 400–850, que é
+   exatamente a que o CSS deste produto pede (400, 500, 600, 650, 700, 750,
+   800 e 850). Com faces estáticas de 400/600/700, os pesos intermediários
+   seriam arredondados e degraus escolhidos à mão sumiriam da tela.
+
+   O itálico vem junto porque o `:root` declara `font-synthesis: none` e o
+   projeto usa itálico de verdade: sem a face, o texto marcado sairia em pé.
+
+   `latin-ext` fica atrás do próprio `unicode-range` — pt-BR vive dentro do
+   `latin`, e quem nunca encontra um caractere estendido nunca baixa o arquivo.
+
+   Licença SIL OFL 1.1 em `assets/fonts/OFL.txt`.
+   ========================================================================== */
+
+@font-face {
+  font-family: "Montserrat";
+  font-style: normal;
+  font-weight: 400 850;
+  font-display: swap;
+  src: url("./assets/fonts/montserrat-latin.woff2") format("woff2");
+  unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA,
+    U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193,
+    U+2212, U+2215, U+FEFF, U+FFFD;
+}
+
+@font-face {
+  font-family: "Montserrat";
+  font-style: normal;
+  font-weight: 400 850;
+  font-display: swap;
+  src: url("./assets/fonts/montserrat-latin-ext.woff2") format("woff2");
+  unicode-range: U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF,
+    U+0304, U+0308, U+0329, U+1D00-1DBF, U+1E00-1E9F, U+1EF2-1EFF, U+2020,
+    U+20A0-20AB, U+20AD-20C0, U+2113, U+2C60-2C7F, U+A720-A7FF;
+}
+
+@font-face {
+  font-family: "Montserrat";
+  font-style: italic;
+  font-weight: 400 850;
+  font-display: swap;
+  src: url("./assets/fonts/montserrat-italic-latin.woff2") format("woff2");
+  unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA,
+    U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193,
+    U+2212, U+2215, U+FEFF, U+FFFD;
+}
+
+@font-face {
+  font-family: "Montserrat";
+  font-style: italic;
+  font-weight: 400 850;
+  font-display: swap;
+  src: url("./assets/fonts/montserrat-italic-latin-ext.woff2") format("woff2");
+  unicode-range: U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF,
+    U+0304, U+0308, U+0329, U+1D00-1DBF, U+1E00-1E9F, U+1EF2-1EFF, U+2020,
+    U+20A0-20AB, U+20AD-20C0, U+2113, U+2C60-2C7F, U+A720-A7FF;
+}
+
 :root {
   /* Tokens do refino visual. Aplicados nos blocos retrabalhados; blocos
      legados seguem com hex direto até serem tocados. O vermelho é identidade
@@ -14,7 +85,9 @@
   --borda-forte: rgba(32, 26, 25, 0.13);
   --superficie-1: rgba(32, 26, 25, 0.018);
   --superficie-2: rgba(32, 26, 25, 0.035);
-  font-family: Inter, Arial, sans-serif;
+  /* A pilha de resgate existe para o intervalo em que o .woff2 ainda não
+     chegou (font-display: swap) e para o navegador que recusar o arquivo. */
+  font-family: Montserrat, "Segoe UI", Arial, sans-serif;
   color: var(--tinta);
   background: var(--fundo);
   font-synthesis: none;
@@ -1007,19 +1080,24 @@ select:focus-visible {
    E não foi a largura nova que permitiu isso: o rótulo mais largo
    ("Cadastros") ocupa 54px de texto, então cinco colunas já cabiam nos 360px
    antigos — o 4 era escolha, não limite. Seis truncam "Desastres". */
+/* Grade de no máximo QUATRO por linha.
+   `auto-fill` com piso de 84px resolve as duas larguras do painel sem media
+   query: em 360px cabem 3 colunas de ~98px, em 440px cabem 4 de ~93px, e
+   nunca 5 — o piso não deixa. Com no máximo 8 abas por grupo (eram 13 numa
+   fileira só), a coluna passou de ~55px para ~94px úteis, e nenhum rótulo
+   trunca mais: "Oportunidades" mede 83,5px em Montserrat de 11px. */
 .sidebar-tabs {
   min-width: 0;
-  flex: 1;
   display: grid;
-  grid-template-columns: repeat(5, minmax(0, 1fr));
-  gap: 2px;
+  grid-template-columns: repeat(auto-fill, minmax(84px, 1fr));
+  gap: 3px;
 }
 
 .sidebar-tabs button {
   position: relative;
   min-width: 0;
   height: 44px;
-  padding: 3px 2px;
+  padding: 3px 1px;
   border: 1px solid transparent;
   border-radius: 9px;
   display: flex;
@@ -1030,11 +1108,6 @@ select:focus-visible {
   color: var(--texto-2);
   background: transparent;
   cursor: pointer;
-}
-
-.sidebar-tabs button:nth-child(n + 9) {
-  height: 37px;
-  color: var(--texto-3);
 }
 
 .sidebar-tabs button:hover {
@@ -1056,15 +1129,31 @@ select:focus-visible {
   color: inherit;
   font-size: 11px;
   font-weight: 600;
+  /* A Montserrat é desenhada com tracking folgado; em rótulo de 11px dentro de
+     coluna de ~55px isso custa uma letra inteira. -0,015em recupera 0,17px por
+     caractere sem mudar o corpo do texto — a alternativa era baixar para
+     10,5px, que encolheria a altura de x em 6,5%. */
+  letter-spacing: -0.015em;
 }
 
-.sidebar-tabs button:nth-child(n + 9) span {
-  font-size: 10.5px;
+/*
+  Ícones da fileira de abas em PRETO.
+
+  Antes o svg herdava a cor do rótulo (`--texto-2`, e `--texto-3` na terceira
+  fileira), então o desenho chegava lavado — e ícone lavado num alvo de 44px é
+  o que se olha primeiro e o que menos se enxerga. O rótulo continua com o
+  cinza que dá a hierarquia entre as fileiras; só a forma vai a preto.
+
+  Duas exceções deliberadas: a aba ATIVA segue inteira no vermelho de ação
+  (ícone incluído — meio elemento vermelho e meio preto não leria como um
+  estado), e o hover já leva tudo para `--tinta`, que é a mesma tinta.
+*/
+.sidebar-tabs button svg {
+  color: var(--tinta);
 }
 
-.sidebar-tabs button:nth-child(n + 9) svg {
-  width: 13px;
-  height: 13px;
+.sidebar-tabs button.sidebar-tab--active svg {
+  color: var(--cor-acao);
 }
 
 .sidebar-tabs button small {
@@ -8138,21 +8227,79 @@ select:focus-visible {
   border-bottom: 1px solid var(--linha, #e6e0dd);
 }
 .emendas-guia__cabecalho h3 { margin: 0; font-size: 1.05rem; }
-.emendas-guia__cabecalho p { margin: 2px 0 0; font-size: 0.76rem; color: #857a74; }
-.emendas-guia__numeros {
+.emendas-guia__cabecalho p { margin: 2px 0 0; font-size: 0.8rem; color: var(--texto-2); }
+
+/* Nome e credencial na MESMA linha: partido e período são de quem se está
+   lendo, e numa linha própria abaixo viravam legenda. */
+.emendas-guia__titulo {
   display: flex;
   flex-wrap: wrap;
-  gap: 18px;
+  align-items: baseline;
+  gap: 10px;
+}
+.emendas-guia__credencial {
+  padding: 2px 9px;
+  border: 1px solid var(--borda-forte);
+  border-radius: 999px;
+  color: var(--texto-2);
+  font-size: 0.76rem;
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+/* Seis cards separados, não seis números em fila.
+   O rótulo saiu de 0,64rem/#857a74 (4,17:1 sobre branco — reprova) para
+   0,72rem/var(--texto-2) (8,14:1). Card que não se lê é número solto, e número
+   solto de emenda é o que produz a manchete errada. */
+.emendas-guia__numeros {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(190px, 1fr));
+  /* `start` e não o `stretch` padrão: dois dos seis cards carregam a regra de
+     cálculo escrita por extenso, e em stretch essa altura era imposta aos
+     outros quatro — quatro caixas com um número no topo e 150px de vazio
+     embaixo. */
+  align-items: start;
+  gap: 10px;
+  width: 100%;
   margin: 0;
 }
-.emendas-guia__numeros dt {
-  font-size: 0.64rem;
-  text-transform: uppercase;
-  letter-spacing: 0.04em;
-  color: #857a74;
+
+/* Onde há explicação, o card vale por dois: a mesma frase que ocupa oito
+   linhas numa coluna estreita ocupa três em duas colunas. */
+@media (min-width: 860px) {
+  .emendas-guia__numeros > .is-explicada {
+    grid-column: span 2;
+  }
 }
-.emendas-guia__numeros dd { margin: 2px 0 0; font-size: 0.95rem; font-weight: 600; }
-.emendas-guia__destaque { color: #2f2a27; }
+.emendas-guia__numeros > div {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: 12px 14px;
+  border: 1px solid var(--borda-forte);
+  border-radius: 10px;
+  background: #fff;
+}
+.emendas-guia__numeros dt {
+  font-size: 0.72rem;
+  font-weight: 600;
+  letter-spacing: 0.01em;
+  color: var(--texto-2);
+}
+.emendas-guia__numeros dd {
+  margin: 0;
+  color: var(--tinta);
+  font-size: 1.32rem;
+  font-weight: 700;
+  line-height: 1.15;
+}
+.emendas-guia__cartao-nota {
+  margin: 4px 0 0;
+  color: var(--texto-2);
+  font-size: 0.72rem;
+  line-height: 1.45;
+}
+.emendas-guia__destaque { color: var(--tinta); }
 
 .emendas-guia__secao { display: flex; flex-direction: column; gap: 10px; }
 .emendas-guia__secao h4 {
@@ -8203,15 +8350,41 @@ select:focus-visible {
 .emendas-guia__funil button:hover { border-color: #c0562f; }
 .emendas-guia__funil-topo {
   display: flex;
+  flex-wrap: wrap;
   align-items: baseline;
   justify-content: space-between;
-  gap: 12px;
+  gap: 8px 12px;
 }
-.emendas-guia__funil-topo strong { font-size: 0.85rem; }
-.emendas-guia__funil-valor { text-align: right; white-space: nowrap; font-weight: 600; }
-.emendas-guia__funil-valor small { display: block; font-weight: 400; color: #857a74; font-size: 0.68rem; }
+.emendas-guia__funil-topo strong { flex: 1; min-width: 180px; font-size: 0.88rem; }
+
+/* Quantidade, valor e fatia na MESMA linha do título do degrau. */
+.emendas-guia__funil-medidas {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 4px 14px;
+  color: var(--texto-2);
+  font-size: 0.78rem;
+  white-space: nowrap;
+}
+.emendas-guia__funil-medidas .emendas-guia__funil-valor {
+  color: var(--tinta);
+  font-size: 0.95rem;
+  font-weight: 700;
+}
+
+/* O ponto colorido nunca vai sozinho: o <strong> ao lado diz em palavras o
+   mesmo que ele diz em tinta. Daltonismo e impressão em preto e branco não
+   podem apagar a informação. */
+.emendas-guia__funil-marca {
+  width: 11px;
+  height: 11px;
+  flex: 0 0 11px;
+  border-radius: 3px;
+  align-self: center;
+}
 .emendas-guia__funil-trilho {
-  height: 7px;
+  height: 9px;
   border-radius: 4px;
   background: #f2eeec;
   overflow: hidden;
@@ -8224,10 +8397,94 @@ select:focus-visible {
   width: var(--fatia, 0%);
   border-radius: 4px;
 }
-.emendas-guia__funil .is-sem_convenio .emendas-guia__funil-trilho::after { background: #c0562f; }
-.emendas-guia__funil .is-sem_desembolso .emendas-guia__funil-trilho::after { background: #d3a03c; }
-.emendas-guia__funil .is-com_desembolso .emendas-guia__funil-trilho::after { background: #4f7f5c; }
-.emendas-guia__funil-nota { font-size: 0.7rem; line-height: 1.45; color: #857a74; }
+
+/* Semáforo do funil, fixo. Contraste medido sobre o branco da superfície:
+   vermelho 6,22:1, amarelo 3,63:1 e verde 5,32:1 — todos acima dos 3:1 que
+   um elemento gráfico portador de sentido exige. Amarelo puro (#ffd700, 1,6:1)
+   não chegaria lá em superfície clara. */
+.emendas-guia__funil {
+  --funil-vermelho: #c1121f;
+  --funil-amarelo: #b07d10;
+  --funil-verde: #1f7a4d;
+}
+.emendas-guia__funil .is-sem_convenio .emendas-guia__funil-trilho::after,
+.emendas-guia__funil .is-sem_convenio .emendas-guia__funil-marca {
+  background: var(--funil-vermelho);
+}
+.emendas-guia__funil .is-sem_desembolso .emendas-guia__funil-trilho::after,
+.emendas-guia__funil .is-sem_desembolso .emendas-guia__funil-marca {
+  background: var(--funil-amarelo);
+}
+.emendas-guia__funil .is-com_desembolso .emendas-guia__funil-trilho::after,
+.emendas-guia__funil .is-com_desembolso .emendas-guia__funil-marca {
+  background: var(--funil-verde);
+}
+.emendas-guia__funil-nota { font-size: 0.74rem; line-height: 1.5; color: var(--texto-2); }
+
+/* Caminho do dinheiro: três marcos com o MESMO denominador. */
+.emendas-guia__caminho {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 14px 15px;
+  border: 1px solid var(--borda-forte);
+  border-radius: 10px;
+  background: #fff;
+}
+.emendas-guia__caminho h5 {
+  margin: 0;
+  font-size: 0.78rem;
+  font-weight: 700;
+}
+.emendas-guia__caminho ol {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  display: grid;
+  gap: 12px;
+}
+.emendas-guia__caminho li {
+  display: grid;
+  grid-template-columns: minmax(140px, 1fr) minmax(120px, 2fr) minmax(130px, auto);
+  align-items: center;
+  gap: 6px 12px;
+}
+.emendas-guia__caminho-rotulo { font-size: 0.8rem; font-weight: 600; }
+.emendas-guia__caminho-trilho {
+  height: 14px;
+  border-radius: 4px;
+  background: #f2eeec;
+  overflow: hidden;
+  position: relative;
+}
+.emendas-guia__caminho-trilho::after {
+  content: "";
+  position: absolute;
+  inset: 0 auto 0 0;
+  width: var(--fatia, 0%);
+  border-radius: 4px;
+  background: var(--tinta);
+}
+.emendas-guia__caminho .is-com_convenio .emendas-guia__caminho-trilho::after { background: #b07d10; }
+.emendas-guia__caminho .is-desembolsado .emendas-guia__caminho-trilho::after { background: #1f7a4d; }
+.emendas-guia__caminho-valor {
+  text-align: right;
+  white-space: nowrap;
+}
+.emendas-guia__caminho-valor strong { display: block; font-size: 0.95rem; }
+.emendas-guia__caminho-valor span { color: var(--texto-2); font-size: 0.72rem; }
+.emendas-guia__caminho-nota {
+  grid-column: 1 / -1;
+  margin: 0;
+  color: var(--texto-2);
+  font-size: 0.72rem;
+  line-height: 1.5;
+}
+
+@media (max-width: 720px) {
+  .emendas-guia__caminho li { grid-template-columns: 1fr; }
+  .emendas-guia__caminho-valor { text-align: left; }
+}
 
 .emendas-guia__taxas {
   display: grid;
@@ -8252,9 +8509,14 @@ select:focus-visible {
 
 /* Ano a ano: duas barras, sem taxa. */
 .emendas-guia__anos { margin: 0; padding: 0; list-style: none; display: grid; gap: 4px; }
+/* Colunas medidas na fonte que a tela usa, não na que ela declarava.
+   "sem desembolso registrado" (nowrap, 0,68rem) mede 151,8px em Montserrat e
+   já estourava os 130px em Arial (133,6px); "ainda maturando" passa de 74,5px
+   para 87,0px e não cabia mais nos 82px. As duas colunas foram ajustadas ao
+   texto mais largo que de fato aparece. */
 .emendas-guia__anos li {
   display: grid;
-  grid-template-columns: 82px 1fr 130px;
+  grid-template-columns: 96px minmax(40px, 1fr) 154px;
   align-items: center;
   gap: 10px;
   padding: 3px 0;
@@ -8795,4 +9057,655 @@ select:focus-visible {
 
 @media (max-width: 700px) {
   .desastres-cards { grid-template-columns: 1fr; }
+}
+
+/* ==========================================================================
+   Painel territorial em PÁGINA INTEIRA.
+
+   Mesma moldura das janelas do ☰ (`.stats-window`): `fixed`, `inset: 0`,
+   fundo branco opaco, `z-index` acima do mapa e das legendas. Não é uma
+   janela nova — é o mesmo painel, com a mesma fiação, ocupando a tela toda.
+   Por que reaproveitar em vez de extrair: ver o comentário de `expandido` no
+   MunicipalityPanel.
+
+   Especificidade dobrada (`.municipality-panel.municipality-panel--expandido`)
+   de propósito: as regras de tela estreita lá em cima também miram
+   `.municipality-panel` com uma classe só, e a expansão precisa vencer todas
+   elas sem depender da ordem em que o arquivo cresce.
+   ========================================================================== */
+
+.municipality-panel.municipality-panel--expandido {
+  position: fixed;
+  inset: 0;
+  z-index: 60;
+  width: auto;
+  max-height: none;
+  border: 0;
+  border-radius: 0;
+  background: #ffffff;
+  box-shadow: none;
+  backdrop-filter: none;
+}
+
+/* Em página inteira a grade continua com o teto de quatro por linha — o que
+   muda é a largura da coluna, que para de esticar. Espalhar oito botões por
+   1400px transformaria a fileira numa régua de alvos distantes uns dos
+   outros; ancorada à esquerda e com coluna de 130px, ela continua sendo um
+   bloco que se lê de uma vez. */
+@media (min-width: 900px) {
+  .municipality-panel--expandido .sidebar-tabs {
+    grid-template-columns: repeat(4, 130px);
+    justify-content: start;
+  }
+
+  .municipality-panel--expandido .sidebar-navegacao {
+    width: min(1080px, 100%);
+    margin: 0 auto;
+  }
+}
+
+/* O miolo não acompanha a largura da tela: linha de texto de 1800px não se lê.
+   A coluna de leitura para em 1080px e fica centrada; a moldura é que ocupa a
+   página. */
+.municipality-panel--expandido .sidebar-view,
+.municipality-panel--expandido .emendas-aba,
+.municipality-panel--expandido .desastres-aba {
+  width: min(1080px, 100%);
+  margin: 0 auto;
+  padding: 26px 28px 34px;
+}
+
+/* Coluna de ações: os dois botões empilhados ocupam UM slot de 32px, e não
+   dois. Ver o comentário no MunicipalityPanel — a fileira de abas não tem 39px
+   sobrando para doar. */
+.sidebar-acoes {
+  flex: 0 0 32px;
+  width: 32px;
+  /* Ancorado no TOPO: a navegação virou um bloco alto (Resumo + dois grupos +
+     grade), e centralizado o par ficava boiando na altura do meio, longe da
+     borda que ele fecha. */
+  align-self: flex-start;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.sidebar-acoes .panel-close {
+  width: 32px;
+  height: 26px;
+  flex: 0 0 26px;
+}
+
+.panel-expand {
+  width: 32px;
+  height: 26px;
+  flex: 0 0 26px;
+  padding: 0;
+  border: 1px solid rgba(32, 26, 25, 0.12);
+  border-radius: 9px;
+  display: grid;
+  place-items: center;
+  color: var(--tinta);
+  background: rgba(32, 26, 25, 0.04);
+  cursor: pointer;
+}
+
+.panel-expand:hover {
+  border-color: rgba(193, 18, 31, 0.42);
+  background: rgba(193, 18, 31, 0.08);
+}
+
+.panel-expand[aria-pressed="true"] {
+  border-color: rgba(193, 18, 31, 0.32);
+  color: var(--cor-acao);
+  background: rgba(193, 18, 31, 0.11);
+}
+
+/* ==========================================================================
+   Ranking de parlamentares: filtros recolhíveis, seleção múltipla, cabeçalho
+   grudado e a barra de resumo do conjunto.
+   ========================================================================== */
+
+/* Filtros numa gaveta. O resumo textual no próprio gatilho é a condição para
+   escondê-los: filtro invisível SEM o recorte escrito ao lado é filtro
+   esquecido, e recorte esquecido é número lido fora de contexto. */
+.emendas-perfil__filtros-caixa {
+  border: 1px solid var(--borda-forte);
+  border-radius: 10px;
+  background: #fff;
+  overflow: hidden;
+}
+
+.emendas-perfil__filtros-gatilho {
+  width: 100%;
+  padding: 9px 12px;
+  border: 0;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  background: transparent;
+  color: var(--tinta);
+  font: inherit;
+  font-size: 0.8rem;
+  font-weight: 600;
+  text-align: left;
+  cursor: pointer;
+}
+
+.emendas-perfil__filtros-gatilho:hover {
+  background: var(--superficie-1);
+}
+
+.emendas-perfil__filtros-gatilho small {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: var(--texto-2);
+  font-size: 0.74rem;
+  font-weight: 400;
+}
+
+.emendas-perfil__filtros-caixa .emendas-perfil__filtros {
+  padding: 4px 12px 12px;
+}
+
+.emendas-perfil__aviso-selecao {
+  margin: 0;
+  padding: 7px 10px;
+  border-left: 3px solid #b07d10;
+  background: #fdfaf3;
+  color: var(--texto-2);
+  font-size: 0.75rem;
+}
+
+/* Altura para a tabela (é o que os filtros recolhidos devolveram) e cabeçalho
+   grudado, porque rolar 50 linhas sem cabeçalho é ler números sem coluna. */
+.emendas-perfil__tabela-rolagem {
+  max-height: min(58vh, 620px);
+  overflow: auto;
+  border: 1px solid var(--borda);
+  border-radius: 10px;
+}
+
+.emendas-perfil__tabela-rolagem thead th {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  background: #fff;
+  /* `border-bottom` some com o cabeçalho grudado (a borda rola junto da
+     célula); o box-shadow desenha a mesma linha e fica. */
+  box-shadow: inset 0 -1px 0 var(--borda-forte);
+}
+
+.emendas-perfil__tabela--selecionavel tbody tr:nth-child(even) {
+  background: var(--superficie-1);
+}
+
+.emendas-perfil__tabela--selecionavel tbody tr:hover {
+  background: var(--superficie-2);
+}
+
+/* A linha marcada não depende só do fundo: a barra vermelha à esquerda
+   sobrevive a impressão em preto e branco e a quem não separa os tons. */
+.emendas-perfil__tabela--selecionavel tbody tr.is-selecionada,
+.emendas-perfil__tabela--selecionavel tbody tr.is-selecionada:nth-child(even) {
+  background: var(--acao-fundo);
+  box-shadow: inset 3px 0 0 var(--cor-acao);
+}
+
+.emendas-perfil__tabela .is-marca {
+  width: 34px;
+  padding-left: 10px;
+  text-align: left;
+}
+
+.emendas-perfil__tabela .is-marca input {
+  width: 15px;
+  height: 15px;
+  margin: 0;
+  accent-color: var(--cor-acao);
+  cursor: pointer;
+}
+
+.emendas-perfil__tabela .is-marca input:disabled {
+  cursor: not-allowed;
+}
+
+.emendas-perfil__tabela th.is-ordenavel button {
+  width: 100%;
+  justify-content: flex-end;
+}
+
+.emendas-perfil__tabela th.is-ordenavel:hover button {
+  color: var(--tinta);
+}
+
+.emendas-perfil__tabela th[aria-sort="ascending"] button,
+.emendas-perfil__tabela th[aria-sort="descending"] button {
+  color: var(--cor-acao);
+}
+
+/* --------------------------------------------------------------------------
+   Barra de resumo da seleção.
+   -------------------------------------------------------------------------- */
+
+.emendas-resumo {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 13px 15px;
+  border: 1px solid var(--borda-forte);
+  border-radius: 10px;
+  background: var(--superficie-1);
+}
+
+.emendas-resumo--vazia {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  margin: 0;
+  color: var(--texto-2);
+  font-size: 0.78rem;
+  line-height: 1.5;
+}
+
+.emendas-resumo__medidas {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+  /* Mesmo motivo dos cards do topo: a nota de regra de cálculo é longa por
+     necessidade, e não pode ditar a altura de quem não tem nota. */
+  align-items: start;
+  gap: 10px;
+  margin: 0;
+}
+
+@media (min-width: 860px) {
+  .emendas-resumo__medidas > .is-explicada {
+    grid-column: span 2;
+  }
+}
+
+.emendas-resumo__medidas > div {
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+  padding: 9px 11px;
+  border: 1px solid var(--borda);
+  border-radius: 8px;
+  background: #fff;
+}
+
+.emendas-resumo__medidas dt {
+  color: var(--texto-2);
+  font-size: 0.72rem;
+  font-weight: 600;
+}
+
+.emendas-resumo__medidas dd {
+  margin: 0;
+  color: var(--tinta);
+  font-size: 1.2rem;
+  font-weight: 700;
+  line-height: 1.2;
+}
+
+/* A nota é regra de cálculo, não rodapé: fica no card do número que ela
+   explica, e com contraste de texto (8,1:1), não de legenda. */
+.emendas-resumo__nota {
+  margin: 3px 0 0;
+  color: var(--texto-2);
+  font-size: 0.7rem;
+  line-height: 1.45;
+}
+
+.emendas-resumo__ausencia {
+  margin: 0;
+  color: var(--texto-2);
+  font-size: 0.74rem;
+  line-height: 1.5;
+}
+
+.emendas-comparacao__remover {
+  margin-left: 6px;
+  padding: 2px;
+  border: 0;
+  border-radius: 5px;
+  background: transparent;
+  color: var(--texto-3);
+  cursor: pointer;
+  vertical-align: middle;
+}
+
+.emendas-comparacao__remover:hover {
+  color: var(--cor-acao);
+  background: var(--acao-fundo);
+}
+
+.emendas-perfil__comparar small {
+  margin-left: 5px;
+  padding: 0 6px;
+  border-radius: 999px;
+  background: var(--acao-fundo);
+  color: var(--cor-acao);
+  font-size: 0.68rem;
+  font-weight: 700;
+}
+
+.emendas-perfil__comparar.is-active small {
+  background: rgba(255, 255, 255, 0.22);
+  color: #fff;
+}
+
+.emendas-perfil__comparar:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
+}
+
+/* ==========================================================================
+   Navegação do painel em dois grupos.
+
+   "Dados" é o que descreve o território e a população — verdadeiro para quem
+   quer que use o sistema. "Campanha" é o que pertence à equipe. A fileira
+   única de treze abas sugeria que tudo ali era da campanha, inclusive o censo.
+
+   Resumo fica FORA dos dois: é o cartão do município clicado, contexto do
+   painel inteiro e não uma seção que compita com as outras.
+   ========================================================================== */
+
+.sidebar-navegacao {
+  min-width: 0;
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+}
+
+.sidebar-resumo {
+  width: 100%;
+  min-width: 0;
+  padding: 7px 10px;
+  border: 1px solid var(--borda-forte);
+  border-radius: 10px;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  background: #fff;
+  color: var(--tinta);
+  font: inherit;
+  font-size: 12px;
+  font-weight: 600;
+  text-align: left;
+  cursor: pointer;
+}
+
+.sidebar-resumo svg {
+  flex: 0 0 auto;
+  color: var(--tinta);
+}
+
+.sidebar-resumo small {
+  min-width: 0;
+  flex: 1;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: var(--texto-2);
+  font-size: 11px;
+  font-weight: 400;
+  text-align: right;
+}
+
+.sidebar-resumo:hover {
+  border-color: var(--acao-borda);
+  background: var(--superficie-1);
+}
+
+.sidebar-resumo.is-active {
+  border-color: var(--acao-borda);
+  background: var(--acao-fundo);
+  color: var(--cor-acao);
+}
+
+.sidebar-resumo.is-active svg {
+  color: var(--cor-acao);
+}
+
+/* Os dois botões grandes. O estado ativo não é só cor: muda o fundo, a borda e
+   o peso do rótulo, e a marca embaixo é uma barra sólida — impressa em preto e
+   branco ou vista por quem não separa os tons, continua legível qual é. */
+.sidebar-grupos {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 6px;
+}
+
+.sidebar-grupo {
+  position: relative;
+  min-width: 0;
+  padding: 9px 10px 11px;
+  border: 1px solid var(--borda-forte);
+  border-radius: 11px;
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  grid-template-areas:
+    "icone rotulo"
+    "icone descricao";
+  align-items: center;
+  column-gap: 9px;
+  background: #fff;
+  color: var(--texto-2);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+  overflow: hidden;
+}
+
+.sidebar-grupo svg {
+  grid-area: icone;
+  color: var(--tinta);
+}
+
+.sidebar-grupo__rotulo {
+  grid-area: rotulo;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: var(--tinta);
+  font-size: 13.5px;
+  font-weight: 600;
+  line-height: 1.2;
+}
+
+/* A descrição QUEBRA em vez de truncar. Ela é o que separa "Dados" de
+   "Campanha" para quem vê os dois botões pela primeira vez, e meia frase com
+   reticências não separa nada. No painel de 440px cabe numa linha; nos 360px
+   ocupa duas, e o par de botões cresce junto por estarem na mesma fileira. */
+.sidebar-grupo__descricao {
+  grid-area: descricao;
+  color: var(--texto-2);
+  font-size: 10.5px;
+  line-height: 1.3;
+}
+
+.sidebar-grupo:hover {
+  border-color: var(--acao-borda);
+  background: var(--superficie-1);
+}
+
+.sidebar-grupo.is-active {
+  border-color: var(--acao-borda);
+  background: var(--acao-fundo);
+}
+
+.sidebar-grupo.is-active svg,
+.sidebar-grupo.is-active .sidebar-grupo__rotulo {
+  color: var(--cor-acao);
+}
+
+.sidebar-grupo.is-active .sidebar-grupo__rotulo {
+  font-weight: 700;
+}
+
+/* Barra sólida do grupo ativo: o portador de estado que sobrevive à ausência
+   de cor. */
+.sidebar-grupo.is-active::after {
+  content: "";
+  position: absolute;
+  inset: auto 0 0 0;
+  height: 3px;
+  background: var(--cor-acao);
+}
+
+/* A troca de grupo entra com um deslocamento curto. O bloco é remontado por
+   `key`, então a animação roda a cada troca sem estado extra. */
+.sidebar-grupo-painel {
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+  animation: sidebar-grupo-entra 190ms ease-out;
+}
+
+@keyframes sidebar-grupo-entra {
+  from {
+    opacity: 0;
+    transform: translateY(-4px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .sidebar-grupo-painel {
+    animation: none;
+  }
+}
+
+/* --------------------------------------------------------------------------
+   A ponte Dados -> Campanha: o município que se lê nos dados públicos vira
+   prioridade estratégica da seleção, pelo MESMO mecanismo da aba Seleção.
+   -------------------------------------------------------------------------- */
+
+.sidebar-ponte {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+}
+
+.sidebar-ponte__adicionar,
+.sidebar-ponte__ir {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 6px 11px;
+  border: 1px solid var(--acao-borda);
+  border-radius: 999px;
+  background: var(--acao-fundo);
+  color: var(--cor-acao);
+  font: inherit;
+  font-size: 11.5px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.sidebar-ponte__adicionar:hover:not(:disabled),
+.sidebar-ponte__ir:hover {
+  background: rgba(193, 18, 31, 0.16);
+}
+
+.sidebar-ponte__adicionar:disabled {
+  border-color: var(--borda-forte);
+  background: var(--superficie-1);
+  color: var(--texto-3);
+  cursor: not-allowed;
+}
+
+/* Confirmação visual: some o botão, entra a afirmação. O ícone acompanha o
+   texto, nunca o substitui. */
+.sidebar-ponte__feito {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 6px 11px;
+  border: 1px solid rgba(31, 122, 77, 0.32);
+  border-radius: 999px;
+  background: rgba(31, 122, 77, 0.1);
+  color: #1f7a4d;
+  font-size: 11.5px;
+  font-weight: 600;
+}
+
+.sidebar-ponte__ir {
+  border-color: var(--borda-forte);
+  background: transparent;
+  color: var(--texto-2);
+}
+
+/* --------------------------------------------------------------------------
+   Marca da candidatura: iniciais em círculo, no lugar de uma foto que não
+   existe no repositório nem tem campo na configuração da instalação.
+   -------------------------------------------------------------------------- */
+
+.candidatura-marca {
+  display: flex;
+  align-items: center;
+  gap: 13px;
+  padding-bottom: 4px;
+}
+
+.candidatura-marca__iniciais {
+  width: 52px;
+  height: 52px;
+  flex: 0 0 52px;
+  border-radius: 999px;
+  display: grid;
+  place-items: center;
+  background: var(--cor-acao);
+  color: #ffffff;
+  font-size: 19px;
+  font-weight: 700;
+  letter-spacing: 0.02em;
+}
+
+.candidatura-marca__identidade {
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+}
+
+.candidatura-marca__identidade h2 {
+  margin: 0;
+  font-size: 19px;
+  line-height: 1.2;
+}
+
+.candidatura-marca__partido {
+  align-self: flex-start;
+  margin-top: 3px;
+  padding: 1px 8px;
+  border: 1px solid var(--borda-forte);
+  border-radius: 999px;
+  color: var(--texto-2);
+  font-size: 11px;
+  font-weight: 600;
+}
+
+/* Ponto no grupo que NÃO está visível quando a aba aberta mora nele. É o
+   estado que a grade sozinha não consegue mostrar — e sem ele a tela parece
+   ter perdido a seleção. Acompanhado de texto só para leitor de tela: cor
+   sozinha nunca carrega informação. */
+.sidebar-grupo.is-com-aba-aberta::before {
+  content: "";
+  position: absolute;
+  top: 8px;
+  right: 8px;
+  width: 7px;
+  height: 7px;
+  border-radius: 999px;
+  background: var(--cor-acao);
 }

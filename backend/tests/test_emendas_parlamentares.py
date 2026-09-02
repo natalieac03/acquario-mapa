@@ -27,9 +27,11 @@ import pytest
 from app.emendas_parlamentares import (
     METRICAS,
     ORDENACOES,
+    TETO_CONSOLIDADO,
     TETO_PROPOSTAS,
     AnalisePorParlamentar,
     Recorte,
+    normalizar_slugs,
     slug_valido,
 )
 from app.transferegov import TransferegovWarehouse
@@ -461,6 +463,82 @@ def test_comparacao_aplica_o_mesmo_recorte_aos_dois(analise):
 
 
 # --------------------------------------------------------------------------
+# Consolidação de uma SELEÇÃO de parlamentares
+#
+# É a conta da barra de resumo do ranking, e é onde erra quem soma as linhas
+# da tabela: contagem e valor seguem regras opostas. A fixture serve de prova
+# porque A e B assinaram emendas para a MESMA proposta (P2), no MESMO município
+# (4300002) — o encontro que a soma ingênua conta duas vezes.
+# --------------------------------------------------------------------------
+
+
+def test_consolidado_deduplica_contagens_mas_nunca_deduplica_valores(analise):
+    recorte = Recorte(ano_min=2018)
+    totais = analise.consolidado([A, B], recorte)["totais"]
+    a = analise.resumo(A, recorte)["totais"]
+    b = analise.resumo(B, recorte)["totais"]
+
+    # P2 é dos dois: 4 + 2 propostas somadas dariam 6; distintas são 5.
+    assert a["propostas"] + b["propostas"] == 6
+    assert totais["propostas"] == 5
+    # 4300002 é dos dois: 3 + 1 municípios somados dariam 4; distintos, 3.
+    assert a["municipios"] + b["municipios"] == 4
+    assert totais["municipios"] == 3
+    assert totais["emendas"] == 6
+
+    # Valor NÃO deduplica: cada autor tem a parcela dele na mesma proposta, e
+    # apagar uma delas apagaria dinheiro do orçamento.
+    assert totais["valor_assinado"] == a["valor_assinado"] + b["valor_assinado"]
+    assert totais["valor_assinado"] == Decimal("1200.00")
+    # Desembolso já chega rateado por proposta: somar entre autores é seguro.
+    assert totais["desembolso_atribuido"] == a["desembolso_atribuido"] + b["desembolso_atribuido"]
+    assert totais["desembolso_atribuido"] == Decimal("380.00")
+
+
+def test_execucao_consolidada_e_razao_dos_totais_e_nao_media_dos_percentuais(analise):
+    recorte = Recorte(ano_min=2018)
+    totais = analise.consolidado([A, B], recorte)["totais"]
+    a = analise.resumo(A, recorte)["totais"]["percentual_execucao"]
+    b = analise.resumo(B, recorte)["totais"]["percentual_execucao"]
+
+    assert (a, b) == (pytest.approx(0.35), pytest.approx(0.25))
+    # A média simples daria 0,30 e trataria R$ 800 e R$ 400 como iguais.
+    assert totais["percentual_execucao"] == pytest.approx(380 / 1200)
+    assert totais["percentual_execucao"] != pytest.approx((a + b) / 2)
+
+
+def test_consolidado_de_um_so_parlamentar_bate_com_o_resumo_dele(analise):
+    recorte = Recorte(ano_min=2018)
+    totais = analise.consolidado([A], recorte)["totais"]
+    resumo = analise.resumo(A, recorte)["totais"]
+    for campo in ("propostas", "municipios", "emendas", "registros"):
+        assert totais[campo] == resumo[campo], campo
+    assert totais["valor_base"] == resumo["valor_base"]
+    assert totais["desembolso_atribuido"] == resumo["desembolso_atribuido"]
+
+
+def test_consolidado_separa_quem_ficou_sem_dados_no_recorte(analise):
+    # Em 2020 só A tem registro; B não vira zero, vira ausência declarada.
+    resposta = analise.consolidado([A, B], Recorte(ano_min=2020, ano_max=2020))
+    assert resposta["slugs_com_dados"] == [A]
+    assert resposta["slugs_sem_dados"] == [B]
+    assert resposta["totais"]["parlamentares"] == 1
+
+
+def test_consolidado_recusa_entrada_invalida(analise):
+    with pytest.raises(ValueError):
+        analise.consolidado([], Recorte())
+    with pytest.raises(ValueError):
+        analise.consolidado(["Paulo Paim"], Recorte())
+    with pytest.raises(ValueError):
+        normalizar_slugs([f"slug-{i}" for i in range(TETO_CONSOLIDADO + 1)])
+
+
+def test_normalizar_slugs_deduplica_e_normaliza_caixa():
+    assert normalizar_slugs([" ANA-ALFA ", "ana-alfa", "bruno-beta"]) == [A, B]
+
+
+# --------------------------------------------------------------------------
 # Validação e HTTP
 # --------------------------------------------------------------------------
 
@@ -522,9 +600,23 @@ def test_rotas_genericas_por_http(tmp_path: Path):
     assert comparacao.status_code == 200, comparacao.text
     assert comparacao.json()["a"]["parlamentar"]["slug"] == A
 
+    consolidado = cliente.get(
+        f"{base}/parlamentares/consolidado", params={**recorte, "slugs": f"{A},{B}"}
+    )
+    assert consolidado.status_code == 200, consolidado.text
+    assert consolidado.json()["totais"]["propostas"] == 5
+    assert consolidado.json()["criterios"]["metrica"] == "assinado"
+
     assert cliente.get(f"{base}/parlamentares/ninguem/resumo", params=recorte).status_code == 404
     assert cliente.get(f"{base}/parlamentares/Paulo%20Paim/resumo").status_code == 422
     assert cliente.get(f"{base}/comparacao", params={"a": A, "b": A}).status_code == 422
+    assert (
+        cliente.get(f"{base}/parlamentares/consolidado", params={"slugs": "Paulo Paim"}).status_code
+        == 422
+    )
+    assert (
+        cliente.get(f"{base}/parlamentares/consolidado", params={"slugs": " , "}).status_code == 422
+    )
     assert cliente.get(f"{base}/parlamentares", params={"metrica": "pago"}).status_code == 422
     assert cliente.get(f"{base}/parlamentares", params={"ordenar": "pago"}).status_code == 422
     assert (

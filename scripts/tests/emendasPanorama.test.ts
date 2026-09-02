@@ -10,8 +10,11 @@ import {
 } from "../../src/utils/emendasBusca.ts";
 import {
   type AnoDoPanorama,
+  type EstadoDoFunil,
   type MunicipioDoPanorama,
+  type Panorama,
   anosImaturos,
+  caminhoDoDinheiro,
   contar,
   calcularConcentracao,
   cruzarComVotacao,
@@ -356,4 +359,107 @@ test("valores sem tradução caem no cru, e vazio vira 'Não informado'", () => 
   );
   // O rótulo que o motor mandou tem precedência (é o caso das faixas).
   assert.equal(rotuloDeValor("valor", "500k-1mi", "R$ 500 mil a 1 mi"), "R$ 500 mil a 1 mi");
+});
+
+
+// ---------------------------------------------------------------------------
+// Caminho do dinheiro: destinado → virou convênio → desembolsado
+// ---------------------------------------------------------------------------
+
+function panoramaMinimo(
+  funil: { estado_desembolso: EstadoDoFunil["estado_desembolso"]; valor_destinado: string }[],
+  totais: { valor_destinado: string | null; valor_desembolsado_uniao: string | null },
+): Panorama {
+  return {
+    parlamentar: { nome: null, slug: "x", tipo: null, partido: null },
+    janela: { ano_min: 2018, ano_max: null, primeiro_ano: 2018, ultimo_ano: 2026 },
+    totais: {
+      registros: 0,
+      emendas: 0,
+      propostas: 0,
+      municipios: 0,
+      valor_destinado: totais.valor_destinado,
+      valor_desembolsado_uniao: totais.valor_desembolsado_uniao,
+      registros_rateio_estimado: 0,
+    },
+    funil: funil.map((item) => ({
+      estado_desembolso: item.estado_desembolso,
+      registros: 0,
+      emendas: 0,
+      municipios: 0,
+      valor_destinado: item.valor_destinado,
+      valor_desembolsado_uniao: null,
+    })),
+    taxas: {
+      sobre_destinado_total: null,
+      sobre_destinado_com_desembolso: null,
+      destinado_com_desembolso: null,
+      criterio_rateio: "",
+    },
+    por_ano: [],
+    municipios: [],
+    por_abrangencia: [],
+  } as unknown as Panorama;
+}
+
+test("o caminho do dinheiro agrupa os estados com convênio e usa um só denominador", () => {
+  const panorama = panoramaMinimo(
+    [
+      { estado_desembolso: "sem_convenio", valor_destinado: "200.00" },
+      { estado_desembolso: "sem_desembolso", valor_destinado: "300.00" },
+      { estado_desembolso: "com_desembolso", valor_destinado: "500.00" },
+    ],
+    { valor_destinado: "1000.00", valor_desembolsado_uniao: "400.00" },
+  );
+  const etapas = caminhoDoDinheiro(panorama);
+  assert.deepEqual(
+    etapas.map((etapa) => etapa.chave),
+    ["destinado", "com_convenio", "desembolsado"],
+  );
+  // "Virou convênio" é sem_desembolso + com_desembolso — 300 + 500.
+  assert.equal(etapas[1].valor, 800);
+  assert.equal(etapas[2].valor, 400);
+  // As três fatias dividem pelo MESMO destinado; comparar barras com
+  // denominadores diferentes é o erro que este teste existe para travar.
+  assert.deepEqual(
+    etapas.map((etapa) => etapa.fatia),
+    [1, 0.8, 0.4],
+  );
+});
+
+test("sem destinado no recorte, o caminho não inventa 0% — a fatia é ausência", () => {
+  const panorama = panoramaMinimo([], {
+    valor_destinado: null,
+    valor_desembolsado_uniao: null,
+  });
+  const etapas = caminhoDoDinheiro(panorama);
+  assert.deepEqual(
+    etapas.map((etapa) => etapa.fatia),
+    [null, null, null],
+  );
+  assert.equal(etapas[0].valor, null);
+  // Sem nenhum estado no funil, "virou convênio" também é ausência, não zero:
+  // zero afirmaria que nada virou convênio, e o que há é recorte sem dado.
+  assert.equal(etapas[1].valor, null);
+  assert.deepEqual(
+    etapas.map((etapa) => percentual(etapa.fatia)),
+    ["—", "—", "—"],
+  );
+});
+
+test("o caminho nunca fica com uma etapa maior que a anterior por acidente de agrupamento", () => {
+  const panorama = panoramaMinimo(
+    [
+      { estado_desembolso: "sem_convenio", valor_destinado: "0.00" },
+      { estado_desembolso: "sem_desembolso", valor_destinado: "0.00" },
+      { estado_desembolso: "com_desembolso", valor_destinado: "1000.00" },
+    ],
+    { valor_destinado: "1000.00", valor_desembolsado_uniao: "980.00" },
+  );
+  const [destinado, comConvenio, desembolsado] = caminhoDoDinheiro(panorama);
+  assert.equal(destinado.valor, 1000);
+  assert.equal(comConvenio.valor, 1000);
+  assert.equal(desembolsado.valor, 980);
+  assert.ok((comConvenio.fatia ?? 0) <= (destinado.fatia ?? 0));
+  assert.ok((desembolsado.fatia ?? 0) <= (comConvenio.fatia ?? 0));
 });

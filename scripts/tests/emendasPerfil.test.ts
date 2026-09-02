@@ -3,15 +3,20 @@ import { readFileSync, readdirSync } from "node:fs";
 import path from "node:path";
 import test from "node:test";
 import {
+  EXPLICACAO_DESEMBOLSO_ATRIBUIDO,
   type LinhaProposta,
   PALAVRAS_PROIBIDAS_NA_CONCLUSAO,
   type RespostaComparacao,
+  type RespostaConsolidado,
   type ResumoParlamentar,
   conclusaoDaComparacao,
   conclusaoDoPerfil,
   csvDasPropostas,
+  fraseDaSelecao,
+  moedaLonga,
   montarQueryRecorte,
   ordenarMunicipios,
+  resumoDaSelecao,
   rotaDoPerfil,
   slugDaRota,
   slugValido,
@@ -32,6 +37,8 @@ const ARQUIVOS_DO_PERFIL = [
   "components/emendas/PerfilParlamentar.tsx",
   "components/emendas/SeletorParlamentar.tsx",
   "components/emendas/ComparacaoParlamentares.tsx",
+  "components/emendas/ComparacaoSelecionados.tsx",
+  "components/emendas/BarraDeResumo.tsx",
   "components/emendas/GraficoEvolucao.tsx",
   "hooks/useEmendasPerfil.ts",
   "hooks/useRotaEmendas.ts",
@@ -334,4 +341,139 @@ test("o CSV das propostas separa cadastrado, assinado e desembolso e deixa ausê
   assert.ok(corpo.includes('"150,00";"200,00";"";""'));
   assert.ok(corpo.includes('"proposta sem convênio"'));
   assert.ok(!corpo.includes('"0,00"'));
+});
+
+
+// ---------------------------------------------------------------------------
+// Barra de resumo de uma seleção
+//
+// É a conta que a tela tem mais chance de errar, e ela erra de três jeitos
+// diferentes: deduplicando valor, somando contagem, e tirando média de
+// percentual. Um teste para cada.
+// ---------------------------------------------------------------------------
+
+function consolidado(parcial: Partial<RespostaConsolidado["totais"]> = {}): RespostaConsolidado {
+  return {
+    totais: {
+      parlamentares: 3,
+      registros: 160,
+      emendas: 147,
+      propostas: 120,
+      municipios: 88,
+      municipios_com_registro: 92,
+      valor_cadastrado: "80000000.00",
+      valor_assinado: "82400000.00",
+      valor_base: "82400000.00",
+      desembolso_atribuido: "61700000.00",
+      registros_rateio_estimado: 12,
+      registros_sem_convenio: 20,
+      registros_sem_desembolso: 15,
+      primeiro_ano: 2018,
+      ultimo_ano: 2026,
+      percentual_execucao: 0.749,
+      ...parcial,
+    },
+    slugs_pedidos: ["um", "dois", "tres"],
+    slugs_com_dados: ["um", "dois", "tres"],
+    slugs_sem_dados: [],
+    regra_contagem: "distintos no conjunto",
+    regra_execucao_consolidada: "razão dos totais",
+    criterios: {
+      ano_min: 2018,
+      ano_max: null,
+      uf: "RS",
+      tipo_autoria: "todos",
+      metrica: "assinado",
+      coluna_da_metrica: "valor_emenda_assinada",
+      regra_execucao: "",
+      criterio_rateio: "",
+    },
+  };
+}
+
+test("a barra de resumo mostra as sete medidas pedidas, na ordem", () => {
+  assert.deepEqual(
+    resumoDaSelecao(consolidado()).map((item) => item.chave),
+    [
+      "parlamentares",
+      "emendas",
+      "propostas",
+      "municipios",
+      "destinado",
+      "desembolsado",
+      "execucao",
+    ],
+  );
+});
+
+test("a frase da seleção segue a leitura pedida, com a grandeza por extenso", () => {
+  assert.equal(
+    fraseDaSelecao(consolidado()),
+    "3 parlamentares selecionados · 147 emendas · 120 propostas únicas · " +
+      "88 municípios únicos · R$ 82,4 milhões destinados · " +
+      "R$ 61,7 milhões desembolsados pela União · 74,9% de execução",
+  );
+});
+
+test("propostas e municípios são declarados ÚNICOS, e a regra de deduplicação vai na tela", () => {
+  const itens = resumoDaSelecao(consolidado());
+  const propostas = itens.find((item) => item.chave === "propostas");
+  const municipios = itens.find((item) => item.chave === "municipios");
+  assert.equal(propostas?.rotulo, "propostas únicas");
+  assert.equal(municipios?.rotulo, "municípios únicos");
+  assert.ok(propostas?.nota?.includes("conta uma vez"));
+  assert.ok(municipios?.nota?.includes("conta uma vez"));
+});
+
+test("o valor destinado diz, na tela, que NÃO deduplica", () => {
+  const destinado = resumoDaSelecao(consolidado()).find((item) => item.chave === "destinado");
+  assert.ok(destinado?.nota?.includes("não deduplica"));
+});
+
+test("o desembolso vem explicado onde o número aparece, não em rodapé", () => {
+  const item = resumoDaSelecao(consolidado()).find((chave) => chave.chave === "desembolsado");
+  assert.equal(item?.rotulo, "desembolsado pela União");
+  assert.equal(item?.nota, EXPLICACAO_DESEMBOLSO_ATRIBUIDO);
+  // A frase precisa desfazer a leitura de "ele pagou".
+  assert.ok(/não é pagamento feito pelo parlamentar/i.test(EXPLICACAO_DESEMBOLSO_ATRIBUIDO));
+  assert.ok(/propor[çc]/i.test(EXPLICACAO_DESEMBOLSO_ATRIBUIDO));
+});
+
+test("a execução consolidada é a que o warehouse calculou, nunca uma média refeita na tela", () => {
+  // Denominadores desiguais de propósito: a média simples dos percentuais
+  // daria outro número, e a tela não pode ter como produzi-lo.
+  const dados = consolidado({
+    valor_base: "1200.00",
+    desembolso_atribuido: "380.00",
+    percentual_execucao: 380 / 1200,
+  });
+  const execucao = resumoDaSelecao(dados).find((item) => item.chave === "execucao");
+  assert.equal(execucao?.valor, "31,7%");
+  assert.ok(execucao?.nota?.includes("não a média dos percentuais"));
+});
+
+test("ausência de execução no conjunto é travessão, nunca 0%", () => {
+  const dados = consolidado({ percentual_execucao: null, desembolso_atribuido: null });
+  const itens = resumoDaSelecao(dados);
+  assert.equal(itens.find((item) => item.chave === "execucao")?.valor, "—");
+  assert.equal(itens.find((item) => item.chave === "desembolsado")?.valor, "—");
+});
+
+test("quem ficou sem registro no recorte é contado à parte, e não some", () => {
+  const dados = { ...consolidado(), slugs_sem_dados: ["quatro", "cinco"] };
+  const item = resumoDaSelecao(dados).find((chave) => chave.chave === "parlamentares");
+  assert.equal(item?.nota, "2 sem registro no recorte");
+});
+
+test("um parlamentar selecionado sai no singular", () => {
+  const dados = consolidado({ parlamentares: 1, emendas: 1, propostas: 1, municipios: 1 });
+  const frase = fraseDaSelecao(dados);
+  assert.ok(frase.startsWith("1 parlamentar selecionado · 1 emenda · 1 proposta única · 1 município único"));
+});
+
+test("moedaLonga escreve a grandeza por extenso e ausência como travessão", () => {
+  assert.equal(moedaLonga("82400000.00"), "R$ 82,4 milhões");
+  assert.equal(moedaLonga(1234), "R$ 1,2 mil");
+  assert.equal(moedaLonga(null), "—");
+  assert.equal(moedaLonga(0), "R$ 0");
 });

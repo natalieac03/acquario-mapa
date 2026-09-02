@@ -396,3 +396,73 @@ export const EXPLICACAO_DO_FUNIL: Record<EstadoDesembolso, string> = {
     "Há desembolso registrado no convênio. O valor por emenda é a parte " +
     "dela na proposta, pelo critério de rateio declarado.",
 };
+
+/**
+ * O caminho do dinheiro em três marcos: destinado → virou convênio →
+ * desembolsado.
+ *
+ * O funil responde "onde parou"; este responde "quanto sobrou a cada porta".
+ * São leituras diferentes do mesmo dado e as duas fazem falta: o funil mostra
+ * que R$ 12,4 mi nunca viraram convênio, e o caminho mostra que, depois dessa
+ * porta, restavam 85,6% do destinado — a conta que diz quanto de fato ainda
+ * podia andar.
+ *
+ * Nada é somado além de agrupar os estados do funil que a fonte já entregou:
+ * "virou convênio" é `sem_desembolso + com_desembolso`, que é a definição do
+ * campo, não uma estimativa.
+ *
+ * A fatia é sempre sobre o DESTINADO, para as três etapas terem o mesmo
+ * denominador. Sem destinado não há fatia — `null`, nunca 0%, porque 0% diria
+ * que nada andou quando o que não existe é a base de comparação.
+ */
+export type EtapaDoCaminho = {
+  chave: "destinado" | "com_convenio" | "desembolsado";
+  rotulo: string;
+  valor: number | null;
+  /** Fração do destinado; `null` quando não há destinado no recorte. */
+  fatia: number | null;
+  explicacao: string;
+};
+
+export function caminhoDoDinheiro(panorama: Panorama): EtapaDoCaminho[] {
+  const destinado = paraNumero(panorama.totais.valor_destinado);
+  const desembolsado = paraNumero(panorama.totais.valor_desembolsado_uniao);
+  const comConvenio = panorama.funil
+    .filter((item) => item.estado_desembolso !== "sem_convenio")
+    .reduce<number | null>((soma, item) => {
+      const valor = paraNumero(item.valor_destinado);
+      if (valor === null) return soma;
+      return (soma ?? 0) + valor;
+    }, null);
+
+  const fatia = (valor: number | null) =>
+    valor === null || destinado === null || destinado === 0 ? null : valor / destinado;
+
+  return [
+    {
+      chave: "destinado",
+      rotulo: "Destinado em emendas assinadas",
+      valor: destinado,
+      fatia: fatia(destinado),
+      explicacao: "Tudo que foi assinado no recorte. É o denominador das duas etapas seguintes.",
+    },
+    {
+      chave: "com_convenio",
+      rotulo: "Virou convênio",
+      valor: comConvenio,
+      fatia: fatia(comConvenio),
+      explicacao:
+        "A parte cujo convênio foi celebrado — com ou sem desembolso ainda. O que fica " +
+        "de fora aqui não é dinheiro mal pago: é dinheiro que nunca chegou a ter contrato.",
+    },
+    {
+      chave: "desembolsado",
+      rotulo: "Desembolsado pela União",
+      valor: desembolsado,
+      fatia: fatia(desembolsado),
+      explicacao:
+        "Saída do cofre federal nos convênios, rateada pela participação de cada emenda " +
+        "na proposta. Não é pagamento na ponta nem obra entregue.",
+    },
+  ];
+}

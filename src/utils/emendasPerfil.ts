@@ -311,6 +311,35 @@ export type RespostaAutoria = {
   criterios: Criterios;
 };
 
+export type TotaisConsolidados = {
+  parlamentares: number;
+  registros: number;
+  emendas: number;
+  propostas: number;
+  municipios: number;
+  municipios_com_registro: number;
+  valor_cadastrado: ValorApi;
+  valor_assinado: ValorApi;
+  valor_base: ValorApi;
+  desembolso_atribuido: ValorApi;
+  registros_rateio_estimado: number;
+  registros_sem_convenio: number;
+  registros_sem_desembolso: number;
+  primeiro_ano: number | null;
+  ultimo_ano: number | null;
+  percentual_execucao: number | null;
+};
+
+export type RespostaConsolidado = {
+  totais: TotaisConsolidados;
+  slugs_pedidos: string[];
+  slugs_com_dados: string[];
+  slugs_sem_dados: string[];
+  regra_contagem: string;
+  regra_execucao_consolidada: string;
+  criterios: Criterios;
+};
+
 export type RespostaComparacao = {
   a: ResumoParlamentar;
   b: ResumoParlamentar;
@@ -432,6 +461,137 @@ export function rotuloPeriodo(
   if (inicio !== null && fim !== null) return inicio === fim ? String(inicio) : `${inicio} a ${fim}`;
   if (inicio !== null) return `Desde ${inicio}`;
   return `Até ${fim}`;
+}
+
+/**
+ * O que "desembolso atribuído" quer dizer — para ir NA TELA, ao lado do
+ * número, e não num rodapé.
+ *
+ * Lido sem esta frase, o número parece pagamento feito PELO parlamentar. Não
+ * é: é dinheiro que a União tirou do cofre nos convênios das propostas que ele
+ * emendou, e a parte creditada a ele é proporcional à participação das emendas
+ * dele naquela proposta. Um mandato que leia "tantos milhões desembolsados"
+ * como "tantos milhões que ele pagou" cobra a coisa errada da pessoa errada.
+ */
+export const EXPLICACAO_DESEMBOLSO_ATRIBUIDO =
+  "Não é pagamento feito pelo parlamentar: é o desembolso da União nos " +
+  "convênios das propostas emendadas, atribuído na proporção da participação " +
+  "dele nas emendas assinadas de cada proposta.";
+
+/**
+ * Moeda com a ordem de grandeza por extenso ("milhões", e não "mi").
+ *
+ * O `style: "currency"` do Intl ignora `compactDisplay: "long"` e abrevia a
+ * grandeza; numa barra de resumo lida de relance, "mi" e "mil" se confundem, e
+ * a diferença entre os dois é de três casas decimais no orçamento.
+ */
+const COMPACTA_LONGA = new Intl.NumberFormat("pt-BR", {
+  notation: "compact",
+  compactDisplay: "long",
+  maximumFractionDigits: 1,
+});
+
+export function moedaLonga(valor: ValorApi | undefined): string {
+  const numero = paraNumero(valor ?? null);
+  return numero === null ? "—" : `R$ ${COMPACTA_LONGA.format(numero)}`;
+}
+
+// ---------------------------------------------------------------------------
+// Barra de resumo de uma seleção do ranking
+// ---------------------------------------------------------------------------
+
+/**
+ * Quantos parlamentares a seleção aceita. O mesmo teto do backend, escrito nos
+ * dois lados: aqui para o botão parar antes, lá para a rota não depender de o
+ * cliente ter parado.
+ */
+export const TETO_DA_SELECAO = 60;
+
+export type ItemDoResumo = {
+  chave: string;
+  rotulo: string;
+  valor: string;
+  /** O que o número quer dizer. Vai na tela junto dele, nunca num rodapé. */
+  nota?: string;
+};
+
+const INTEIRO = new Intl.NumberFormat("pt-BR");
+
+/**
+ * As sete medidas da barra, já formatadas — e cada uma rotulada pela REGRA que
+ * a produziu, porque três delas não são a soma da coluna da tabela:
+ *
+ * - `propostas` e `municipios` vêm DEDUPLICADOS do warehouse: dois autores que
+ *   emendaram a mesma proposta alcançaram uma proposta, não duas. Somar as
+ *   linhas contaria o encontro duas vezes.
+ * - `execucao` é `desembolsado / destinado` do conjunto — a razão dos totais.
+ *   A média dos percentuais individuais daria o mesmo peso a quem destinou mil
+ *   e a quem destinou dez milhões.
+ *
+ * Valor NÃO deduplica, e por isso não aparece aqui com ressalva nenhuma: cada
+ * autor tem parcela própria na proposta, e as parcelas somam.
+ *
+ * Função pura de propósito: é a conta que a tela tem mais chance de errar, e
+ * é a que a suíte prova.
+ */
+export function resumoDaSelecao(consolidado: RespostaConsolidado): ItemDoResumo[] {
+  const t = consolidado.totais;
+  return [
+    {
+      chave: "parlamentares",
+      rotulo: "parlamentares selecionados",
+      valor: INTEIRO.format(t.parlamentares),
+      nota:
+        consolidado.slugs_sem_dados.length > 0
+          ? `${INTEIRO.format(consolidado.slugs_sem_dados.length)} sem registro no recorte`
+          : undefined,
+    },
+    { chave: "emendas", rotulo: "emendas", valor: INTEIRO.format(t.emendas) },
+    {
+      chave: "propostas",
+      rotulo: "propostas únicas",
+      valor: INTEIRO.format(t.propostas),
+      nota: "proposta alcançada por mais de um deles conta uma vez",
+    },
+    {
+      chave: "municipios",
+      rotulo: "municípios únicos",
+      valor: INTEIRO.format(t.municipios),
+      nota: "município alcançado por mais de um deles conta uma vez",
+    },
+    {
+      chave: "destinado",
+      rotulo: "destinado",
+      valor: moedaLonga(t.valor_base),
+      nota: "soma das parcelas de cada um — valor não deduplica",
+    },
+    {
+      chave: "desembolsado",
+      rotulo: "desembolsado pela União",
+      valor: moedaLonga(t.desembolso_atribuido),
+      nota: EXPLICACAO_DESEMBOLSO_ATRIBUIDO,
+    },
+    {
+      chave: "execucao",
+      rotulo: "execução consolidada",
+      valor: percentualPerfil(t.percentual_execucao),
+      nota: "desembolsado ÷ destinado do conjunto, não a média dos percentuais",
+    },
+  ];
+}
+
+/** A mesma leitura em uma linha, para quem ouve a tela em vez de vê-la. */
+export function fraseDaSelecao(consolidado: RespostaConsolidado): string {
+  const t = consolidado.totais;
+  return [
+    `${INTEIRO.format(t.parlamentares)} ${t.parlamentares === 1 ? "parlamentar selecionado" : "parlamentares selecionados"}`,
+    `${INTEIRO.format(t.emendas)} ${t.emendas === 1 ? "emenda" : "emendas"}`,
+    `${INTEIRO.format(t.propostas)} ${t.propostas === 1 ? "proposta única" : "propostas únicas"}`,
+    `${INTEIRO.format(t.municipios)} ${t.municipios === 1 ? "município único" : "municípios únicos"}`,
+    `${moedaLonga(t.valor_base)} destinados`,
+    `${moedaLonga(t.desembolso_atribuido)} desembolsados pela União`,
+    `${percentualPerfil(t.percentual_execucao)} de execução`,
+  ].join(" · ");
 }
 
 type Comparado = "acima" | "abaixo" | "na" | null;

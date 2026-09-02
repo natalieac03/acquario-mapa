@@ -1,9 +1,16 @@
-import { CANDIDATA } from "../config/campanha.ts";
+import { CAMPANHA, FLEXAO } from "../config/campanha.ts";
 import {
   BadgeDollarSign,
   BarChart3,
+  Briefcase,
+  Check,
+  Compass,
   GitCompareArrows,
   LayoutDashboard,
+  ListPlus,
+  Map as MapIcon,
+  Maximize2,
+  Minimize2,
   PanelRightOpen,
   ScanLine,
   Scale,
@@ -16,9 +23,23 @@ import {
   Landmark,
   CloudLightning,
 } from "lucide-react";
-import { useEffect, useMemo, useRef, useState } from "react";
+// `KeyboardEvent` do React sai com alias: o nome sem alias sombreia o tipo
+// global do DOM, que o handler de Escape do modo expandido usa.
+import {
+  type KeyboardEvent as EventoDeTeclado,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+} from "react";
 import { useTerritorialWorkspace } from "../hooks/useTerritorialWorkspace";
 import { assinarAbrirAba } from "../utils/uiBus";
+import { useGrupoDoPainel } from "../hooks/useGrupoDoPainel";
+import {
+  ABAS_POR_GRUPO,
+  type GrupoDoPainel,
+  grupoDaAba,
+} from "../utils/painelGrupos";
 import { formatAnalysisMetricValue } from "../utils/analysis";
 import { REGISTRATION_METRICS } from "../utils/registrations";
 import { SPECTRUM_METRICS } from "../utils/spectrum";
@@ -231,26 +252,63 @@ type SidebarTabDefinition = {
   icon: typeof LayoutDashboard;
 };
 
-// Fileiras de quatro com hierarquia: as duas primeiras concentram as abas
-// de análise (o dia a dia da leitura territorial), as seguintes as de
-// operação e utilitário — o CSS trata da terceira fileira em diante como
-// secundária via nth-child(n + 9), então a ordem aqui É a hierarquia.
-// Com Desastres são treze abas: Locais abre a terceira fileira e Comparar
-// fica sozinha na quarta.
-const tabs: SidebarTabDefinition[] = [
+/*
+  Definição de CADA aba: rótulo e ícone. A ORDEM e o pertencimento a grupo não
+  moram aqui — moram em `utils/painelGrupos.ts`, que é módulo puro e por isso
+  testável. Aqui fica só o que é interface.
+
+  `overview` e `history` continuam na lista por terem rótulo e ícone, mas não
+  entram em grupo nenhum: Resumo é o cartão do município clicado (contexto,
+  não seção) e fica sempre visível acima dos dois grupos; Histórico nunca teve
+  botão no painel e segue entrando pela gaveta de áreas.
+*/
+const DEFINICOES_DE_ABA: SidebarTabDefinition[] = [
   { id: "overview", label: "Resumo", icon: LayoutDashboard },
   { id: "analysis", label: "Análise", icon: BarChart3 },
   { id: "elections", label: "Eleições", icon: Vote },
-  { id: "candidate", label: CANDIDATA.rotuloAba, icon: TrendingUp },
   { id: "emendas", label: "Emendas", icon: Landmark },
   { id: "desastres", label: "Desastres", icon: CloudLightning },
   { id: "spectrum", label: "Espectro", icon: Scale },
-  { id: "registrations", label: "Cadastros", icon: UsersRound },
   { id: "polling", label: "Locais", icon: School },
-  { id: "ads", label: "Anúncios", icon: BadgeDollarSign },
+  // O rótulo é o PAPEL, flexionado pelo gênero do conf — não o sobrenome. Um
+  // sobrenome só diz quem é para quem já sabe, e obrigava cada instalação a
+  // acertar o rótulo à mão para a aba fazer sentido.
+  { id: "candidate", label: CAMPANHA.rotuloCandidatura, icon: TrendingUp },
+  { id: "registrations", label: "Cadastros", icon: UsersRound },
   { id: "social", label: "Redes", icon: Share2 },
+  { id: "ads", label: "Anúncios", icon: BadgeDollarSign },
   { id: "selection", label: "Seleção", icon: ScanLine },
   { id: "compare", label: "Comparar", icon: GitCompareArrows },
+  { id: "oportunidades", label: "Oportunidades", icon: Compass },
+  // Mesma tela de Emendas, com o recorte da candidatura fixado. O rótulo curto
+  // sai do conf; o título por extenso, também.
+  { id: "emendasCandidato", label: `Emendas ${FLEXAO.dela}`, icon: Landmark },
+  { id: "history", label: "Histórico", icon: PanelRightOpen },
+];
+
+const DEFINICAO_POR_ABA = new Map(
+  DEFINICOES_DE_ABA.map((definicao) => [definicao.id, definicao]),
+);
+
+/** Os dois grupos, com o rótulo e o ícone que cada botão grande leva. */
+const GRUPOS_DO_PAINEL: {
+  id: GrupoDoPainel;
+  rotulo: string;
+  descricao: string;
+  icone: typeof LayoutDashboard;
+}[] = [
+  {
+    id: "dados",
+    rotulo: "Dados",
+    descricao: "território e população",
+    icone: MapIcon,
+  },
+  {
+    id: "campanha",
+    rotulo: "Campanha",
+    descricao: "ferramentas da equipe",
+    icone: Briefcase,
+  },
 ];
 
 // A aba "history" não tem botão na fileira do painel: ela é aberta pelo menu
@@ -268,6 +326,7 @@ const TABS_COM_CAMADA: ReadonlySet<SidebarTab> = new Set([
   "analysis",
   "oportunidades",
   "emendas",
+  "emendasCandidato",
   "desastres",
   "elections",
   "registrations",
@@ -383,6 +442,13 @@ export function MunicipalityPanel({
   onSelectMunicipality,
 }: MunicipalityPanelProps) {
   const [activeTab, setActiveTab] = useState<SidebarTab>("overview");
+  /*
+    O grupo sobrevive ao fechamento do painel (localStorage), a aba não. São
+    escolhas de natureza diferente: o grupo é o CONTEXTO de trabalho — quem
+    está operando a campanha volta para a campanha —, e a aba é a pergunta do
+    momento, que muda a cada município clicado.
+  */
+  const { grupo, trocarGrupo } = useGrupoDoPainel();
   const [mobileOpen, setMobileOpen] = useState(false);
   // Histórico do TSE não gerado: a aba segue acessível, mas não pede a camada
   // de eleições ao mapa.
@@ -460,7 +526,9 @@ export function MunicipalityPanel({
       };
     }
 
-    if (activeTab === "emendas") {
+    // As duas abas de emendas leem a MESMA barra de contexto: é o mesmo
+    // controller e o mesmo município, só com outro recorte em vigor.
+    if (activeTab === "emendas" || activeTab === "emendasCandidato") {
       // O registro sabe mais que o item pintado: Três Palmeiras tem R$ 0
       // municipais e R$ 716 mil supramunicipais — mostrar só o zero (ou
       // "sem emendas") esconderia a metade que importa.
@@ -694,17 +762,81 @@ export function MunicipalityPanel({
   // Pedidos do menu "três linhas" chegam por aqui. openTabRef evita reassinar
   // o bus a cada render (openTab é recriada sempre).
   const openTabRef = useRef<(tab: SidebarTab) => void>(() => {});
-  useEffect(() => assinarAbrirAba((aba) => openTabRef.current(aba)), []);
+  useEffect(
+    () =>
+      assinarAbrirAba((aba, modo) => {
+        openTabRef.current(aba);
+        // Só a gaveta pede página inteira. Clique no mapa NÃO expande — ver o
+        // porquê em `ModoDeAbertura`, no uiBus.
+        if (modo.expandir) setExpandido(true);
+      }),
+    [],
+  );
+
+  /*
+    Página inteira, e não os 360–440px da coluna.
+
+    Reaproveita a moldura das janelas do ☰ (`.stats-window`: fixed, inset 0,
+    role="dialog", Escape para sair) em vez de montar uma janela nova. Fazer o
+    contrário — extrair Histórico e Desastres para componentes de janela no App
+    — exigiria levar junto o dataset territorial de 1,4 MB e o controller que
+    PINTA o mapa, os dois nascidos aqui dentro. Seria duplicar a fiação para
+    obter a mesma tela.
+
+    Expandir é reversível de propósito: a aba de Desastres existe para comandar
+    a camada do mapa, e em página inteira o mapa fica atrás. Quem quer os dois
+    ao mesmo tempo recolhe e continua com o painel ancorado.
+  */
+  const [expandido, setExpandido] = useState(false);
+  useEffect(() => {
+    if (!expandido) return;
+    const aoTeclar = (evento: KeyboardEvent) => {
+      if (evento.key === "Escape") setExpandido(false);
+    };
+    document.addEventListener("keydown", aoTeclar);
+    return () => document.removeEventListener("keydown", aoTeclar);
+  }, [expandido]);
 
   const openTab = (tab: SidebarTab) => {
+    /*
+      A grade tem de mostrar a aba que acabou de abrir. Sem isto, um clique no
+      mapa que pede "emendas" com o grupo Campanha em vigor trocaria o conteúdo
+      do painel e deixaria a grade exibindo outro grupo — aba ativa invisível,
+      que é como uma tela parece quebrada sem estar.
+    */
+    const grupoDoDestino = grupoDaAba(tab);
+    if (grupoDoDestino !== null && grupoDoDestino !== grupo) {
+      trocarGrupo(grupoDoDestino);
+    }
+
     if (tab === "analysis") onMapLayerChange("analysis");
     if (tab === "elections" && !electionsPendente) onMapLayerChange("election");
     if (tab === "registrations") onMapLayerChange("registration");
     if (tab === "spectrum") onMapLayerChange("spectrum");
-    if (tab === "emendas") onMapLayerChange("emendas");
     if (tab === "desastres") onMapLayerChange("desastres");
     if (tab === "oportunidades") onMapLayerChange("oportunidades");
     if (tab === "polling") onMapLayerChange("polling");
+
+    /*
+      As DUAS abas de emendas dividem um controller só — é o que impede o mapa
+      e as duas telas de divergirem. O que a aba escolhe é o RECORTE:
+      "Emendas" (Dados) é o panorama do estado e "Emendas <flexão>" (Campanha)
+      é o recorte da candidatura, que já existia como guia dentro da mesma aba.
+
+      Entrar na aba de Dados só desfaz o recorte pessoal — um recorte por
+      partido ou por parlamentar escolhido ali continua de pé, porque foi
+      escolha de quem estava lendo.
+    */
+    if (tab === "emendas") {
+      onMapLayerChange("emendas");
+      if (emendasController.state.modo === "candidatura") {
+        emendasController.setModo("geral");
+      }
+    }
+    if (tab === "emendasCandidato") {
+      onMapLayerChange("emendas");
+      emendasController.setModo("candidatura");
+    }
     // Com a trajetória pendente, o MunicipalityLayer rebaixa o pedido para a
     // camada padrão. Eleições com histórico pendente conta como aba sem camada.
     const destinoTemCamada =
@@ -764,6 +896,9 @@ export function MunicipalityPanel({
   };
 
   const handleClose = () => {
+    // Fechar sai da página inteira junto: um painel que continuasse expandido
+    // depois de fechado reapareceria cobrindo o mapa no próximo clique.
+    setExpandido(false);
     if (window.matchMedia("(max-width: 760px)").matches) {
       setMobileOpen(false);
       return;
@@ -774,9 +909,46 @@ export function MunicipalityPanel({
   };
 
   const handleReset = () => {
+    setExpandido(false);
     setActiveTab("overview");
     setMobileOpen(false);
     onReset();
+  };
+
+  /* As abas visíveis são as do grupo em vigor, na ordem declarada em
+     `painelGrupos.ts`. Aba sem definição de interface é ignorada em silêncio
+     — o teste de invariante é que cobre esse caso, não a renderização. */
+  const abasDoGrupo = useMemo(
+    () =>
+      ABAS_POR_GRUPO[grupo]
+        .map((id) => DEFINICAO_POR_ABA.get(id))
+        .filter((definicao): definicao is SidebarTabDefinition => definicao !== undefined),
+    [grupo],
+  );
+
+  /* Roving tabindex do tablist de grupos: setas trocam e levam o foco junto,
+     Home e End vão às pontas. Sem isto o par de botões seria dois pontos de
+     parada do Tab e nenhuma navegação por seta — o que um tablist promete. */
+  const botoesDeGrupo = useRef<Array<HTMLButtonElement | null>>([]);
+  const aoTeclarNosGrupos = (
+    evento: EventoDeTeclado<HTMLButtonElement>,
+    indice: number,
+  ) => {
+    const destinos: Record<string, number> = {
+      ArrowRight: indice + 1,
+      ArrowDown: indice + 1,
+      ArrowLeft: indice - 1,
+      ArrowUp: indice - 1,
+      Home: 0,
+      End: GRUPOS_DO_PAINEL.length - 1,
+    };
+    const bruto = destinos[evento.key];
+    if (bruto === undefined) return;
+    evento.preventDefault();
+    const total = GRUPOS_DO_PAINEL.length;
+    const proximo = ((bruto % total) + total) % total;
+    trocarGrupo(GRUPOS_DO_PAINEL[proximo].id);
+    botoesDeGrupo.current[proximo]?.focus();
   };
 
   // Badge de contagem por aba, compartilhado com o menu hambúrguer.
@@ -800,54 +972,218 @@ export function MunicipalityPanel({
           "municipality-panel",
           selected ? "municipality-panel--open" : "",
           mobileOpen ? "municipality-panel--mobile-open" : "",
+          expandido ? "municipality-panel--expandido" : "",
         ]
           .filter(Boolean)
           .join(" ")}
         aria-label="Painel territorial"
+        {...(expandido ? { role: "dialog" as const } : {})}
       >
         <div className="sidebar-toolbar">
-          <div className="sidebar-tabs" role="tablist" aria-label="Painel lateral">
-            {tabs.map((tab) => {
-              const Icon = tab.icon;
-              const count = tabBadgeCount(tab.id);
+          <div className="sidebar-navegacao">
+            {/*
+              Resumo fica FORA dos dois grupos, e por isso não é `role="tab"`:
+              não pertence a tablist nenhuma. É o cartão do município clicado —
+              contexto do painel inteiro, não uma seção que compita com as
+              outras. `aria-current` é o que descreve isso sem mentir a
+              estrutura.
+            */}
+            <button
+              type="button"
+              className={`sidebar-resumo${activeTab === "overview" ? " is-active" : ""}`}
+              aria-current={activeTab === "overview" ? true : undefined}
+              aria-controls="sidebar-overview-panel"
+              onClick={() => openTab("overview")}
+            >
+              <LayoutDashboard size={15} aria-hidden />
+              <span>{DEFINICAO_POR_ABA.get("overview")?.label}</span>
+              <small>
+                {selected ? selected.name : "nenhum município selecionado"}
+              </small>
+            </button>
 
-              return (
-                <button
-                  id={`sidebar-${tab.id}-tab`}
-                  className={activeTab === tab.id ? "sidebar-tab--active" : ""}
-                  key={tab.id}
-                  type="button"
-                  role="tab"
-                  aria-selected={activeTab === tab.id}
-                  aria-controls={`sidebar-${tab.id}-panel`}
-                  title={
-                    tab.id === "elections" && electionsPendente
-                      ? "Histórico do TSE ainda não gerado — rode bash gerar_dados.sh"
-                    : tab.id === "candidate" && candidatePendente
-                      ? "Trajetória da candidata ainda não gerada — rode bash gerar_dados.sh"
-                      : undefined
-                  }
-                  onClick={() => openTab(tab.id)}
-                >
-                  <Icon size={15} />
-                  <span>{tab.label}</span>
-                  {count > 0 && <small>{count}</small>}
-                </button>
-              );
-            })}
+            {/*
+              Os dois grupos são um tablist de verdade: cada botão comanda a
+              GRADE abaixo, que é o tabpanel dele. Setas, Home e End navegam;
+              tabindex roving deixa o Tab entrar no grupo ativo e sair, em vez
+              de parar duas vezes.
+            */}
+            <div className="sidebar-grupos" role="tablist" aria-label="Áreas do painel">
+              {GRUPOS_DO_PAINEL.map((definicao, indice) => {
+                const Icone = definicao.icone;
+                const ativo = grupo === definicao.id;
+                /*
+                  Trocar de grupo troca a GRADE, não o conteúdo — o conteúdo é
+                  do inner tablist, e derrubá-lo a cada troca de grupo faria um
+                  clique exploratório apagar a leitura em curso (e repintar o
+                  mapa junto). O preço é uma grade sem nenhuma aba marcada; o
+                  ponto no outro botão paga esse preço dizendo onde a aba
+                  aberta está, em vez de deixar a tela parecer sem estado.
+                */
+                const guardaAAbaAberta = !ativo && grupoDaAba(activeTab) === definicao.id;
+                return (
+                  <button
+                    key={definicao.id}
+                    ref={(elemento) => {
+                      botoesDeGrupo.current[indice] = elemento;
+                    }}
+                    id={`grupo-${definicao.id}-aba`}
+                    type="button"
+                    role="tab"
+                    aria-selected={ativo}
+                    aria-controls="sidebar-grupo-painel"
+                    tabIndex={ativo ? 0 : -1}
+                    className={[
+                      "sidebar-grupo",
+                      ativo ? "is-active" : "",
+                      guardaAAbaAberta ? "is-com-aba-aberta" : "",
+                    ]
+                      .filter(Boolean)
+                      .join(" ")}
+                    onClick={() => trocarGrupo(definicao.id)}
+                    onKeyDown={(evento) => aoTeclarNosGrupos(evento, indice)}
+                  >
+                    <Icone size={17} aria-hidden />
+                    <span className="sidebar-grupo__rotulo">{definicao.rotulo}</span>
+                    <small className="sidebar-grupo__descricao">{definicao.descricao}</small>
+                    {guardaAAbaAberta && (
+                      <span className="sr-only">
+                        {` — a aba aberta (${DEFINICAO_POR_ABA.get(activeTab)?.label ?? ""}) está aqui`}
+                      </span>
+                    )}
+                  </button>
+                );
+              })}
+            </div>
 
+            {/*
+              A chave por grupo remonta o bloco a cada troca, que é o que faz a
+              animação de entrada rodar. Sem movimento (prefers-reduced-motion)
+              o CSS zera a animação e a troca fica instantânea — remontar não
+              custa nada aqui, são no máximo oito botões.
+            */}
+            <div
+              key={grupo}
+              id="sidebar-grupo-painel"
+              role="tabpanel"
+              aria-labelledby={`grupo-${grupo}-aba`}
+              className="sidebar-grupo-painel"
+            >
+              <div
+                className="sidebar-tabs"
+                role="tablist"
+                aria-label={`Abas de ${GRUPOS_DO_PAINEL.find((item) => item.id === grupo)?.rotulo}`}
+              >
+                {abasDoGrupo.map((tab) => {
+                  const Icon = tab.icon;
+                  const count = tabBadgeCount(tab.id);
+
+                  return (
+                    <button
+                      id={`sidebar-${tab.id}-tab`}
+                      className={activeTab === tab.id ? "sidebar-tab--active" : ""}
+                      key={tab.id}
+                      type="button"
+                      role="tab"
+                      aria-selected={activeTab === tab.id}
+                      aria-controls={`sidebar-${tab.id}-panel`}
+                      title={
+                        tab.id === "elections" && electionsPendente
+                          ? "Histórico do TSE ainda não gerado — rode bash gerar_dados.sh"
+                        : tab.id === "candidate" && candidatePendente
+                          ? `Trajetória ${CAMPANHA.daCandidatura} ainda não gerada — rode bash gerar_dados.sh`
+                        : tab.id === "emendasCandidato"
+                          ? `Emendas ${CAMPANHA.daCandidatura}: a mesma tela de Emendas, com o recorte pessoal fixado`
+                          : undefined
+                      }
+                      onClick={() => openTab(tab.id)}
+                    >
+                      <Icon size={15} />
+                      <span>{tab.label}</span>
+                      {count > 0 && <small>{count}</small>}
+                    </button>
+                  );
+                })}
+              </div>
+
+              {/*
+                A ponte entre os dois grupos: o município que se está lendo nos
+                dados públicos vira prioridade estratégica da campanha sem
+                copiar código nem inventar lista — é o MESMO
+                `onSelectionToggleId` da aba Seleção, então não há como as duas
+                divergirem. Só aparece no grupo Dados, e só com município
+                escolhido: é o recorte territorial que se está mandando.
+              */}
+              {grupo === "dados" && selectedId !== null && (
+                <div className="sidebar-ponte" role="status" aria-live="polite">
+                  {isInSelection ? (
+                    <>
+                      <span className="sidebar-ponte__feito">
+                        <Check size={14} aria-hidden />
+                        Na seleção da campanha
+                      </span>
+                      <button
+                        type="button"
+                        className="sidebar-ponte__ir"
+                        onClick={() => openTab("selection")}
+                      >
+                        Ver seleção
+                      </button>
+                    </>
+                  ) : (
+                    <button
+                      type="button"
+                      className="sidebar-ponte__adicionar"
+                      disabled={selectionFull}
+                      title={
+                        selectionFull
+                          ? `A seleção já está com ${MAX_TERRITORIAL_SELECTION} municípios`
+                          : undefined
+                      }
+                      onClick={() => onSelectionToggleId(selectedId)}
+                    >
+                      <ListPlus size={14} aria-hidden />
+                      Adicionar à seleção
+                    </button>
+                  )}
+                </div>
+              )}
+            </div>
           </div>
 
-          {(selected || activeTab !== "overview" || mobileOpen) && (
+          {/*
+            Expandir e fechar ficam EMPILHADOS numa coluna de 32px, não lado a
+            lado. Lado a lado, o botão novo tirava 39px da fileira de abas —
+            com 13 abas em cinco colunas isso é ~8px por botão, e no painel de
+            360px seis rótulos passavam a truncar. Empilhados, a fileira fica
+            com a mesma largura de antes do botão existir.
+
+            O par não vai para dentro de um menu porque, em página inteira,
+            recolher é a única saída de volta ao mapa que não fecha o painel.
+          */}
+          <div className="sidebar-acoes">
             <button
-              className="panel-close"
+              className="panel-expand"
               type="button"
-              onClick={handleClose}
-              aria-label="Fechar painel lateral"
+              onClick={() => setExpandido((atual) => !atual)}
+              aria-pressed={expandido}
+              title={expandido ? "Voltar ao painel lateral" : "Abrir em página inteira"}
+              aria-label={expandido ? "Voltar ao painel lateral" : "Abrir em página inteira"}
             >
-              <X size={18} />
+              {expandido ? <Minimize2 size={15} /> : <Maximize2 size={15} />}
             </button>
-          )}
+
+            {(selected || activeTab !== "overview" || mobileOpen) && (
+              <button
+                className="panel-close"
+                type="button"
+                onClick={handleClose}
+                aria-label="Fechar painel lateral"
+              >
+                <X size={15} />
+              </button>
+            )}
+          </div>
         </div>
 
         {activeTab === "overview" && (
@@ -986,11 +1322,19 @@ export function MunicipalityPanel({
           />
         )}
 
-        {activeTab === "emendas" && (
+        {/*
+          As duas abas de emendas são A MESMA tela, com o mesmo controller: o
+          que muda é `recorteFixo`, que tranca o seletor de recorte na guia da
+          candidatura. Duplicar o componente para "a versão pessoal" criaria
+          dois lugares para o mesmo bug e dois estados para divergirem — e o
+          recorte da candidatura já existia dentro desta aba.
+        */}
+        {(activeTab === "emendas" || activeTab === "emendasCandidato") && (
           <EmendasTab
             controller={emendasController}
             municipioNome={selected?.name ?? null}
             onSelectMunicipality={(id) => onSelectMunicipality(id, "workspace")}
+            recorteFixo={activeTab === "emendasCandidato"}
           />
         )}
 

@@ -44,6 +44,32 @@ export function flexionar(feminino: string, masculino: string): string {
 }
 
 /**
+ * Iniciais do nome, para a marca circular da aba da candidatura.
+ *
+ * Primeira letra do primeiro nome e primeira do último — "AB" para um nome de
+ * dois ou mais termos, uma letra só para um termo. Partículas ("de", "da",
+ * "dos") ficam de fora: elas não são nome, e uma inicial "D" não identifica
+ * ninguém.
+ *
+ * Existe porque NÃO HÁ foto de candidatura no repositório e o `campanha.conf`
+ * não tem campo para uma. Iniciais não fingem ser retrato: são o nome, escrito
+ * curto. Quando a foto virar campo do conf, esta função vira o retrocesso —
+ * o que se mostra enquanto o arquivo não chegou.
+ */
+const PARTICULAS = new Set(["de", "da", "do", "das", "dos", "e", "di", "del", "der"]);
+
+export function iniciaisDoNome(nome: string): string {
+  const partes = nome
+    .trim()
+    .split(/\s+/)
+    .filter((parte) => parte.length > 0 && !PARTICULAS.has(parte.toLowerCase()));
+  if (partes.length === 0) return "";
+  const primeira = partes[0].charAt(0);
+  const ultima = partes.length > 1 ? partes[partes.length - 1].charAt(0) : "";
+  return `${primeira}${ultima}`.toUpperCase();
+}
+
+/**
  * O bloco de identidade pronto para consumo direto em JSX.
  *
  * Tudo aqui é string já montada: quem consome não concatena, não decide
@@ -69,6 +95,20 @@ export const CAMPANHA = {
   aCandidata: FLEXAO.aCandidata,
   /** "candidata" / "candidato" — sem artigo, para composições. */
   candidataSemArtigo: flexionar("candidata", "candidato"),
+  /**
+   * "Candidata" / "Candidato" — rótulo de aba e de cabeçalho.
+   *
+   * Substitui o sobrenome que a aba usava (`rotuloAba`): sobrenome só diz
+   * quem é para quem já sabe, e obrigava a instalação nova a acertar o rótulo
+   * no conf para a aba fazer sentido. O papel na tela é sempre o mesmo — é a
+   * pessoa da candidatura —, então o rótulo sai do gênero configurado e
+   * ninguém precisa escrevê-lo.
+   */
+  rotuloCandidatura: flexionar("Candidata", "Candidato"),
+  /** "da candidata" / "do candidato" — para rótulo composto por extenso. */
+  daCandidatura: flexionar("da candidata", "do candidato"),
+  /** Iniciais do nome completo, para a marca circular. */
+  iniciais: iniciaisDoNome(CANDIDATA.nomeCompleto),
 
   // --- Estado, repetido aqui só para o import ser um só ---------------------
   estado: ESTADO.nome,
