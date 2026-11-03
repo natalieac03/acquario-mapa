@@ -311,3 +311,17 @@ def test_busca_do_warehouse_trata_porcento_como_texto(termo, warehouse_path):
         ibge_code=None, ano=None, situacao=None, q=termo, offset=0, limit=10
     )
     assert propostas["total"] == 0
+
+
+def test_caminho_configurado_inexistente_cai_no_banco_padrao(tmp_path, monkeypatch):
+    from app import config
+    from app.config import Settings
+
+    banco = tmp_path / "emendas" / "acquario.duckdb"
+    banco.parent.mkdir()
+    banco.write_bytes(b"")
+    monkeypatch.setitem(config.BANCO_PADRAO, "transferegov_duckdb_path", banco)
+    antigo = Settings(transferegov_duckdb_path=tmp_path / "caminho-antigo.duckdb")
+    existente = Settings(transferegov_duckdb_path=tmp_path)
+    assert antigo.transferegov_duckdb_path == banco
+    assert existente.transferegov_duckdb_path == tmp_path

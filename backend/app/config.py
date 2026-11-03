@@ -1,9 +1,9 @@
 """Configuração da API (pydantic-settings) e travas de produção.
 
 O pydantic-settings só lê variável que o modelo declara: campo novo do .env precisa existir aqui
-(TRANSFEREGOV_* inclusive). Sem TRANSFEREGOV_DUCKDB_PATH ou DESASTRES_DUCKDB_PATH, os bancos são
-procurados em backend/data/warehouse/{emendas,desastres}/. AUTH_REQUIRED e PUBLIC_DEMO têm par
-VITE_* no frontend, com o mesmo valor. Padrão: SEM login (AUTH_REQUIRED=false,
+(TRANSFEREGOV_* inclusive). Sem TRANSFEREGOV_DUCKDB_PATH ou DESASTRES_DUCKDB_PATH, ou com caminho
+que não existe, vale o banco em backend/data/warehouse/{emendas,desastres}/. AUTH_REQUIRED e
+PUBLIC_DEMO têm par VITE_* no frontend, com o mesmo valor. Padrão: SEM login (AUTH_REQUIRED=false,
 ALLOW_OPEN_INSTANCE=true), toda requisição vale como demonstracao@local, "coordinator"; para voltar
 a exigir login, defina AUTH_REQUIRED=true (e VITE_AUTH_REQUIRED=true). ALLOW_OPEN_INSTANCE=false
 recusa produção aberta. PUBLIC_DEMO é vitrine sem usuário (allowlist em public_demo.py) e não
@@ -87,10 +87,12 @@ class Settings(BaseSettings):
     @field_validator("transferegov_duckdb_path", "desastres_duckdb_path", mode="before")
     @classmethod
     def banco_padrao_se_ausente(cls, value: object, info: ValidationInfo) -> object:
-        if value not in (None, ""):
-            return value
         padrao = BANCO_PADRAO[info.field_name or ""]
-        return padrao if padrao.is_file() else None
+        if value not in (None, "") and Path(str(value)).exists():
+            return value
+        if padrao.is_file():
+            return padrao
+        return value or None
 
     @field_validator("cookie_domain", mode="before")
     @classmethod

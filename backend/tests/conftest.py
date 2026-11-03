@@ -33,6 +33,16 @@ ADMIN_PASSWORD = "Senha-Forte-2026!"
 
 
 @pytest.fixture(autouse=True)
+def sem_bancos_locais(tmp_path_factory, monkeypatch):
+    """Os bancos DuckDB da máquina não entram nos testes: cada um aponta o seu."""
+    from app import config
+
+    vazio = tmp_path_factory.mktemp("sem-bancos")
+    for campo in list(config.BANCO_PADRAO):
+        monkeypatch.setitem(config.BANCO_PADRAO, campo, vazio / f"{campo}.duckdb")
+
+
+@pytest.fixture(autouse=True)
 def reset_database():
     Base.metadata.drop_all(engine)
     Base.metadata.create_all(engine)
