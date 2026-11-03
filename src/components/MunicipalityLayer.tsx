@@ -28,6 +28,7 @@ import {
   useSelecao,
 } from "./mapa/contextos";
 import { municipalitySearchOptions, validMunicipalityIds } from "./mapa/dadosTerritoriais";
+import { useMisturaDoMapa } from "./mapa/useMisturaDoMapa";
 import { clampZoomKeepingFocus, getFeatureBounds, getMapPadding } from "./mapa/geometria";
 import { PollingBubbles, RegistrationClusters } from "./mapa/Marcadores";
 import { ProvedoresDoMapa } from "./mapa/Provedores";
@@ -86,6 +87,7 @@ function useEnquadramentoDaCandidata() {
 }
 
 function ConteudoDoMapa() {
+  useMisturaDoMapa(useMap());
   const { camada: activeLayer } = useAnalise();
   const { registrationAnalysis, registrationModel } = useCadastros();
   const { polling, pollingModel } = useLocais();

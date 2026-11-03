@@ -4,7 +4,7 @@
  * o export em PNG. Funções puras sobre a API do Maps.
  *
  * - Centralizar é na área visível, não no meio do elemento (que fica sob o
- *   painel de ~420px à direita): desloca metade da diferença entre as margens,
+ *   painel, medido na tela): desloca metade da diferença entre as margens,
  *   em pixels do zoom atual, o mesmo cálculo de clampZoomKeepingFocus.
  * - Ao limitar o zoom, o offset do fitBounds para padding assimétrico some:
  *   recentraliza com panTo e panBy, movendo o mapa no sentido oposto ao da área
@@ -31,10 +31,18 @@ export function getFeatureBounds(feature: google.maps.Data.Feature) {
   return bounds;
 }
 
+function margemDoPainel() {
+  const painel = document.querySelector<HTMLElement>('aside[aria-label="Painel territorial"]');
+  const caixa = painel?.getBoundingClientRect();
+  if (!caixa || caixa.width === 0) return 48;
+  return Math.max(48, window.innerWidth - caixa.left + 24);
+}
+
 export function getMapPadding() {
+  const largo = window.innerWidth >= 760;
   return {
-    top: window.innerWidth >= 760 ? 96 : 126,
-    right: window.innerWidth >= 760 ? 420 : 24,
+    top: largo ? 96 : 126,
+    right: largo ? margemDoPainel() : 24,
     bottom: 48,
     left: 48,
   };

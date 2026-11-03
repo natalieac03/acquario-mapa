@@ -6243,3 +6243,13 @@ select:focus-visible {
     padding: 11px;
   }
 }
+
+/* Mapa base em cinza e municípios misturados por multiplicação (useMisturaDoMapa):
+   a cor da camada vira filtro e as linhas e nomes do mapa ficam visíveis por cima. */
+.mapa-camada-base {
+  filter: grayscale(1) contrast(1.08) brightness(1.04);
+}
+
+.mapa-camada-dados {
+  mix-blend-mode: multiply;
+}
