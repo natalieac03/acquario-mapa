@@ -1,7 +1,10 @@
+/**
+ * Configuração do Vite (https://vite.dev/config/): servidor de desenvolvimento
+ * aberto na rede local e /api encaminhado ao backend FastAPI na porta 8000.
+ */
 import { defineConfig } from "vite";
 import react from "@vitejs/plugin-react";
 
-// https://vite.dev/config/
 export default defineConfig({
   server: {
     host: "0.0.0.0",

@@ -1,3 +1,8 @@
+/**
+ * Área de trabalho municipal: histórico de visitas, comparação e saneamento do que
+ * volta do armazenamento. Ids fora do conjunto válido e entradas malformadas são
+ * descartados; histórico e comparação têm teto (MAX_HISTORY_ITEMS, MAX_COMPARISON_ITEMS).
+ */
 import type {
   MunicipalityHistoryEntry,
   MunicipalitySelectionEvent,

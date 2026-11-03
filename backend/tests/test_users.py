@@ -1,3 +1,5 @@
+"""Administração de usuários pela API (só admin)."""
+
 from __future__ import annotations
 
 from conftest import login_admin

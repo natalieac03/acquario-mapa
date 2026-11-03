@@ -1,16 +1,17 @@
 /**
- * Gerador de EXEMPLOS dos arquivos de exportação, para inspeção humana.
- *
- * Roda com:
- *   node --experimental-strip-types scripts/dev/gerar-exemplos-export.ts
- *
- * Os dados são SINTÉTICOS e inline — não lê `src/data`, que nesta instalação
- * ainda é placeholder. Depois de escrever os arquivos, relê o .xlsx com o
- * próprio exceljs e confere célula a célula (ausência vazia, formato, painel
- * congelado, autofiltro); do PDF, confere a contagem de páginas. A extração de
- * texto acentuado fica por conta do `pdftotext`, chamado por fora.
- *
- * Não faz parte do `npm test` de propósito: escreve arquivos em disco.
+ * Gerador de EXEMPLOS dos arquivos de exportação, para inspeção humana:
+ * `node --experimental-strip-types scripts/dev/gerar-exemplos-export.ts [pasta]`
+ * (a pasta de saída vem no argumento). Fora do `npm test` de
+ * propósito: escreve em disco. Dados SINTÉTICOS e inline (não lê `src/data`):
+ * municípios reais de Goiás com números inventados — confere-se acentuação e
+ * formato, não apuração. Os perfis passam pelo MOTOR real (buildAnalysisModel),
+ * provando também o caminho dos painéis do mapa; o snapshot territorial faz o
+ * PDF do pleito cruzar TODOS os indicadores com dado — o que estava selecionado
+ * na tela só define o destaque. Algumas cidades entram sem denominador ou sem
+ * alfabetização apurada: têm de sair como célula vazia/travessão ou fora do
+ * quintil, nunca como 0. Depois relê o .xlsx com o exceljs e confere célula a
+ * célula (ausência vazia, formato, painel congelado, autofiltro) e conta as
+ * páginas do PDF; o texto acentuado fica para o `pdftotext`, por fora.
  */
 
 import { mkdir, writeFile } from "node:fs/promises";
@@ -19,30 +20,28 @@ import type {
   CandidateDataset,
   CandidateMunicipio,
   StatsIndicatorSource,
-} from "../../src/types/candidate.ts";
+} from "../../src/types/candidate/index.ts";
 import type { MunicipalityProfile } from "../../src/types/electorate.ts";
-import { buildAnalysisModel } from "../../src/utils/analysis.ts";
-import { buildAnalysisReport } from "../../src/utils/reportLayers.ts";
+import { buildAnalysisModel } from "../../src/utils/analysis/index.ts";
+import { buildAnalysisReport } from "../../src/utils/reportLayers/index.ts";
 import { buildTrajectory } from "../../src/utils/candidate.ts";
 import {
   buildCareerOverview,
   buildGrowthModel,
-} from "../../src/utils/candidateStats.ts";
+} from "../../src/utils/candidateStats/index.ts";
 import { buildReportDataset } from "../../src/utils/reportDataset.ts";
 import { buildWorkbookBuffer } from "../../src/utils/exportExcel.ts";
 import { buildPdfBuffer, renderReportPdf } from "../../src/utils/exportPdf.ts";
-import { buildReportFilename } from "../../src/utils/reportModel.ts";
+import { buildReportFilename } from "../../src/utils/reportModel/index.ts";
 import {
   buildContestReport,
   buildGrowthReport,
   buildTrajectoryReport,
-} from "../../src/utils/reportStats.ts";
+} from "../../src/utils/reportStats/index.ts";
 
-const DESTINO = "/tmp/exemplos";
+const DESTINO = process.argv[2] ?? "/tmp/exemplos";
 const AGORA = new Date("2026-08-17T17:32:00Z");
 
-/* Municípios reais de Goiás com números inventados: o que se verifica aqui é
-   a acentuação e a formatação, não a apuração. */
 const CIDADES: Array<[string, string, number]> = [
   ["5208707", "Goiânia", 41250],
   ["5201405", "Anápolis", 12480],
@@ -88,8 +87,6 @@ function contest(
     municipios[ibge] = municipio(
       nome,
       votosCidade,
-      // Duas cidades entram SEM denominador apurado, de propósito: é o caso
-      // que precisa sair como célula vazia e travessão, nunca como 0.
       indice % 5 === 4
         ? { percentualValidos: null, posicaoNoMunicipio: null, validos: 0 }
         : {},
@@ -103,8 +100,8 @@ function contest(
     round: 1,
     candidatura: {
       sqCandidato: "520001",
-      nomeCompleto: "CANDIDATA EXEMPLO",
-      nomeUrna: "Paulo Pimenta",
+      nomeCompleto: "ADRIANA ACCORSI",
+      nomeUrna: "Dra. Adriana Accorsi",
       partido: "PT",
       numero: "1313",
       situacaoCandidatura: "Deferido",
@@ -128,7 +125,7 @@ const dataset: CandidateDataset = {
   metadata: {
     schemaVersion: 1,
     state: "GO",
-    slug: "candidata-principal",
+    slug: "adriana-accorsi",
     pleitos: 3,
     anos: [2014, 2018, 2022],
     cargos: ["Deputado Federal"],
@@ -144,10 +141,6 @@ const dataset: CandidateDataset = {
 
 const contestAtual = dataset.contests[2];
 
-/* Snapshot territorial sintético para o relatório do pleito: é ele que faz o
-   PDF sair com os cruzamentos de TODOS os indicadores com dado, e não só com
-   o que estivesse selecionado numa tela. Duas cidades entram sem
-   alfabetização apurada — o caso que precisa ficar de fora, nunca virar 0. */
 const fonteIndicadores: StatsIndicatorSource = {
   electorate: {
     metadata: {},
@@ -195,11 +188,6 @@ const reportDataset = buildReportDataset({
   source: fonteIndicadores,
 });
 
-/* Camada de análise territorial: perfis sintéticos passando pelo MOTOR real
-   (buildAnalysisModel), para o exemplo provar também o caminho dos painéis do
-   mapa — e não só o da janela de Estatísticas. Dois municípios entram sem
-   alfabetização apurada: é o caso que precisa sair de fora do quintil, nunca
-   com zero. */
 function perfil(
   ibge: string,
   nome: string,
@@ -277,7 +265,6 @@ const relatorios = [
     dataset,
     contest: contestAtual,
     reportDataset,
-    // O destaque é o único efeito do que estava selecionado na tela.
     activeViewFilter: { featuredIndicatorId: "female" },
     generatedAt: AGORA,
   }),
@@ -315,10 +302,6 @@ for (const relatorio of relatorios) {
     `${nomeXlsx} · ${nomePdf} (${doc.getNumberOfPages()} páginas, ${relatorio.tables.length} tabela(s))`,
   );
 }
-
-/* ----------------------------------------------------------------------- */
-/* Conferência: reler o .xlsx principal e provar o que importa.             */
-/* ----------------------------------------------------------------------- */
 
 const principal = relatorios[1];
 const mod = (await import("exceljs")) as unknown as {

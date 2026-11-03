@@ -1,8 +1,10 @@
 #!/usr/bin/env python3
-"""Baixa e valida indicadores municipais oficiais do IBGE para Goiás.
+"""Baixa e valida indicadores municipais oficiais do IBGE para o estado configurado.
 
 O script usa anos de referência fixos para que todos os municípios de uma
 mesma camada sejam comparáveis. Ele nunca substitui uma lacuna por outro ano.
+Os módulos irmãos (estado, arquivos) vêm do diretório deste script, qualquer
+que seja o diretório de trabalho de quem chama.
 """
 
 from __future__ import annotations
@@ -11,8 +13,7 @@ import argparse
 import gzip
 import json
 import math
-import os
-import tempfile
+import sys
 import time
 from concurrent.futures import ThreadPoolExecutor, as_completed
 from datetime import UTC, datetime
@@ -24,7 +25,11 @@ from urllib.request import Request, urlopen
 API_ROOT = "https://servicodados.ibge.gov.br/api/v1/pesquisas/indicadores"
 SOURCE_NAME = "IBGE — Cidades e Estados (API de Pesquisas v1)"
 SOURCE_URL = "https://servicodados.ibge.gov.br/api/docs/pesquisas"
-from estado import MUNICIPIOS as EXPECTED_MUNICIPALITIES, UF as STATE  # noqa: E402
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+from arquivos import escrever_atomico  # noqa: E402
+from estado import DE_NOME as STATE_NAME_DE  # noqa: E402
+from estado import MUNICIPIOS as EXPECTED_MUNICIPALITIES  # noqa: E402
+from estado import UF as STATE  # noqa: E402
 
 INDICATORS: tuple[dict[str, Any], ...] = (
     {
@@ -120,7 +125,10 @@ INDICATORS: tuple[dict[str, Any], ...] = (
         "ibgeIndicatorId": 60037,
         "label": "População com renda per capita de até 1/2 salário mínimo",
         "shortLabel": "Renda baixa",
-        "description": "Indicador histórico de população com renda nominal mensal per capita de até meio salário mínimo.",
+        "description": (
+            "Indicador histórico de população com renda nominal mensal per capita "
+            "de até meio salário mínimo."
+        ),
         "referenceYear": 2010,
         "unit": "% da população",
         "valueFormat": "percent",
@@ -136,7 +144,7 @@ def parse_args() -> argparse.Namespace:
     parser.add_argument(
         "--electorate-file",
         default="src/data/electorate.json",
-        help="JSON eleitoral validado que fornece os 246 códigos IBGE.",
+        help=f"JSON eleitoral validado que fornece os {EXPECTED_MUNICIPALITIES} códigos IBGE.",
     )
     parser.add_argument(
         "--output",
@@ -159,7 +167,10 @@ def load_municipalities(path: Path) -> dict[str, str]:
         or not isinstance(records, dict)
         or len(records) != EXPECTED_MUNICIPALITIES
     ):
-        raise SystemExit("A base eleitoral não contém o recorte validado de 246 municípios de Goiás.")
+        raise SystemExit(
+            "A base eleitoral não contém o recorte validado de "
+            f"{EXPECTED_MUNICIPALITIES} municípios {STATE_NAME_DE}."
+        )
 
     result: dict[str, str] = {}
     short_codes: set[str] = set()
@@ -199,7 +210,7 @@ def fetch_batch(short_codes: list[str], timeout: int) -> list[dict[str, Any]]:
         url,
         headers={
             "Accept": "application/json",
-            "User-Agent": "PIMENTA-Dia9/1.0 (dados publicos agregados)",
+            "User-Agent": "ACCORSI-Dia9/1.0 (dados publicos agregados)",
         },
     )
 
@@ -231,7 +242,10 @@ def collect_values(
 
     short_to_full = {code[:6]: code for code in municipality_names}
     short_codes = list(short_to_full)
-    batches = [short_codes[index : index + batch_size] for index in range(0, len(short_codes), batch_size)]
+    batches = [
+        short_codes[index : index + batch_size]
+        for index in range(0, len(short_codes), batch_size)
+    ]
     values: dict[int, dict[str, float]] = {
         int(item["ibgeIndicatorId"]): {} for item in INDICATORS
     }
@@ -272,7 +286,8 @@ def build_payload(
         missing = sorted(set(municipality_names) - set(covered))
         if definition["requiredCoverage"] and missing:
             raise SystemExit(
-                f"O indicador {definition['code']} não cobriu os 246 municípios: "
+                f"O indicador {definition['code']} não cobriu os "
+                f"{EXPECTED_MUNICIPALITIES} municípios: "
                 f"{', '.join(missing[:10])}."
             )
         indicator_metadata.append(
@@ -303,7 +318,7 @@ def build_payload(
 
     return {
         "metadata": {
-            "state": "GO",
+            "state": STATE,
             "municipalityCount": EXPECTED_MUNICIPALITIES,
             "source": SOURCE_NAME,
             "sourceUrl": SOURCE_URL,
@@ -317,14 +332,8 @@ def build_payload(
 
 
 def write_json_atomic(payload: dict[str, Any], output: Path) -> None:
-    output.parent.mkdir(parents=True, exist_ok=True)
     serialized = json.dumps(payload, ensure_ascii=False, indent=2) + "\n"
-    with tempfile.NamedTemporaryFile(
-        "w", encoding="utf-8", dir=output.parent, delete=False
-    ) as temporary:
-        temporary.write(serialized)
-        temporary_path = Path(temporary.name)
-    os.replace(temporary_path, output)
+    escrever_atomico(serialized.encode("utf-8"), output)
 
 
 def main() -> None:

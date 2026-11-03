@@ -32,8 +32,21 @@ Uso:
         --candidates-2022 scripts/tests/fixtures/tse-history/consulta_cand_2022.zip \\
         --electorate-file scripts/tests/fixtures/tse-history/electorate-fixture.json \\
         --output scripts/tests/fixtures/tse-history/out/election-history.json
-    python3 scripts/tests/tse_history_fixture.py --check scripts/tests/fixtures/tse-history/out/election-history.json
+    python3 scripts/tests/tse_history_fixture.py \
+        --check scripts/tests/fixtures/tse-history/out/election-history.json
 """
+
+# - GOVERNADOR_GO são as únicas candidaturas que devem contar; GOVERNADOR_RS_ISCA tem o mesmo
+#   formato e SQ_CANDIDATO totalmente diferente. O ZIP de candidaturas traz um CSV por UF, como o
+#   do TSE (GO real, RS isca, BR Presidente): o --check exige que os candidatos de Governador sejam
+#   exatamente os de GO e que a isca não apareça em lugar nenhum.
+# - municipios() gera os 246 sintéticos: exigência dura do script real, sem flag de override.
+# - linhas_voto recebe os turnos porque o 2º turno NÃO é garantido (Governador de Goiás foi
+#   decidido no 1º em 2018 e 2022): o --check aceita a ausência dele (governador_1turno).
+# - build(intruso=...) põe na votação uma candidatura AUSENTE do cadastro ("Candidatura <SQ> da
+#   linha N não está no cadastro"), nos dois regimes que o script distingue: "pequeno" (1 seção,
+#   sobra de borda do TSE: avisa e segue) e "grande" (metade do estado, descompasso real entre os
+#   pacotes: falha).
 
 from __future__ import annotations
 
@@ -60,15 +73,10 @@ VOTO_COLS = [
     "NM_VOTAVEL", "QT_VOTOS", "SQ_CANDIDATO",
 ]
 
-# Candidaturas de Goiás: as únicas que devem contar.
 GOVERNADOR_GO = {
     2018: [("SQ-GO-2018-A", "PT", "13"), ("SQ-GO-2018-B", "PL", "22")],
     2022: [("SQ-GO-2022-A", "PT", "13"), ("SQ-GO-2022-B", "PL", "22")],
 }
-# Isca: mesmo formato, SQ_CANDIDATO totalmente diferente. Se o código ler este
-# arquivo por engano, nenhum voto de Goiás vai casar e o processamento falha —
-# é o comportamento que provamos ERRADO antes, e que este fixture agora prova
-# CORRIGIDO (o código deve ignorar este arquivo).
 GOVERNADOR_RS_ISCA = {
     2018: [("SQ-RS-ISCA-2018", "PT", "13")],
     2022: [("SQ-RS-ISCA-2022", "PT", "13")],
@@ -80,7 +88,6 @@ PRESIDENTE_BR = {
 
 
 def municipios() -> list[tuple[str, str, str]]:
-    """(ibge, tse, nome) sintéticos — 246, exigência dura do script real."""
     return [
         (f"52{indice:05d}", f"{indice:05d}", f"Município Fixture {indice}")
         for indice in range(1, N_MUNICIPIOS + 1)
@@ -101,7 +108,9 @@ def grava_zip(caminho: Path, membros: dict[str, tuple[list[str], list[dict]]]) -
             arquivo.writestr(nome, buffer.getvalue().encode(SOURCE_ENCODING))
 
 
-def linhas_candidatura(ano: int, cargo: int, uf: str, candidatos: list[tuple[str, str, str]]) -> list[dict]:
+def linhas_candidatura(
+    ano: int, cargo: int, uf: str, candidatos: list[tuple[str, str, str]]
+) -> list[dict]:
     return [
         {
             "ANO_ELEICAO": str(ano), "SG_UF": uf, "CD_CARGO": str(cargo),
@@ -118,15 +127,9 @@ def linhas_voto(
     candidatos: list[tuple[str, str, str]],
     turnos: tuple[int, ...] = (1, 2),
 ) -> list[dict]:
-    """Um voto por candidatura em cada município — cobertura total.
-
-    `turnos` existe porque 2º turno NÃO é garantido: em Goiás o governador foi
-    decidido no 1º turno em 2018 e em 2022, e o script precisa aceitar isso
-    (era a premissa herdada do Rio Grande do Sul que derrubava tudo).
-    """
     linhas = []
     for turno in turnos:
-        for indice, (ibge, tse, nome) in enumerate(munis):
+        for indice, (_ibge, tse, nome) in enumerate(munis):
             sq, partido, numero = candidatos[indice % len(candidatos)]
             linhas.append({
                 "DT_GERACAO": "01/01/2026", "ANO_ELEICAO": str(ano),
@@ -139,13 +142,6 @@ def linhas_voto(
 
 
 def build(destino: Path, intruso: str = "nenhum", governador_1turno: bool = False) -> None:
-    """intruso: candidatura presente na votação e AUSENTE do cadastro.
-
-    Reproduz a falha que travou o pipeline em produção — "Candidatura <SQ> da
-    linha N não está no cadastro" — nos dois regimes que o script precisa
-    distinguir: uma sobra de borda do TSE ("pequeno", que deve avisar e
-    seguir) e um descompasso real entre os pacotes ("grande", que deve falhar).
-    """
     munis = municipios()
     destino.mkdir(parents=True, exist_ok=True)
 
@@ -169,11 +165,8 @@ def build(destino: Path, intruso: str = "nenhum", governador_1turno: bool = Fals
             ano, 3, "GO", munis, GOVERNADOR_GO[ano], turnos_gov
         )
         if intruso != "nenhum":
-            # Mesmo formato das demais, com um SQ que não existe em cadastro
-            # nenhum do pacote. "pequeno" = 1 seção; "grande" = metade do
-            # estado, que é descompasso de pacote, não sobra de borda.
             quantos = 1 if intruso == "pequeno" else len(munis) // 2
-            for indice, (_ibge, tse, nome) in enumerate(munis[:quantos]):
+            for _indice, (_ibge, tse, nome) in enumerate(munis[:quantos]):
                 linhas_gov.append({
                     "DT_GERACAO": "01/01/2026", "ANO_ELEICAO": str(ano),
                     "NR_TURNO": "1", "DT_ELEICAO": f"01/10/{ano}", "SG_UF": "GO",
@@ -191,8 +184,6 @@ def build(destino: Path, intruso: str = "nenhum", governador_1turno: bool = Fals
                 VOTO_COLS, linhas_voto(ano, 1, "GO", munis, PRESIDENTE_BR[ano])
             ),
         })
-        # O pacote real de candidaturas traz um CSV por UF no mesmo ZIP — aqui
-        # com GO (real), RS (isca) e BR (Presidente), exatamente como o TSE.
         grava_zip(destino / f"consulta_cand_{ano}.zip", {
             f"consulta_cand_{ano}_go.csv": (
                 CAND_COLS, linhas_candidatura(ano, 3, "GO", GOVERNADOR_GO[ano])
@@ -221,10 +212,8 @@ def check(caminho: Path) -> int:
         for turno in (1, 2):
             governador = pleitos.get(f"{ano}-3-{turno}")
             if governador is None:
-                continue  # 2º turno pode legitimamente não existir
+                continue
             ids_candidatos = {c["id"] for c in governador["candidates"]}
-            # O ponto central: os candidatos de GOIÁS ganharam votos, e a
-            # candidatura-isca do "RS" NÃO aparece em lugar nenhum.
             esperado_go = {sq for sq, _, _ in GOVERNADOR_GO[ano]}
             if ids_candidatos != esperado_go:
                 falhas.append(
@@ -235,7 +224,8 @@ def check(caminho: Path) -> int:
                 falhas.append(f"{ano}-3-{turno}: a isca do RS vazou para o resultado!")
             if governador["municipalityCount"] != N_MUNICIPIOS:
                 falhas.append(
-                    f"{ano}-3-{turno}: {governador['municipalityCount']} municípios != {N_MUNICIPIOS}"
+                    f"{ano}-3-{turno}: {governador['municipalityCount']} municípios != "
+                    f"{N_MUNICIPIOS}"
                 )
 
     if falhas:

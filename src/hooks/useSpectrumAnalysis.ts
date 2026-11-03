@@ -1,4 +1,9 @@
-import { useCallback, useEffect, useState } from "react";
+/**
+ * Estado persistido da camada de espectro ideológico. O pleito analisado nunca
+ * pode ser também o de comparação: escolher um zera o outro quando coincidem.
+ */
+import { useCallback } from "react";
+import { usePersistentState } from "./usePersistentState";
 import type { AnalysisBand, AnalysisSortDirection } from "../types/analysis";
 import type {
   SpectrumBandMode,
@@ -6,54 +11,30 @@ import type {
   SpectrumSourceContest,
   SpectrumState,
 } from "../types/spectrum";
-import { ALL_ANALYSIS_BANDS } from "../utils/analysis";
+import { ALL_ANALYSIS_BANDS } from "../utils/analysis/index.ts";
 import {
   getDefaultSpectrumState,
   sanitizeSpectrumState,
   toggleSpectrumBand,
-} from "../utils/spectrum";
-
-const SPECTRUM_STORAGE_KEY = "acqr:spectrum:v1";
-
-function readSpectrumState() {
-  if (typeof window === "undefined") return null;
-
-  try {
-    const value = window.localStorage.getItem(SPECTRUM_STORAGE_KEY);
-    return value ? (JSON.parse(value) as unknown) : null;
-  } catch {
-    return null;
-  }
-}
-
-function writeSpectrumState(value: unknown) {
-  if (typeof window === "undefined") return;
-
-  try {
-    window.localStorage.setItem(SPECTRUM_STORAGE_KEY, JSON.stringify(value));
-  } catch {
-    // O mapa continua funcional quando o armazenamento está indisponível.
-  }
-}
+} from "../utils/spectrum/index.ts";
 
 export function useSpectrumAnalysis(contests: SpectrumSourceContest[]) {
-  const [state, setState] = useState<SpectrumState>(() =>
-    sanitizeSpectrumState(readSpectrumState(), contests),
+  const [state, setState] = usePersistentState<SpectrumState>(
+    "spectrum:v1",
+    (bruto) => sanitizeSpectrumState(bruto, contests),
   );
 
-  useEffect(() => writeSpectrumState(state), [state]);
 
   const setContestId = useCallback((contestId: string) => {
     setState((current) => ({
       ...current,
       contestId,
-      // O pleito analisado nunca pode ser também o de comparação.
       comparisonContestId:
         current.comparisonContestId === contestId
           ? null
           : current.comparisonContestId,
     }));
-  }, []);
+  }, [setState]);
 
   const setComparisonContestId = useCallback(
     (comparisonContestId: string | null) => {
@@ -63,35 +44,35 @@ export function useSpectrumAnalysis(contests: SpectrumSourceContest[]) {
           comparisonContestId === current.contestId ? null : comparisonContestId,
       }));
     },
-    [],
+    [setState],
   );
 
   const setMetricId = useCallback((metricId: SpectrumMetricId) => {
     setState((current) => ({ ...current, metricId }));
-  }, []);
+  }, [setState]);
 
   const setBandMode = useCallback((bandMode: SpectrumBandMode) => {
     setState((current) => ({ ...current, bandMode }));
-  }, []);
+  }, [setState]);
 
   const setSortDirection = useCallback((sortDirection: AnalysisSortDirection) => {
     setState((current) => ({ ...current, sortDirection }));
-  }, []);
+  }, [setState]);
 
   const toggleBand = useCallback((band: AnalysisBand) => {
     setState((current) => ({
       ...current,
       activeBands: toggleSpectrumBand(current.activeBands, band),
     }));
-  }, []);
+  }, [setState]);
 
   const showAllBands = useCallback(() => {
     setState((current) => ({ ...current, activeBands: [...ALL_ANALYSIS_BANDS] }));
-  }, []);
+  }, [setState]);
 
   const reset = useCallback(
     () => setState(getDefaultSpectrumState(contests)),
-    [contests],
+    [contests, setState],
   );
 
   return {

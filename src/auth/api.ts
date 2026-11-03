@@ -1,3 +1,8 @@
+/**
+ * Cliente da API: base em VITE_API_BASE_URL (padrão /api/v1), cookies de sessão
+ * e token CSRF do cookie em todo método que não é GET/HEAD/OPTIONS. Falha de
+ * rede e resposta de erro viram ApiError com a mensagem do backend.
+ */
 const API_BASE_URL = (
   import.meta.env.VITE_API_BASE_URL || "/api/v1"
 ).replace(/\/$/, "");

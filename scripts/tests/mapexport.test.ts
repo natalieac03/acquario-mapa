@@ -1,3 +1,17 @@
+/**
+ * Export de imagem do mapa: projeção, layout, cores por banda e montagem do espectro.
+ *
+ * - Projeção equiretangular com correção cos(latitude média): no equador (cos = 1) um
+ *   quadrado de 2°×2° vira mapeamento linear exato; a 60° (cos = 0,5) 2° de longitude
+ *   valem 1° projetado, e num canvas quadrado o mapa fica letterboxed e centralizado
+ *   em x. Norte em cima: y cresce para o sul.
+ * - O layout mantém a proporção do recorte (1° de latitude por 2° de longitude no
+ *   equador = mapa duas vezes mais largo que alto).
+ * - Valor nulo é cinza de "sem dado", nunca pintado como faixa 0 nem esmaecido.
+ * - Com a métrica de deslocamento assume a paleta divergente própria; o pleito anterior
+ *   é sintético (clone com ano - 4) para valer com qualquer conjunto de anos.
+ * - Pulado enquanto o ETL não gerou os dados (dadosPendentes.ts).
+ */
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import test from "node:test";
@@ -15,7 +29,7 @@ import {
   createEquirectangularProjection,
   MAP_EXPORT_ATTRIBUTION,
   type MapExportShape,
-} from "../../src/utils/mapExport.ts";
+} from "../../src/utils/mapExport/index.ts";
 import { MISSING_DATA_COLOR } from "../../src/utils/electorate.ts";
 import { buildTerritorialDataset } from "../../src/utils/socioeconomic.ts";
 import { ELEICOES_PENDENTES, INSTRUCAO_GERAR } from "./dadosPendentes.ts";
@@ -26,7 +40,8 @@ import {
   getDefaultSpectrumState,
   SPECTRUM_COLORS,
   SPECTRUM_SHIFT_COLORS,
-} from "../../src/utils/spectrum.ts";
+} from "../../src/utils/spectrum/index.ts";
+import { ESTADO } from "../../src/config/estado.ts";
 
 function loadJson<T>(relative: string): T {
   return JSON.parse(
@@ -37,8 +52,6 @@ function loadJson<T>(relative: string): T {
 const CLOSE = 1e-9;
 
 test("bounding box e projeção mapeiam um quadrado conhecido no equador", { skip: ELEICOES_PENDENTES ? INSTRUCAO_GERAR : false }, () => {
-  // Quadrado de 2°×2° centrado no equador: cos(latitude média) = 1, então a
-  // projeção equiretangular vira um mapeamento linear exato.
   const square: MapExportShape[] = [
     {
       id: "q",
@@ -60,7 +73,6 @@ test("bounding box e projeção mapeiam um quadrado conhecido no equador", { ski
   const topLeft = project({ lat: 1, lng: 10 });
   const bottomRight = project({ lat: -1, lng: 12 });
   const center = project({ lat: 0, lng: 11 });
-  // Norte em cima: y cresce para o sul.
   assert.ok(Math.abs(topLeft.x - 0) < CLOSE);
   assert.ok(Math.abs(topLeft.y - 0) < CLOSE);
   assert.ok(Math.abs(bottomRight.x - 200) < CLOSE);
@@ -70,9 +82,6 @@ test("bounding box e projeção mapeiam um quadrado conhecido no equador", { ski
 });
 
 test("correção cos(latitude média) encolhe a longitude e centraliza", { skip: ELEICOES_PENDENTES ? INSTRUCAO_GERAR : false }, () => {
-  // Em latitude média 60°, cos = 0,5: 2° de longitude valem 1° projetado,
-  // metade dos 2° de latitude. Num canvas quadrado o mapa é letterboxed e
-  // centralizado no eixo x.
   const bounds = { minLat: 59, maxLat: 61, minLng: 0, maxLng: 2 };
   const project = createEquirectangularProjection(bounds, 100, 100, 0);
   const northWest = project({ lat: 61, lng: 0 });
@@ -84,8 +93,6 @@ test("correção cos(latitude média) encolhe a longitude e centraliza", { skip:
 });
 
 test("layout do export soma as seções e mantém a proporção do recorte", { skip: ELEICOES_PENDENTES ? INSTRUCAO_GERAR : false }, () => {
-  // No equador, recorte 1° de latitude por 2° de longitude: mapa duas vezes
-  // mais largo que alto.
   const bounds = { minLat: -0.5, maxLat: 0.5, minLng: 0, maxLng: 2 };
   const layout = computeExportLayout(bounds, 6);
   assert.equal(layout.width, 2000);
@@ -112,7 +119,6 @@ test("mapeamento de cores por banda respeita nulos e faixas fora de foco", { ski
   assert.equal(styleById.get("a")?.muted, false);
   assert.equal(styleById.get("b")?.fillColor, SPECTRUM_COLORS[3]);
   assert.equal(styleById.get("b")?.muted, true);
-  // Valor nulo: cinza de "sem dado", nunca pintado como faixa 0 nem esmaecido.
   assert.equal(styleById.get("c")?.fillColor, MISSING_DATA_COLOR);
   assert.equal(styleById.get("c")?.muted, false);
   assert.equal(styleById.get("c")?.name, "Gama");
@@ -148,7 +154,7 @@ test("montagem do export do espectro usa cores por banda e nome descritivo", { s
     getDefaultSpectrumState(contests),
   );
   const data = buildSpectrumMapExport(model);
-  assert.equal(data.styleById.size, 246);
+  assert.equal(data.styleById.size, ESTADO.municipios);
   assert.equal(data.attribution, MAP_EXPORT_ATTRIBUTION);
   assert.match(data.filename, /^espectro-\d{4}-[a-z0-9-]+-\dt\.png$/);
   assert.equal(data.legend.length, 5 + (model.missingMunicipalityCount > 0 ? 1 : 0));
@@ -162,9 +168,6 @@ test("montagem do export do espectro usa cores por banda e nome descritivo", { s
     }
   }
 
-  // Com a métrica de deslocamento, a paleta divergente própria assume. O pleito
-  // anterior é sintético (clone com ano - 4) para o teste valer com qualquer
-  // conjunto de anos no snapshot.
   const current = contests[0]!;
   const comparison = {
     ...current,

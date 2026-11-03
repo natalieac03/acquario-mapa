@@ -1,3 +1,11 @@
+"""Login, sessão atual, logout e troca de senha.
+
+Login com erro genérico (mesma mensagem para e-mail inexistente, senha errada ou conta
+desativada), hash fictício verificado quando o usuário não existe (tempo constante),
+throttle por IP+e-mail e auditoria de sucesso e falha. Sessão e CSRF são tokens aleatórios
+guardados só como hash; logout exige CSRF e troca de senha revoga todas as sessões.
+"""
+
 from __future__ import annotations
 
 from datetime import UTC, datetime

@@ -1,3 +1,7 @@
+/**
+ * Estrutura etária por município (Censo 2022, faixas a partir de 16 anos).
+ * status "pendente" enquanto o ETL do Censo não publica o arquivo completo.
+ */
 export type AgeStructureBands = {
   a16to17: number;
   a18to24: number;
@@ -16,7 +20,6 @@ export type AgeStructureMetadata = {
   schemaVersion: number;
   referenceYear: number;
   municipalityCount: number;
-  /** "pendente" enquanto o ETL do Censo 2022 não publica o arquivo completo. */
   status?: string;
 };
 

@@ -1,3 +1,16 @@
+/**
+ * Espectro com TODOS os snapshots pendentes, o estado em que uma instalação nova
+ * sobe antes de gerar_dados.sh. Payloads sintéticos inline (como em
+ * electionsPendentes.test.ts): nada depende de src/data e nenhum teste é pulado.
+ *
+ * Contrato: lista de pleitos vazia é resultado VÁLIDO dos motores puros, sem
+ * fabricar pleito; o estado padrão fica neutro (contestId vazio) e a sanitização
+ * de um estado salvo por uma instalação COM dados sobrevive à lista vazia. Quem
+ * monta tela (MunicipalityLayer/SpectrumPanel) trata o modelo como null declarado
+ * e nunca chama o construtor com lista vazia. O registro de notas por partido NÃO
+ * é placeholder (é versionado e existe desde o primeiro clone): é a assimetria
+ * registro presente + votos ausentes que os testes reproduzem.
+ */
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import test from "node:test";
@@ -9,23 +22,7 @@ import {
   buildSpectrumContests,
   getDefaultSpectrumState,
   sanitizeSpectrumState,
-} from "../../src/utils/spectrum.ts";
-
-/**
- * Espectro com TODOS os snapshots pendentes — o estado em que uma instalação
- * nova sobe, antes de `gerar_dados.sh`.
- *
- * Payloads sintéticos inline, como em electionsPendentes.test.ts: nada aqui
- * depende de `src/data`, então NENHUM teste deste arquivo é pulado.
- *
- * Este arquivo existe por causa de um bug real de tela branca: com o
- * histórico e os votos por partido ambos pendentes, `buildSpectrumContests`
- * devolve lista vazia, e `buildSpectrumModel` lia `contests[0].waveYear` de
- * `undefined` — derrubando a árvore React inteira no primeiro render. O
- * contrato agora é: lista vazia é um resultado VÁLIDO dos motores puros, e
- * quem monta tela (MunicipalityLayer/SpectrumPanel) trata o modelo como
- * `null` declarado, nunca chama o construtor com lista vazia.
- */
+} from "../../src/utils/spectrum/index.ts";
 
 const ELEICOES_PENDENTES: ElectionDataset = {
   metadata: {
@@ -60,9 +57,6 @@ const VOTOS_PARTIDO_PENDENTES: PartyVotesDataset = {
   contests: [],
 } as unknown as PartyVotesDataset;
 
-// O registro de notas por partido NÃO é placeholder: ele é versionado no
-// repositório e existe desde o primeiro clone. É exatamente essa assimetria
-// (registro presente + votos ausentes) que produzia o crash.
 const REGISTRO: PartySpectrumRegistry = JSON.parse(
   readFileSync(
     new URL("../../src/data/party-spectrum.json", import.meta.url),
@@ -86,8 +80,6 @@ test("estado padrão com lista vazia é neutro — contestId vazio, nunca invent
 });
 
 test("sanitização de estado guardado sobrevive à lista vazia", () => {
-  // O cenário real do bug: um estado salvo no localStorage de uma instalação
-  // COM dados, lido por uma instalação SEM dados.
   const guardado = {
     contestId: "2022-3-1",
     metricId: "shift",

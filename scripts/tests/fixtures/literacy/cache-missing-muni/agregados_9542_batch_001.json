@@ -38,12 +38,12 @@
     "series": [
      {
       "localidade": {
-       "id": "4314902",
+       "id": "5208707",
        "nivel": {
         "id": "N6",
         "nome": "Município"
        },
-       "nome": "Porto Alegre"
+       "nome": "Goiânia"
       },
       "serie": {
        "2022": "24137"
@@ -85,12 +85,12 @@
     "series": [
      {
       "localidade": {
-       "id": "4314902",
+       "id": "5208707",
        "nivel": {
         "id": "N6",
         "nome": "Município"
        },
-       "nome": "Porto Alegre"
+       "nome": "Goiânia"
       },
       "serie": {
        "2022": "23200"
@@ -132,12 +132,12 @@
     "series": [
      {
       "localidade": {
-       "id": "4314902",
+       "id": "5208707",
        "nivel": {
         "id": "N6",
         "nome": "Município"
        },
-       "nome": "Porto Alegre"
+       "nome": "Goiânia"
       },
       "serie": {
        "2022": "937"

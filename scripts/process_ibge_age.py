@@ -1,55 +1,18 @@
 #!/usr/bin/env python3
-"""Gera a estrutura etária da população dos 246 municípios de Goiás (Censo 2022).
+"""Estrutura etária dos municípios do estado (Censo 2022, tabela 9514, variável 93, C287).
 
-A fonte é a tabela 9514 do Censo Demográfico 2022 — "População residente, por
-sexo, idade e forma de declaração da idade" —, variável 93 (População
-residente), classificação de idade C287. O script aceita duas variantes de API:
-
-1. API de agregados v3 (padrão, --api agregados):
-
-       https://servicodados.ibge.gov.br/api/v3/agregados/9514/periodos/2022/
-           variaveis/93?localidades=N6[4314902,...]&classificacao=287[all]
-
-   Documentação: https://servicodados.ibge.gov.br/api/docs/agregados?versao=3
-
-2. API SIDRA (--api sidra):
-
-       https://apisidra.ibge.gov.br/values/t/9514/n6/4314902,.../v/93/p/2022/
-           c287/all?formato=json
-
-   Documentação: https://apisidra.ibge.gov.br/home/ajuda
-
-Nas duas variantes as classificações não listadas (C2 Sexo e C286 Forma de
-declaração da idade) devem voltar na categoria "Total"; por segurança o parser
-também filtra pelo nome da categoria e descarta qualquer recorte que não seja
-"Total" nessas dimensões.
-
-PONTO METODOLÓGICO: as faixas quinquenais do Censo trazem "15 a 19 anos", que
-mistura quem tem 15 anos (não vota) com 16 a 19. A C287 da tabela 9514 tem
-idades simples, e é delas (15, 16, 17, 18 e 19 anos) que sai a população de
-16+ EXATA. Se a resposta não trouxer as idades simples esperadas o script
-FALHA explicando o problema; a aproximação de 3/5 da faixa 15-19 só existe
-atrás da flag --allow-quinquennial-approximation e sai gritada no metadado.
-
-Diferente do scripts/process_ibge.py, este script guarda a resposta bruta da
-API: com --cache-dir cada lote vira um arquivo JSON em disco, com SHA-256
-registrado num manifest.json e repetido no metadado da saída. Com --from-cache
-ele processa do cache sem rede (verificando os hashes) — é assim que o teste
-roda:
-
-    python3 scripts/tests/age_fixture.py
-    python3 scripts/process_ibge_age.py \
-        --electorate-file scripts/tests/fixtures/age/electorate-fixture.json \
-        --cache-dir scripts/tests/fixtures/age/cache \
-        --from-cache \
-        --expected-municipalities 2 \
-        --output scripts/tests/fixtures/age/out/age-structure.json
-
-Além da consulta municipal (N6, em lotes), o script consulta o total de Goiás
-(N3[52]) e valida o fechamento estadual: a soma dos 246 municípios precisa
-bater com o estado em todas as bandas. Por município valem dois fechamentos:
-as bandas somam exatamente population16Plus, e 0-15 + 16+ = populationTotal.
-Usa apenas a biblioteca padrão do Python.
+- APIs: agregados v3 (padrão) ou SIDRA (--api sidra). C2 e C286 vêm em "Total" e o parser
+  ainda descarta pelo nome qualquer outro recorte. "-" é zero; "..", "..." e "X", ausência.
+- 16+ EXATO sai das idades simples 15-19 (a faixa 15-19 mistura quem não vota); sem elas o
+  script FALHA. A aproximação (2/5 da faixa para 16-17 e para 18-19, o resto é 15) só existe
+  com --allow-quinquennial-approximation, sai gritada no metadado e dá folga ao fechamento.
+- sum_range cobre [lo, hi] sem lacuna nem sobreposição: prefere a faixa mais curta que começa
+  no cursor, depois a idade simples; hi=None fecha numa categoria "N anos ou mais".
+- Fechamentos: soma municipal == estado (N3, código de scripts/estado.py) em toda banda; por
+  município, bandas == population16Plus e 0-15 + 16+ == populationTotal.
+- Guarda o bruto: --cache-dir grava cada lote com SHA-256 num manifest.json (repetido na saída);
+  --from-cache processa sem rede conferindo os hashes (é assim que roda o age_fixture.py).
+  Só biblioteca padrão; módulos irmãos (estado, arquivos) vêm do diretório do script.
 """
 
 from __future__ import annotations
@@ -58,11 +21,11 @@ import argparse
 import gzip
 import hashlib
 import json
-import os
 import re
-import tempfile
+import sys
 import time
 import unicodedata
+from dataclasses import dataclass
 from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any
@@ -70,17 +33,18 @@ from urllib.error import HTTPError, URLError
 from urllib.request import Request, urlopen
 
 SCHEMA_VERSION = 1
-from estado import UF as STATE  # noqa: E402
-# Código IBGE (N3) da unidade federativa consultada. 52 é Goiás — 43 seria o
-# Rio Grande do Sul, esquecido aqui na primeira geração do fork: a soma dos
-# 246 municípios batia com Goiás, mas o total contra o qual ela era conferida
-# vinha de outro estado inteiro, e o fechamento estourava sem dizer por quê.
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+from arquivos import escrever_atomico  # noqa: E402
 from estado import CODIGO_IBGE as STATE_IBGE_CODE  # noqa: E402
+from estado import DE_NOME as STATE_NAME_DE  # noqa: E402
+from estado import UF as STATE  # noqa: E402
+
 AGGREGATE = "9514"
 VARIABLE = "93"
 AGE_CLASSIFICATION = "287"
 REFERENCE_YEAR = 2022
 from estado import MUNICIPIOS as EXPECTED_MUNICIPALITIES  # noqa: E402
+
 API_VARIANTS = ("agregados", "sidra")
 AGREGADOS_ROOT = "https://servicodados.ibge.gov.br/api/v3/agregados"
 SIDRA_ROOT = "https://apisidra.ibge.gov.br/values"
@@ -96,7 +60,6 @@ RETRY_BACKOFF_SECONDS = 2.0
 BATCH_PAUSE_SECONDS = 0.3
 BAND_KEYS = ("a16to17", "a18to24", "a25to39", "a40to59", "a60plus")
 
-# Convenção SIDRA/agregados: "-" é zero verdadeiro; os demais marcam ausência.
 ZERO_MARKER = "-"
 MISSING_MARKERS = {"..", "...", "X"}
 
@@ -115,8 +78,6 @@ METHOD_NOTE = (
 
 
 class CoverageError(RuntimeError):
-    """Nenhuma categoria de idade cobre o ponto pedido da faixa alvo."""
-
     def __init__(self, label: str, cursor: int, lo: int, hi: int | None, entry: dict[str, Any]):
         if hi is None:
             target = f"{lo} anos ou mais"
@@ -134,7 +95,7 @@ class CoverageError(RuntimeError):
 def parse_args() -> argparse.Namespace:
     project_root = Path(__file__).resolve().parents[1]
     parser = argparse.ArgumentParser(
-        description="Gera a estrutura etária municipal de Goiás (Censo 2022, tabela 9514).",
+        description=f"Gera a estrutura etária municipal {STATE_NAME_DE} (Censo 2022, tabela 9514).",
     )
     parser.add_argument(
         "--electorate-file",
@@ -175,7 +136,7 @@ def parse_args() -> argparse.Namespace:
         default=EXPECTED_MUNICIPALITIES,
         help=(
             "Cobertura municipal esperada. Só mude para rodar sobre o fixture "
-            "sintético de testes; a produção usa 246."
+            f"sintético de testes; a produção usa {EXPECTED_MUNICIPALITIES}."
         ),
     )
     parser.add_argument(
@@ -272,7 +233,7 @@ def http_get(url: str, timeout: int) -> bytes:
         url,
         headers={
             "Accept": "application/json",
-            "User-Agent": "PIMENTA-Mapa/1.0 (estrutura etaria; dados publicos agregados)",
+            "User-Agent": "ACCORSI-Mapa/1.0 (estrutura etaria; dados publicos agregados)",
         },
     )
     last_error: Exception | None = None
@@ -304,11 +265,7 @@ def decode_json(raw: bytes, label: str) -> Any:
 
 
 def write_bytes_atomic(raw: bytes, output: Path) -> None:
-    output.parent.mkdir(parents=True, exist_ok=True)
-    with tempfile.NamedTemporaryFile("wb", dir=output.parent, delete=False) as temporary:
-        temporary.write(raw)
-        temporary_path = Path(temporary.name)
-    os.replace(temporary_path, output)
+    escrever_atomico(raw, output)
 
 
 def write_json_atomic(payload: dict[str, Any], output: Path) -> None:
@@ -323,7 +280,6 @@ def fetch_all(
     timeout: int,
     cache_dir: Path | None,
 ) -> tuple[dict[str, Any], list[tuple[dict[str, Any], Any]]]:
-    """Consulta o estado (N3) e os municípios (N6) em lotes; devolve manifesto e payloads."""
     if not 1 <= batch_size <= 100:
         raise SystemExit("--batch-size deve estar entre 1 e 100.")
     plan: list[tuple[str, str, list[str]]] = [("state", "N3", [STATE_IBGE_CODE])]
@@ -459,6 +415,27 @@ def record_value(
     mapping[key] = value
 
 
+def _idade_do_resultado(resultado: dict[str, Any], label: str) -> tuple[str, bool]:
+    age_name: str | None = None
+    others_total = True
+    for classification in resultado.get("classificacoes", []):
+        names = list(classification.get("categoria", {}).values())
+        if len(names) != 1:
+            raise RuntimeError(
+                f"{label}: classificação com {len(names)} categorias num mesmo "
+                "resultado; esperada exatamente uma."
+            )
+        if str(classification.get("id")) == AGE_CLASSIFICATION:
+            age_name = str(names[0])
+        elif normalize(str(names[0])) != "total":
+            others_total = False
+    if age_name is None:
+        raise RuntimeError(
+            f"{label}: resultado sem a classificação de idade (C{AGE_CLASSIFICATION})."
+        )
+    return age_name, others_total
+
+
 def parse_agregados(payload: Any, label: str, entries: dict[str, dict[str, Any]]) -> None:
     if not isinstance(payload, list) or not payload:
         raise RuntimeError(
@@ -469,23 +446,7 @@ def parse_agregados(payload: Any, label: str, entries: dict[str, dict[str, Any]]
         if str(variable.get("id")) != VARIABLE:
             continue
         for resultado in variable.get("resultados", []):
-            age_name: str | None = None
-            others_total = True
-            for classification in resultado.get("classificacoes", []):
-                names = list(classification.get("categoria", {}).values())
-                if len(names) != 1:
-                    raise RuntimeError(
-                        f"{label}: classificação com {len(names)} categorias num mesmo "
-                        "resultado; esperada exatamente uma."
-                    )
-                if str(classification.get("id")) == AGE_CLASSIFICATION:
-                    age_name = str(names[0])
-                elif normalize(str(names[0])) != "total":
-                    others_total = False
-            if age_name is None:
-                raise RuntimeError(
-                    f"{label}: resultado sem a classificação de idade (C{AGE_CLASSIFICATION})."
-                )
+            age_name, others_total = _idade_do_resultado(resultado, label)
             if not others_total:
                 continue
             for serie in resultado.get("series", []):
@@ -499,13 +460,16 @@ def parse_agregados(payload: Any, label: str, entries: dict[str, dict[str, Any]]
                     record_value(entries, code, age_name, value, label)
 
 
-def parse_sidra(payload: Any, label: str, entries: dict[str, dict[str, Any]]) -> None:
-    if not isinstance(payload, list) or len(payload) < 2 or not isinstance(payload[0], dict):
-        raise RuntimeError(
-            f"{label}: resposta do SIDRA não tem cabeçalho e linhas; recebido: "
-            f"{json.dumps(payload, ensure_ascii=False)[:300]!r}"
-        )
-    header = payload[0]
+@dataclass
+class ChavesDoSidra:
+    locality: str
+    age_name: str
+    variable: str | None
+    period: str | None
+    other_names: list[str]
+
+
+def _chaves_do_sidra(header: dict[str, Any], label: str) -> ChavesDoSidra:
     locality_key = age_name_key = variable_key = period_key = None
     other_name_keys: list[str] = []
     for key, raw_label in header.items():
@@ -527,15 +491,29 @@ def parse_sidra(payload: Any, label: str, entries: dict[str, dict[str, Any]]) ->
             f"{label}: cabeçalho do SIDRA sem dimensão de localidade ou de idade; "
             f"cabeçalho: {json.dumps(header, ensure_ascii=False)[:500]}"
         )
+    return ChavesDoSidra(locality_key, age_name_key, variable_key, period_key, other_name_keys)
+
+
+def _linha_do_sidra_entra(row: dict[str, Any], chaves: ChavesDoSidra) -> bool:
+    if chaves.variable and str(row.get(chaves.variable)) != VARIABLE:
+        return False
+    if chaves.period and str(row.get(chaves.period)) != str(REFERENCE_YEAR):
+        return False
+    return all(normalize(str(row.get(key, ""))) == "total" for key in chaves.other_names)
+
+
+def parse_sidra(payload: Any, label: str, entries: dict[str, dict[str, Any]]) -> None:
+    if not isinstance(payload, list) or len(payload) < 2 or not isinstance(payload[0], dict):
+        raise RuntimeError(
+            f"{label}: resposta do SIDRA não tem cabeçalho e linhas; recebido: "
+            f"{json.dumps(payload, ensure_ascii=False)[:300]!r}"
+        )
+    chaves = _chaves_do_sidra(payload[0], label)
     for row in payload[1:]:
-        if variable_key and str(row.get(variable_key)) != VARIABLE:
+        if not _linha_do_sidra_entra(row, chaves):
             continue
-        if period_key and str(row.get(period_key)) != str(REFERENCE_YEAR):
-            continue
-        if any(normalize(str(row.get(key, ""))) != "total" for key in other_name_keys):
-            continue
-        code = str(row.get(locality_key, "")).strip()
-        age_name = str(row.get(age_name_key, ""))
+        code = str(row.get(chaves.locality, "")).strip()
+        age_name = str(row.get(chaves.age_name, ""))
         value = parse_value(row.get("V"), label, f"{age_name!r} em {code}")
         if code and value is not None:
             record_value(entries, code, age_name, value, label)
@@ -554,13 +532,6 @@ def parse_batches(
 
 
 def sum_range(entry: dict[str, Any], lo: int, hi: int | None, label: str) -> int:
-    """Soma categorias de idade cobrindo [lo, hi] sem lacunas nem sobreposição.
-
-    Prefere a faixa que começa no cursor (a mais curta que caiba), depois a idade
-    simples; hi=None fecha numa categoria aberta ("N anos ou mais") exatamente
-    no cursor. Funciona tanto com quinquenais + idades simples quanto só com
-    idades simples.
-    """
     cursor, total = lo, 0
     while True:
         if hi is not None and cursor > hi:
@@ -586,7 +557,6 @@ def sum_range(entry: dict[str, Any], lo: int, hi: int | None, label: str) -> int
 def derive_locality(
     entry: dict[str, Any], label: str, allow_approximation: bool
 ) -> tuple[dict[str, Any], bool]:
-    """Deriva total, 16+ e bandas de uma localidade; devolve (registro, aproximado?)."""
     total = entry["total"]
     if total is None:
         raise RuntimeError(f"{label}: sem a categoria 'Total' da classificação de idade.")
@@ -601,7 +571,6 @@ def derive_locality(
         has_any_simple = any(age in entry["simple"] for age in range(15, 20))
         if band is None or has_any_simple or not allow_approximation:
             raise RuntimeError(f"{error} {METHOD_NOTE}") from error
-        # Aproximação declarada: 2/5 da faixa para 16-17 e para 18-19; o resto é 15.
         a16to17 = (2 * band) // 5
         a18to19 = (2 * band) // 5
         age15 = band - a16to17 - a18to19
@@ -655,7 +624,6 @@ def check_state_closure(
     records: dict[str, dict[str, Any]],
     slack_units: int,
 ) -> list[tuple[str, int, int, int]]:
-    """Compara a soma municipal com o estado; devolve (campo, soma, estado, folga)."""
     checks: list[tuple[str, int, int, int]] = []
     approx_fields = {"population16Plus": 2 * slack_units, "a16to17": slack_units,
                      "a18to24": slack_units}
@@ -736,32 +704,30 @@ def build_payload(
     }
 
 
-def main() -> None:
-    args = parse_args()
-    if args.from_cache and args.cache_dir is None:
-        raise SystemExit("--from-cache exige --cache-dir apontando para o cache gravado.")
-    cache_dir = args.cache_dir.resolve() if args.cache_dir is not None else None
-    municipality_names = load_municipalities(
-        args.electorate_file.resolve(), args.expected_municipalities
-    )
-
+def _carregar_respostas(
+    args: argparse.Namespace, cache_dir: Path | None, municipality_names: dict[str, str]
+) -> tuple[str, dict[str, Any], list[tuple[dict[str, Any], Any]]]:
     if args.from_cache:
         manifest, payloads = load_from_cache(cache_dir)
         api = str(manifest["apiVariant"])
         if api != args.api:
             print(f"Nota: o cache foi gravado pela variante '{api}'; é ela que vale.")
-    else:
-        api = args.api
-        manifest, payloads = fetch_all(
-            sorted(municipality_names), api, args.batch_size, args.timeout, cache_dir
+        return api, manifest, payloads
+    api = args.api
+    manifest, payloads = fetch_all(
+        sorted(municipality_names), api, args.batch_size, args.timeout, cache_dir
+    )
+    if cache_dir is None:
+        print(
+            "ALERTA: rodando sem --cache-dir; a resposta bruta não ficou em disco "
+            "e só os SHA-256 do metadado permitem auditoria."
         )
-        if cache_dir is None:
-            print(
-                "ALERTA: rodando sem --cache-dir; a resposta bruta não ficou em disco "
-                "e só os SHA-256 do metadado permitem auditoria."
-            )
+    return api, manifest, payloads
 
-    entries = parse_batches(api, payloads)
+
+def _separar_estado(
+    entries: dict[str, dict[str, Any]], municipality_names: dict[str, str]
+) -> dict[str, Any]:
     state_entry = entries.pop(STATE_IBGE_CODE, None)
     if state_entry is None:
         raise SystemExit(
@@ -786,31 +752,32 @@ def main() -> None:
             f"ALERTA: {len(unrecognized)} nomes de categoria de idade não reconhecidos "
             f"foram ignorados: {', '.join(unrecognized[:10])}"
         )
+    return state_entry
 
+
+def _derivar_municipios(
+    entries: dict[str, dict[str, Any]], municipality_names: dict[str, str], allow: bool
+) -> tuple[dict[str, dict[str, Any]], list[str]]:
     approximated_codes: list[str] = []
     records: dict[str, dict[str, Any]] = {}
     for code in sorted(entries):
         label = f"município {code} ({municipality_names[code]})"
-        record, approximated = derive_locality(
-            entries[code], label, args.allow_quinquennial_approximation
-        )
+        record, approximated = derive_locality(entries[code], label, allow)
         records[code] = record
         if approximated:
             approximated_codes.append(code)
-    state_record, state_approximated = derive_locality(
-        state_entry, f"{STATE} (N3 {STATE_IBGE_CODE})", args.allow_quinquennial_approximation
-    )
+    return records, approximated_codes
 
-    for code, record in records.items():
-        validate_band_closure(code, record)
-    validate_band_closure(STATE, state_record)
-    slack_units = len(approximated_codes) + (1 if state_approximated else 0)
-    state_checks = check_state_closure(state_record, records, slack_units)
 
-    payload = build_payload(
-        records, state_record, manifest, cache_dir, approximated_codes, state_approximated
-    )
-
+def _imprimir_resumo(
+    leitura: tuple[str, dict[str, Any]],
+    records: dict[str, dict[str, Any]],
+    estado: tuple[dict[str, Any], list[tuple[str, int, int, int]]],
+    aproximacao: tuple[list[str], bool],
+) -> None:
+    api, manifest = leitura
+    state_record, state_checks = estado
+    approximated_codes, state_approximated = aproximacao
     total = state_record["populationTotal"]
     p16 = state_record["population16Plus"]
     print(
@@ -834,6 +801,41 @@ def main() -> None:
             "municípios (idades simples 15-19 ausentes). O metadado carrega o alerta; "
             "NÃO trate 16+ como exato."
         )
+
+
+def main() -> None:
+    args = parse_args()
+    if args.from_cache and args.cache_dir is None:
+        raise SystemExit("--from-cache exige --cache-dir apontando para o cache gravado.")
+    cache_dir = args.cache_dir.resolve() if args.cache_dir is not None else None
+    municipality_names = load_municipalities(
+        args.electorate_file.resolve(), args.expected_municipalities
+    )
+    api, manifest, payloads = _carregar_respostas(args, cache_dir, municipality_names)
+
+    entries = parse_batches(api, payloads)
+    state_entry = _separar_estado(entries, municipality_names)
+    allow = args.allow_quinquennial_approximation
+    records, approximated_codes = _derivar_municipios(entries, municipality_names, allow)
+    state_record, state_approximated = derive_locality(
+        state_entry, f"{STATE} (N3 {STATE_IBGE_CODE})", allow
+    )
+
+    for code, record in records.items():
+        validate_band_closure(code, record)
+    validate_band_closure(STATE, state_record)
+    slack_units = len(approximated_codes) + (1 if state_approximated else 0)
+    state_checks = check_state_closure(state_record, records, slack_units)
+
+    payload = build_payload(
+        records, state_record, manifest, cache_dir, approximated_codes, state_approximated
+    )
+    _imprimir_resumo(
+        (api, manifest),
+        records,
+        (state_record, state_checks),
+        (approximated_codes, state_approximated),
+    )
 
     if args.dry_run:
         print(f"Execução em modo --dry-run; nada foi gravado em {args.output.resolve()}.")

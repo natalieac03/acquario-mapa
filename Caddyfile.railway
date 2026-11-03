@@ -1,4 +1,4 @@
-# PIMENTA — variante do Caddyfile para rodar atrás do proxy de borda do Railway.
+# ACCORSI — variante do Caddyfile para rodar atrás do proxy de borda do Railway.
 #
 # Diferença em relação ao Caddyfile principal: aqui o Caddy NÃO faz TLS.
 # O proxy do Railway já termina HTTPS e encaminha HTTP simples para a porta
@@ -15,6 +15,19 @@
 {
 	admin off
 	auto_https off
+	# IP real do visitante para o limite do agente na demonstração pública.
+	# A borda do Railway fala com este container pela rede interna e acrescenta
+	# o IP do visitante ao X-Forwarded-For. Confiando nela, {client_ip} vira o
+	# IP do visitante; sem isso, todo mundo chegaria à API com o IP da borda e
+	# o limite por IP viraria um limite global. O modo estrito lê o cabeçalho da
+	# direita para a esquerda, então um X-Forwarded-For forjado pelo cliente
+	# (que fica à esquerda) é ignorado.
+	# Se a borda não vier de faixa privada, {client_ip} cai no IP da borda:
+	# nunca pior que antes. Conferência no README, seção "Vitrine pública".
+	servers {
+		trusted_proxies static private_ranges 100.64.0.0/10
+		trusted_proxies_strict
+	}
 }
 
 :{$PORT} {
@@ -27,7 +40,10 @@
 
 	handle /api/* {
 		reverse_proxy {$API_UPSTREAM} {
-			header_up X-Real-IP {remote_host}
+			# Um único valor, já resolvido: o uvicorn (FORWARDED_ALLOW_IPS="*")
+			# usa o primeiro item do X-Forwarded-For, que passa a ser este.
+			header_up X-Real-IP {client_ip}
+			header_up X-Forwarded-For {client_ip}
 		}
 	}
 

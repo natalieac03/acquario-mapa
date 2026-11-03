@@ -1,3 +1,18 @@
+/**
+ * Tipos de oportunidade: Gower, âncoras, classificação por regra e frases explicativas.
+ *
+ * - Fixtures sintéticos: nada depende de src/data, nada fica SKIP.
+ * - Gower: variável ausente sai da conta (virar 0 dispararia a distância); variável
+ *   constante no estado (amplitude 0) não entra, senão puxaria tudo para "mais
+ *   parecido"; par com poucas variáveis em comum é descartado (uma só não é evidência
+ *   de perfil). Os fixtures têm um terceiro território para o intervalo não degenerar.
+ * - Âncoras por lift com volume mínimo, nunca por volume de votos.
+ * - Explicação nunca usa linguagem causal nem sujeito humano coletivo; com
+ *   similaridade, declara semelhança, não previsão.
+ * - O card mostra só o motivo (sem nome, tipo nem ressalva, já ditos na tela); a
+ *   exportação mostra a frase inteira, que se apresenta sozinha numa linha de PDF ou
+ *   planilha; o motivo tem de estar contido nela (as mesmas razões).
+ */
 import assert from "node:assert/strict";
 import test from "node:test";
 import type { TerritoryMetrics } from "../../src/types/opportunity.ts";
@@ -16,8 +31,6 @@ import {
   type FeatureMatrix,
   type TerritoryFeatures,
 } from "../../src/utils/territoryFeatures.ts";
-
-/** Fixtures sintéticos: nada aqui depende de src/data, nada fica SKIP. */
 
 function territorio(
   ibgeCode: string,
@@ -78,14 +91,11 @@ function evidencia(over: Partial<TerritoryEvidence> = {}): TerritoryEvidence {
   };
 }
 
-// -------------------------------------------------------------------- Gower --
-
 test("territórios idênticos têm distância zero e similaridade 100", () => {
   const valores = { densidade: 50, pibPerCapita: 30_000, alfabetizacao: 95 };
   const m = matriz([
     territorio("A", "A", valores),
     territorio("B", "B", valores),
-    // Um terceiro só para o intervalo de cada variável não ser degenerado.
     territorio("C", "C", { densidade: 10, pibPerCapita: 10_000, alfabetizacao: 80 }),
   ]);
   const { distancia } = gowerDistance(m.territorios[0], m.territorios[1], m);
@@ -102,8 +112,6 @@ test("extremos opostos do intervalo dão distância 1", () => {
 });
 
 test("variável ausente sai da conta em vez de virar zero", () => {
-  // A e B iguais em densidade; B não tem PIB. Se o ausente virasse 0, a
-  // distância dispararia. Saindo da conta, permanece 0.
   const m = matriz([
     territorio("A", "A", { densidade: 50, pibPerCapita: 30_000 }),
     territorio("B", "B", { densidade: 50 }),
@@ -129,8 +137,6 @@ test("sem nenhuma variável comparável, a distância é null e não zero", () =
 });
 
 test("variável constante em todo o estado não infla a similaridade", () => {
-  // alfabetizacao igual em todos: amplitude 0. Se entrasse com distância 0,
-  // puxaria toda comparação para "mais parecido do que realmente é".
   const m = matriz([
     territorio("A", "A", { densidade: 10, alfabetizacao: 95 }),
     territorio("B", "B", { densidade: 110, alfabetizacao: 95 }),
@@ -160,8 +166,6 @@ test("pares com pouquíssimas variáveis comparadas são descartados", () => {
     territorio("B", "QuaseVazio", { densidade: 50 }),
     territorio("C", "C", { densidade: 10, pibPerCapita: 10_000 }),
   ]);
-  // Com mínimo 1, B entra (bate em densidade). Com mínimo 2, sai — uma
-  // variável em comum não é evidência de perfil parecido.
   assert.ok(findSimilarTerritories("A", m, { minimoDeFeatures: 1 }).some((r) => r.ibgeCode === "B"));
   assert.ok(!findSimilarTerritories("A", m, { minimoDeFeatures: 2 }).some((r) => r.ibgeCode === "B"));
 });
@@ -176,7 +180,6 @@ test("similaridade contra âncoras é a média das comparações válidas", () =
     minimoDeFeatures: 1,
   });
   assert.equal(comparacoes, 2);
-  // 100 (idêntico a A1) e 0 (extremo oposto de A2) -> média 50.
   assert.ok(similaridade !== null && Math.abs(similaridade - 50) < 1e-9);
 });
 
@@ -187,14 +190,10 @@ test("âncora inexistente não derruba o cálculo", () => {
   assert.equal(comparacoes, 0);
 });
 
-// ----------------------------------------------------------------- âncoras --
-
 test("âncoras saem por LIFT, não por volume de votos", () => {
   const contest = {
     territorios: [
-      // Colégio eleitoral gigante, desempenho medíocre.
       metricas({ ibgeCode: "GRANDE", nome: "Capital", votos: 50_000, validos: 900_000, lift: 0.9 }),
-      // Cidade pequena com desempenho muito acima da média.
       metricas({ ibgeCode: "FORTE", nome: "Pequena forte", votos: 900, validos: 3_000, lift: 2.1 }),
     ],
   } as never;
@@ -219,8 +218,6 @@ test("âncora precisa de volume mínimo — extremo minúsculo não entra", () =
     ["OK"],
   );
 });
-
-// ----------------------------------------------------- classificação por regra --
 
 test("consolidação: lift alto e estável entre eleições", () => {
   const c = classifyTerritory(
@@ -264,7 +261,6 @@ test("nova fronteira exige perfil compatível E desempenho baixo", () => {
   );
   assert.ok(compativelFraco.tipos.includes("novaFronteira"));
 
-  // Mesmo desempenho baixo, mas perfil incompatível: não é fronteira.
   const incompativel = classifyTerritory(
     evidencia({ atual: metricas({ lift: 0.5 }), similaridade: 30 }),
   );
@@ -315,7 +311,6 @@ test("uma eleição só gera aviso de tendência indisponível", () => {
 });
 
 test("tipo principal segue a ordem de prioridade declarada, não a de avaliação", () => {
-  // Cai em recuperação E afinidade não convertida ao mesmo tempo.
   const c = classifyTerritory(
     evidencia({
       atual: metricas({ lift: 0.8, participacaoNoBloco: 0.05, votos: 400 }),
@@ -333,8 +328,6 @@ test("território sem enquadramento não é forçado num tipo", () => {
   assert.equal(c.tipos.length, 0);
   assert.match(c.explicacao, /não sustentam uma classificação/);
 });
-
-// ------------------------------------------------------------- explicações --
 
 test("a explicação nomeia o território, o tipo e o motivo", () => {
   const c = classifyTerritory(
@@ -356,7 +349,6 @@ test("a explicação NUNCA afirma causa nem fala de pessoas", () => {
     evidencia({ atual: metricas({ participacaoNoBloco: 0.45 }) }),
     evidencia({ similaridade: 80, comparecimento: 0.6, comparecimentoReferencia: 0.75 }),
   ];
-  // Vocabulário proibido: linguagem causal e sujeito humano coletivo.
   const proibido =
     /\b(idosos|jovens|mulheres|homens|eleitores) (preferem|votam|votariam|apoiam)\b|\bpor causa d|\bcausa\b|\bgarantid|\bvai render\b|\bdará\b/i;
   for (const caso of casos) {
@@ -372,8 +364,6 @@ test("com similaridade, a explicação declara que é semelhança e não previs�
   assert.match(c.explicacao, /não\s+uma previsão/);
 });
 
-// ------------------------------------------------------------------ grupos --
-
 test("um território aparece em todos os tipos em que se enquadra", () => {
   const c = classifyTerritory(
     evidencia({
@@ -387,8 +377,6 @@ test("um território aparece em todos os tipos em que se enquadra", () => {
   assert.equal(grupos.get("consolidacao")?.length, 0);
 });
 
-// ------------------------------------------------- motivo x explicação --
-
 test("motivo diz o porquê sem repetir nome, tipo e ressalva", () => {
   const c = classifyTerritory(
     evidencia({
@@ -399,7 +387,6 @@ test("motivo diz o porquê sem repetir nome, tipo e ressalva", () => {
     }),
   );
 
-  // O que o card mostra: só a razão.
   assert.match(c.motivo, /desempenho/i);
   assert.ok(!c.motivo.includes("Anápolis"), "o nome já está no título do card");
   assert.ok(
@@ -411,13 +398,10 @@ test("motivo diz o porquê sem repetir nome, tipo e ressalva", () => {
     "a ressalva de similaridade é dita uma vez por lista, não uma por card",
   );
 
-  // O que a exportação continua mostrando: a frase inteira, que precisa se
-  // apresentar sozinha numa linha de PDF ou de planilha.
   assert.match(c.explicacao, /Anápolis/);
   assert.match(c.explicacao, /Base consolidada/);
   assert.match(c.explicacao, /não\s+uma previsão/);
 
-  // E as duas não podem divergir: a razão da tela tem de estar na frase longa.
   assert.ok(
     c.explicacao.includes(c.motivo.replace(/\.$/, "")),
     "motivo e explicação precisam sair das MESMAS razões",

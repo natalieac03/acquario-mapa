@@ -1,3 +1,15 @@
+/**
+ * Recorte territorial (selection): limite e persistência, agregação de
+ * indicadores, link compartilhado e CSV do recorte.
+ *
+ * - Toda taxa do recorte sai das somas (numerador e denominador), nunca da média
+ *   das taxas municipais: as fixtures são montadas para que a média de médias
+ *   dê um número visivelmente diferente da ponderada correta.
+ * - Município sem dado etário ou de alfabetização fica fora do numerador E do
+ *   denominador; recorte inteiro sem dado devolve null, com contagem completa.
+ * - O link limita o recorte a trinta códigos e descarta parâmetros inválidos.
+ * - O CSV deixa célula vazia para município sem dado do Censo.
+ */
 import assert from "node:assert/strict";
 import test from "node:test";
 import type { MunicipalityProfile } from "../../src/types/electorate.ts";
@@ -140,17 +152,12 @@ test("penetração do recorte é ponderada de verdade, nunca média de médias",
       bands: { a16to17: 10, a18to24: 50, a25to39: 90, a40to59: 90, a60plus: 60 },
     },
   });
-  // Sem dado etário: fica fora do numerador E do denominador.
   const third = municipality("3", "Cidade C", 1_000);
   const summary = aggregateTerritorialSelection([first, second, third], 10_000);
 
   assert.equal(summary.population16Plus, 700);
-  // Penetrações municipais: 25% e 100%. Média de médias daria 62,5%;
-  // a ponderada correta é (100 + 300) / 700 = 57,14%.
   assert.equal(Number(summary.electoralPenetrationPct?.toFixed(2)), 57.14);
-  // (20 + 60 + 10 + 50) / 700 = 20%
   assert.equal(summary.share16to24Pct, 20);
-  // (100 + 60) / 700 = 22,86%
   assert.equal(Number(summary.share60PlusPct?.toFixed(2)), 22.86);
   assert.equal(summary.missingAgeCount, 1);
 });
@@ -170,18 +177,14 @@ test("recorte inteiro sem dado etário devolve null e contagem completa", { skip
 
 test("alfabetização do recorte soma numerador e denominador, nunca média de taxas", { skip: BASE_PENDENTE ? INSTRUCAO_GERAR : false }, () => {
   const first = municipality("1", "Cidade A", 100, {
-    // Taxa municipal 90%: 900 alfabetizadas em 1.000 pessoas 15+.
     literacy: { literate15Plus: 900, population15Plus: 1_000, literacyRate: 90 },
   });
   const second = municipality("2", "Cidade B", 300, {
-    // Taxa municipal 99%: 8.910 alfabetizadas em 9.000 pessoas 15+.
     literacy: { literate15Plus: 8_910, population15Plus: 9_000, literacyRate: 99 },
   });
-  // Sem dado de alfabetização: fica fora do numerador E do denominador.
   const third = municipality("3", "Cidade C", 1_000);
   const summary = aggregateTerritorialSelection([first, second, third], 10_000);
 
-  // Média de médias daria 94,5%; a ponderada correta é 9.810 / 10.000 = 98,1%.
   assert.equal(summary.literacyRatePct, 98.1);
   assert.equal(summary.missingLiteracyCount, 1);
 });
@@ -276,7 +279,6 @@ test("CSV do recorte deixa célula vazia para município sem dado do Censo", { s
       population16Plus: 400,
       bands: { a16to17: 20, a18to24: 60, a25to39: 120, a40to59: 100, a60plus: 100 },
     },
-    // Taxa 96%: 480 alfabetizadas em 500 pessoas 15+.
     literacy: { literate15Plus: 480, population15Plus: 500, literacyRate: 96 },
   });
   const missing = municipality("2", "Cidade B", 300);

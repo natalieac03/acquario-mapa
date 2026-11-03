@@ -1,12 +1,17 @@
 /**
- * Gera os JSONs SINTÉTICOS do harness visual (scripts/dev/harness/fixtures).
- *
- * Uso: node scripts/dev/harness/gerar-fixtures.mjs
- *
- * Estes dados NÃO são reais e NUNCA entram no bundle de produção: o
- * vite.config.ts do harness troca os snapshots por eles APENAS quando o
- * servidor de desenvolvimento do harness roda. O build de produção
- * (npm run build na raiz) não conhece este diretório.
+ * Gera os JSONs SINTÉTICOS do harness visual (scripts/dev/harness/fixtures):
+ * `node scripts/dev/harness/gerar-fixtures.mjs`. NÃO são reais e NUNCA entram no
+ * bundle: só o vite.config.ts do harness troca os snapshots por eles. LCG de
+ * semente fixa, para os screenshots serem reprodutíveis. Idade e alfabetização
+ * só têm metadados (o indicador padrão, mulheres no eleitorado, não depende
+ * delas); a % da candidata cresce com a proporção de mulheres (correlação de
+ * brinquedo). Casos de propósito: só o pleito estadual de 2022 tem recorte por
+ * bairro (o TSE publica locais desde 2022; é o cargo com UM pleito de recorte,
+ * sem com o que comparar); os locais usam os MESMOS ids da vista "locais" de
+ * main.tsx, e "99999-9-9999" fora do cadastro simula renumeração de seção entre
+ * eleições, que a tela tem de contar e declarar; no pleito estadual Anápolis
+ * entra (urna do estado inteiro); "Setor Sul" some de 2020 nos bairros de
+ * Goiânia — ausência (null) que o gráfico mostra como buraco, não zero.
  */
 import { writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
@@ -15,7 +20,6 @@ import { fileURLToPath } from "node:url";
 const aqui = dirname(fileURLToPath(import.meta.url));
 const destino = join(aqui, "fixtures");
 
-// Gerador determinístico (LCG) para os screenshots serem reprodutíveis.
 let semente = 42;
 function aleatorio() {
   semente = (semente * 1103515245 + 12345) % 2147483648;
@@ -61,7 +65,6 @@ const nomes = [
   ["5204656", "Campos Verdes", 3800],
 ];
 
-// --- eleitorado + gênero (fonte dos indicadores) ---------------------------
 const municipiosEleitorado = {};
 for (const [ibge, nome, eleitorado] of nomes) {
   const proporcaoFeminina = 0.47 + aleatorio() * 0.08;
@@ -91,8 +94,6 @@ writeFileSync(
   ),
 );
 
-// Estrutura etária e alfabetização: metadados válidos, sem municípios — o
-// indicador padrão da janela (mulheres no eleitorado) não depende deles.
 for (const nome of ["age-structure.json", "literacy.json"]) {
   writeFileSync(
     join(destino, nome),
@@ -107,12 +108,11 @@ for (const nome of ["age-structure.json", "literacy.json"]) {
   );
 }
 
-// --- trajetória da candidatura ----------------------------------------------
 function candidatura(resultado) {
   return {
     sqCandidato: "000000000000",
-    nomeCompleto: "CANDIDATA EXEMPLO (FIXTURE)",
-    nomeUrna: "Paulo Pimenta",
+    nomeCompleto: "ADRIANA ACCORSI (FIXTURE)",
+    nomeUrna: "Adriana Accorsi",
     partido: "PT",
     numero: "1313",
     situacaoCandidatura: "APTO",
@@ -127,7 +127,6 @@ function pleitoEstadual(ano, votoBase) {
     const validos = Math.round(eleitorado * (0.6 + aleatorio() * 0.2));
     const proporcaoFeminina =
       municipiosEleitorado[ibge].gender.female / eleitorado;
-    // Correlação de brinquedo: % dela cresce com a proporção de mulheres.
     const pct =
       Math.max(
         0.4,
@@ -159,9 +158,6 @@ function pleitoEstadual(ano, votoBase) {
     municipiosComVoto: nomes.length,
     concentracaoPercentual: { top5: 62.4, top10: 74.9, top20: 88.2 },
     votosSemLocalDeVotacao: 0,
-    // Desde 2022 o TSE publica o cadastro de locais, então só o pleito de 2022
-    // tem recorte por bairro. É de propósito: é o cargo com UM pleito de
-    // recorte, o caso em que a seção de bairros não tem com o que comparar.
     temRecorteSubmunicipal: ano === 2022,
     municipios,
     locais: LOCAIS_ESTADUAIS[ano] ?? null,
@@ -179,11 +175,6 @@ function pleitoEstadual(ano, votoBase) {
   };
 }
 
-/* Locais de votação sintéticos, com os MESMOS ids que a vista "locais" do
-   harness usa em scripts/dev/harness/main.tsx. O id "99999-9-9999" existe de
-   propósito e não está no cadastro de locais: é o caso real de renumeração de
-   seção entre eleições, que a tela precisa contar e declarar em vez de
-   descartar em silêncio. */
 const LOCAIS_MUNICIPAIS = {
   2020: {
     "10010-1-1010": 5200,
@@ -197,7 +188,6 @@ const LOCAIS_MUNICIPAIS = {
   },
 };
 
-/* No pleito ESTADUAL ela estava na urna do estado inteiro: Anápolis entra. */
 const LOCAIS_ESTADUAIS = {
   2022: {
     "10010-1-1010": 3100,
@@ -207,9 +197,6 @@ const LOCAIS_ESTADUAIS = {
   },
 };
 
-/* Bairros sintéticos de Goiânia: o suficiente para a visão Geral ter recorte
-   para comparar. "Setor Sul" some de 2020 DE PROPÓSITO — é o caso de ausência
-   (null), que a linha do gráfico precisa mostrar como buraco em vez de zero. */
 const BAIRROS_FIXTURE = {
   2016: { "setor central": 4100, "setor bueno": 3050, "setor sul": 2600, "campinas": 1900 },
   2020: { "setor central": 6300, "setor bueno": 5100, "campinas": 3050 },
@@ -253,7 +240,7 @@ const dataset = {
   metadata: {
     schemaVersion: 1,
     state: "GO",
-    slug: "candidata-principal",
+    slug: "adriana-accorsi",
     nomeConsultado: "FIXTURE SINTÉTICA — apenas harness visual",
     pleitos: 5,
     anos: [2016, 2018, 2020, 2022, 2024],
@@ -270,7 +257,7 @@ const dataset = {
 };
 
 writeFileSync(
-  join(destino, "candidata-principal.json"),
+  join(destino, "adriana-accorsi.json"),
   JSON.stringify(dataset, null, 1),
 );
 

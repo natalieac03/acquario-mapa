@@ -1,31 +1,46 @@
+# Logs
+logs
+*.log
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+pnpm-debug.log*
+lerna-debug.log*
+
+node_modules
+dist
+dist-ssr
+*.local
+.env
+backend/.env
+backend/.venv/
+backend/*.db
+backend/.pytest_cache/
+backend/**/__pycache__/
+*.pyc
+
+# Raw electoral datasets (large and reproducible)
+data/raw/
+perfil_eleitorado_*.zip
+municipio_tse_ibge.zip
+votacao_secao_*.zip
+consulta_cand_*.zip
+
+# Editor directories and files
+.vscode/*
+!.vscode/extensions.json
+.idea
+.DS_Store
+*.suo
+*.ntvs*
+*.njsproj
+*.sln
+*.sw?
 
 # Dados brutos baixados pelo gerar_dados.sh
 dados_tse/
 
-# Bancos SQLite locais (o conftest recria o de teste do zero a cada teste)
-backend/acqr_test.db
-backend/acqr_dev.db
+# Backups locais
+.backups/
 
-# Dependencias e ambientes
-node_modules/
-backend/.venv/
-.venv/
-__pycache__/
-*.pyc
-
-# Backups locais de sessao
-*.bak-*
-
-# Bancos locais de teste/dev
-backend/acqr_test.db
-backend/acqr_dev.db
-
-# Warehouse DuckDB do Transferegov: ~100 MB, acima do limite do GitHub.
-# Vai apenas para dentro da imagem Docker, no build local (ver backend/Dockerfile).
-backend/data/warehouse/
-dist/
-
-# Ambiente local do frontend (chave do Google Maps — nunca commitar)
-.env.local
-acquario-mapa-backend/.env
-acquario-mapa-backend/
+/scripts/dev/relatorio_tamanho.md

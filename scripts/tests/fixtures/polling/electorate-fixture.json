@@ -1,20 +1,20 @@
 {
   "metadata": {
     "mode": "synthetic-fixture",
-    "state": "RS",
+    "state": "GO",
     "municipalityCount": 2,
-    "warning": "Recorte sintético apenas para testes; não substitui electorate-rs.json."
+    "warning": "Recorte sintético apenas para testes; não substitui electorate.json."
   },
   "municipalities": {
-    "4305108": {
-      "ibgeCode": "4305108",
-      "tseCode": "85995",
-      "name": "Caxias do Sul"
+    "5201108": {
+      "ibgeCode": "5201108",
+      "tseCode": "92215",
+      "name": "Anápolis"
     },
-    "4314902": {
-      "ibgeCode": "4314902",
-      "tseCode": "88013",
-      "name": "Porto Alegre"
+    "5208707": {
+      "ibgeCode": "5208707",
+      "tseCode": "93734",
+      "name": "Goiânia"
     }
   }
 }

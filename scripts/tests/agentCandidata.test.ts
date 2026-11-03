@@ -1,3 +1,18 @@
+/**
+ * Protege a ferramenta votacao_da_candidata do agente: bairros, ranking municipal,
+ * destaque por município, trajetória e o texto do motivo quando falta dado.
+ *
+ * - O motivo de indisponibilidade pesa tanto quanto o número: nunca afirma que o dado
+ *   não existe (existe no TSE; falta o processamento local) e cita o comando que gera.
+ * - Payload sintético inline, com números inventados: nenhum teste é pulado e nada
+ *   depende dos snapshots de src/data. Fixture: vereadora 2020 (pleito mais antigo com
+ *   bairros), deputada federal 2022 (sem recorte submunicipal; um município sem
+ *   denominador, que fica fora do ranking por % e nunca aparece com 0%) e prefeita 2024.
+ * - O contexto é montado à mão: a ferramenta só lê municipios, indiceEleitorado e
+ *   trajetoriaCandidata; o resto entra vazio, daí as conversões de tipo.
+ * - Sem pleito pedido, vale o mais recente que TEM bairros; "menores" inverte a lista
+ *   mas cada item mantém a posição do ranking.
+ */
 import assert from "node:assert/strict";
 import test from "node:test";
 import type { ContextoAgente } from "../../src/types/agent.ts";
@@ -5,33 +20,18 @@ import type {
   CandidateContest,
   CandidateDataset,
   CandidateMunicipio,
-} from "../../src/types/candidate.ts";
+} from "../../src/types/candidate/index.ts";
 import type { ElectionDataset } from "../../src/types/elections.ts";
 import type { MunicipalityProfile } from "../../src/types/electorate.ts";
 import type { PartySpectrumRegistry } from "../../src/types/spectrum.ts";
-import type { PartySpectrumIndex } from "../../src/utils/spectrum.ts";
+import type { PartySpectrumIndex } from "../../src/utils/spectrum/index.ts";
 import {
   executarFerramenta,
   FERRAMENTAS_AGENTE,
   NOMES_FERRAMENTAS_IMPLEMENTADAS,
   resolverPleitoDaCandidata,
-} from "../../src/utils/agentTools.ts";
-
-/**
- * Ferramenta `votacao_da_candidata` — a que faltava.
- *
- * O defeito que originou este arquivo: perguntaram ao agente quais os três
- * bairros que mais votam na candidata em Goiânia; o dado estava na tela, mas
- * nenhuma ferramenta lia a trajetória dela. Sem ferramenta, o modelo INVENTOU
- * uma explicação ("os dados por bairro ainda não foram gerados"). Por isso os
- * testes daqui cobrem, com igual peso, o caminho feliz e o texto do motivo
- * quando não há dado — a mentira nasceu no motivo, não no número.
- *
- * Tudo é payload SINTÉTICO inline: nenhum destes testes é pulado, porque nada
- * aqui depende dos snapshots de src/data (que nesta instalação ainda são
- * placeholders). Os números não são de eleição nenhuma — são inventados de
- * propósito, para o teste falar só sobre o comportamento do motor.
- */
+} from "../../src/utils/agent/index.ts";
+import { flexionar } from "../../src/config/campanha.ts";
 
 const GOIANIA = "5208707";
 const ANAPOLIS = "5201108";
@@ -125,7 +125,6 @@ function contest(
   };
 }
 
-/** Vereadora 2020 em Goiânia — o pleito mais antigo COM recorte de bairros. */
 const CONTEST_2020 = contest("2020-13-1", 2020, {
   officeCode: 13,
   officeName: "Vereador",
@@ -138,15 +137,12 @@ const CONTEST_2020 = contest("2020-13-1", 2020, {
   },
 });
 
-/** Deputada federal 2022 — sem recorte submunicipal, e com um município sem %. */
 const CONTEST_2022 = contest("2022-6-1", 2022, {
   votosNoEstado: 9000,
   municipiosComVoto: 3,
   municipios: {
     [GOIANIA]: municipio("Goiânia", 6000),
     [ANAPOLIS]: municipio("Anápolis", 2000, { percentualValidos: 20 }),
-    // Sem denominador apurado: fica FORA do ranking por % dos válidos, e
-    // jamais aparece com 0%.
     [RIO_VERDE]: municipio("Rio Verde", 1000, {
       validos: 0,
       percentualValidos: null,
@@ -157,7 +153,6 @@ const CONTEST_2022 = contest("2022-6-1", 2022, {
   },
 });
 
-/** Prefeita 2024 em Goiânia — o pleito mais recente, com bairros. */
 const CONTEST_2024 = contest("2024-11-1", 2024, {
   officeCode: 11,
   officeName: "Prefeito",
@@ -204,7 +199,7 @@ const TRAJETORIA_PENDENTE: CandidateDataset = {
   metadata: {
     schemaVersion: 1,
     state: "GO",
-    slug: "candidata-principal",
+    slug: "adriana-accorsi",
     status: "pendente",
     pleitos: 0,
     anos: [],
@@ -213,11 +208,6 @@ const TRAJETORIA_PENDENTE: CandidateDataset = {
   contests: [],
 };
 
-/**
- * Contexto montado à mão. A ferramenta só lê `municipios`, `indiceEleitorado` e
- * `trajetoriaCandidata`; os demais campos pertencem às outras ferramentas e
- * entram vazios — daí as conversões, que não escondem nenhum cálculo.
- */
 function criarContexto(
   trajetoria: CandidateDataset | null,
   indiceEleitorado: Record<string, number> | null = {
@@ -272,10 +262,6 @@ function exigirErro(resposta: Awaited<ReturnType<typeof executarFerramenta>>) {
 const chamar = (argumentos: Record<string, unknown>, contexto: ContextoAgente) =>
   executarFerramenta("votacao_da_candidata", argumentos, contexto);
 
-// ---------------------------------------------------------------------------
-// Contrato
-// ---------------------------------------------------------------------------
-
 test("votacao_da_candidata está declarada no contrato e implementada no despachante", () => {
   assert.ok(
     FERRAMENTAS_AGENTE.some((ferramenta) => ferramenta.name === "votacao_da_candidata"),
@@ -283,10 +269,6 @@ test("votacao_da_candidata está declarada no contrato e implementada no despach
   );
   assert.ok(NOMES_FERRAMENTAS_IMPLEMENTADAS.includes("votacao_da_candidata"));
 });
-
-// ---------------------------------------------------------------------------
-// Bairros: a pergunta que originou a ferramenta
-// ---------------------------------------------------------------------------
 
 test("bairros de um município saem do mais votado para o menos, no pleito mais recente com recorte", async () => {
   const contexto = criarContexto(TRAJETORIA);
@@ -300,8 +282,6 @@ test("bairros de um município saem do mais votado para o menos, no pleito mais 
     { posicaoNoMunicipio: 2, bairro: "SETOR CENTRAL", votos: 700 },
     { posicaoNoMunicipio: 3, bairro: "JARDIM AMERICA", votos: 500 },
   ]);
-  // Sem pleito pedido, vale o mais recente QUE TEM bairros — não o mais
-  // recente da trajetória, que pode não ter recorte submunicipal.
   assert.equal(resposta.resumo?.pleito, "2024 · Prefeito");
   assert.equal(resposta.resumo?.votosNoMunicipio, 2000);
   assert.equal(resposta.fonte.pleito, "2024 · Prefeito");
@@ -329,8 +309,6 @@ test("bairros aceitam pleito por texto livre no feminino e ordem invertida", asy
     ),
   );
   assert.equal(resposta.resumo?.pleito, "2020 · Vereador");
-  // "menores" inverte a leitura, mas a posição continua sendo a do ranking:
-  // o 1º da lista é o menos votado, carimbado com a posição 3.
   assert.deepEqual(resposta.dados, [
     { posicaoNoMunicipio: 3, bairro: "CAMPINAS", votos: 90 },
     { posicaoNoMunicipio: 2, bairro: "SETOR BUENO", votos: 400 },
@@ -372,10 +350,6 @@ test("recorte por bairros sem município recusa em vez de escolher uma cidade so
   );
   assert.match(resposta.motivo, /precisa do argumento "municipio"/);
 });
-
-// ---------------------------------------------------------------------------
-// Municípios: pleito mais recente por padrão
-// ---------------------------------------------------------------------------
 
 test("sem pleito informado, o ranking municipal usa o pleito mais recente", async () => {
   const contexto = criarContexto(TRAJETORIA);
@@ -427,7 +401,6 @@ test("município sem valor da métrica fica fora do ranking, com aviso, nunca co
   const resposta = exigirOk(
     await chamar({ pleito: "2022-6-1", metrica: "percentualValidos" }, contexto),
   );
-  // Rio Verde não apurou válidos: sem denominador não há percentual.
   assert.equal(resposta.total, 2);
   assert.deepEqual(
     resposta.dados.map((linha) => (linha as { municipio: string }).municipio),
@@ -454,9 +427,6 @@ test("a métrica por 1.000 eleitores some quando o eleitorado ainda é placehold
   const resposta = exigirOk(
     await chamar({ pleito: "2022-6-1", metrica: "votosPorMilEleitores" }, comEleitorado),
   );
-  // A densidade reordena o ranking: Anápolis (2.000 votos em 250 mil
-  // eleitores = 8 por mil) passa à frente de Goiânia (6.000 em 1 milhão = 6
-  // por mil), que lidera o voto absoluto.
   assert.deepEqual(
     resposta.dados.map((linha) => [
       (linha as { municipio: string }).municipio,
@@ -469,10 +439,6 @@ test("a métrica por 1.000 eleitores some quando o eleitorado ainda é placehold
     ],
   );
 });
-
-// ---------------------------------------------------------------------------
-// Município citado sem pleito: um destaque por universo de disputa
-// ---------------------------------------------------------------------------
 
 test("município citado sem pleito devolve a eleição mais recente de cada universo", async () => {
   const contexto = criarContexto(TRAJETORIA);
@@ -530,10 +496,6 @@ test("município com voto mas sem denominador reporta os votos em vez de sumir",
   );
 });
 
-// ---------------------------------------------------------------------------
-// Trajetória
-// ---------------------------------------------------------------------------
-
 test("a trajetória sai em ordem cronológica, com cargo, ano, turno e resultado", async () => {
   const contexto = criarContexto(TRAJETORIA);
   const resposta = exigirOk(await chamar({ recorte: "trajetoria" }, contexto));
@@ -547,9 +509,9 @@ test("a trajetória sai em ordem cronológica, com cargo, ano, turno e resultado
       (linha as { resultado: string }).resultado,
     ]),
     [
-      [2020, "Vereador", 1, 4000, "Eleita"],
-      [2022, "Deputado Federal", 1, 9000, "Eleita"],
-      [2024, "Prefeito", 1, 2000, "Não eleita"],
+      [2020, "Vereador", 1, 4000, flexionar("Eleita", "Eleito")],
+      [2022, "Deputado Federal", 1, 9000, flexionar("Eleita", "Eleito")],
+      [2024, "Prefeito", 1, 2000, flexionar("Não eleita", "Não eleito")],
     ],
   );
   assert.equal(
@@ -563,10 +525,6 @@ test("a trajetória sai em ordem cronológica, com cargo, ano, turno e resultado
   assert.equal(resposta.fonte.ano, 2024);
 });
 
-// ---------------------------------------------------------------------------
-// Indisponibilidade: o motivo precisa ser VERDADEIRO e específico
-// ---------------------------------------------------------------------------
-
 test("trajetória pendente devolve ok:false com o motivo real e o comando que gera", async () => {
   const resposta = exigirErro(
     await chamar({ recorte: "bairros", municipio: "Goiânia" }, criarContexto(TRAJETORIA_PENDENTE)),
@@ -574,9 +532,6 @@ test("trajetória pendente devolve ok:false com o motivo real e o comando que ge
   assert.match(resposta.motivo, /ainda não foi gerada nesta instalação/);
   assert.match(resposta.motivo, /gerar_dados\.sh/);
   assert.match(resposta.motivo, /src\/data\/candidato/);
-  // O motivo NUNCA pode afirmar que o dado não existe: ele existe no TSE, o
-  // que falta é o processamento local. Foi essa troca que produziu a resposta
-  // falsa que originou a ferramenta.
   assert.match(resposta.motivo, /O dado existe no TSE/);
 });
 
@@ -585,10 +540,6 @@ test("contexto sem a trajetória não é confundido com trajetória pendente", a
   assert.match(resposta.motivo, /não foi entregue a esta sessão/);
   assert.match(resposta.motivo, /não ausência do dado no TSE/);
 });
-
-// ---------------------------------------------------------------------------
-// Argumentos
-// ---------------------------------------------------------------------------
 
 test("argumento inválido devolve ok:false sem lançar", async () => {
   const contexto = criarContexto(TRAJETORIA);

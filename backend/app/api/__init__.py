@@ -1,1 +1,1 @@
-"""API package."""
+"""Pacote da API HTTP: router agregador e módulos de rota."""

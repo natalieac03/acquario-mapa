@@ -1,17 +1,33 @@
+"""Cadastros de apoiadores: CRUD, importação, listagem individual e resumo agregado.
+
+A listagem INDIVIDUAL é só para coordenação e administração, sempre auditada e com teto de
+MAX_LIST_LIMIT por página (quem precisa de mais pagina, e cada página fica na trilha). O
+painel não a usa para desenhar o mapa: usa /summary, agregado por GROUP BY no banco, que
+nunca devolve registro individual. k-anonimato: grupo (município, status, fonte) com 1 a
+PRIVACY_THRESHOLD-1 cadastros sai null; o município entra em suppressed_municipality_count
+e o cluster abaixo do limiar nem aparece.
+"Recente" = criado nos últimos RECENT_DAYS dias; "revoked" nunca entra no agregado.
+"""
+
 from __future__ import annotations
 
-from collections import defaultdict
-from datetime import date
-from typing import Annotated
+from dataclasses import dataclass
+from datetime import date, timedelta
+from typing import Annotated, Literal, get_args
 
 from fastapi import APIRouter, Depends, HTTPException, Query, Request, status
-from sqlalchemy import func, select
+from sqlalchemy import case, func, select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
 from ...audit import add_audit_log
 from ...database import get_db
-from ...dependencies import AuthContext, get_auth_context, require_csrf_roles
+from ...dependencies import (
+    AuthContext,
+    get_auth_context,
+    require_csrf_roles,
+    require_roles,
+)
 from ...models import CampaignRegistration, Municipality, utcnow
 from ...schemas import (
     RegistrationClusterSummary,
@@ -21,14 +37,19 @@ from ...schemas import (
     RegistrationList,
     RegistrationMunicipalitySummary,
     RegistrationOut,
+    RegistrationSource,
     RegistrationStatus,
     RegistrationSummary,
     RegistrationUpdate,
 )
-from ...security import hash_secret
+from ...security import hash_registration_reference
 
 router = APIRouter(prefix="/registrations", tags=["registrations"])
 PRIVACY_THRESHOLD = 5
+MAX_LIST_LIMIT = 1000
+RECENT_DAYS = 30
+RegistrationWindow = Literal["30", "90", "all"]
+ActiveRegistrationStatus = Literal["pending", "contacted", "completed"]
 
 
 def registration_out(
@@ -58,7 +79,7 @@ def registration_out(
 
 
 def external_reference_hash(value: str | None) -> str | None:
-    return hash_secret(value.strip().casefold()) if value else None
+    return hash_registration_reference(value.strip().casefold()) if value else None
 
 
 def create_registration_record(
@@ -87,37 +108,50 @@ def create_registration_record(
     )
 
 
-@router.get("", response_model=RegistrationList)
+@dataclass
+class FiltrosDaListagem:
+    municipality_ibge_code: Annotated[str | None, Query(pattern=r"^\d{7}$")] = None
+    source: RegistrationSource | None = None
+    follow_up_status: RegistrationStatus | None = None
+    include_revoked: bool = False
+    include_expired: bool = False
+    offset: Annotated[int, Query(ge=0)] = 0
+    limit: Annotated[int, Query(ge=1, le=MAX_LIST_LIMIT)] = 500
+
+
+@router.get(
+    "",
+    response_model=RegistrationList,
+    description=(
+        "Listagem INDIVIDUAL: só coordenação e administração, e sempre auditada.\n"
+        "\n"
+        "O painel não usa esta rota para desenhar o mapa (usa /summary, agregado);\n"
+        "ela existe para conferência pontual, e cada leitura fica na trilha."
+    ),
+)
 def list_registrations(
-    _context: Annotated[AuthContext, Depends(get_auth_context)],
+    request: Request,
+    context: Annotated[AuthContext, Depends(require_roles("admin", "coordinator"))],
     db: Annotated[Session, Depends(get_db)],
-    municipality_ibge_code: str | None = Query(default=None, pattern=r"^\d{7}$"),
-    source: str | None = None,
-    follow_up_status: RegistrationStatus | None = None,
-    include_revoked: bool = False,
-    include_expired: bool = False,
-    offset: int = Query(default=0, ge=0),
-    limit: int = Query(default=500, ge=1, le=5000),
+    filtros: Annotated[FiltrosDaListagem, Depends()],
 ) -> RegistrationList:
     filters = []
-    if municipality_ibge_code:
+    if filtros.municipality_ibge_code:
         filters.append(
-            CampaignRegistration.municipality_ibge_code == municipality_ibge_code
+            CampaignRegistration.municipality_ibge_code == filtros.municipality_ibge_code
         )
-    if source:
-        if source not in {"field", "event", "digital", "referral"}:
-            raise HTTPException(status_code=422, detail="Fonte de cadastro inválida.")
-        filters.append(CampaignRegistration.source == source)
-    if follow_up_status:
-        filters.append(CampaignRegistration.follow_up_status == follow_up_status)
-    if not include_revoked:
+    if filtros.source:
+        filters.append(CampaignRegistration.source == filtros.source)
+    if filtros.follow_up_status:
+        filters.append(CampaignRegistration.follow_up_status == filtros.follow_up_status)
+    if not filtros.include_revoked:
         filters.extend(
             [
                 CampaignRegistration.revoked_at.is_(None),
                 CampaignRegistration.follow_up_status != "revoked",
             ]
         )
-    if not include_expired:
+    if not filtros.include_expired:
         filters.append(CampaignRegistration.retention_until >= date.today())
 
     total = int(
@@ -126,30 +160,6 @@ def list_registrations(
         )
         or 0
     )
-    rows = db.execute(
-        select(CampaignRegistration, Municipality.name)
-        .join(
-            Municipality,
-            Municipality.ibge_code == CampaignRegistration.municipality_ibge_code,
-        )
-        .where(*filters)
-        .order_by(CampaignRegistration.created_at.desc())
-        .offset(offset)
-        .limit(limit)
-    )
-    return RegistrationList(
-        items=[registration_out(item, name) for item, name in rows],
-        total=total,
-        offset=offset,
-        limit=limit,
-    )
-
-
-@router.get("/summary", response_model=RegistrationSummary)
-def registration_summary(
-    _context: Annotated[AuthContext, Depends(get_auth_context)],
-    db: Annotated[Session, Depends(get_db)],
-) -> RegistrationSummary:
     rows = list(
         db.execute(
             select(CampaignRegistration, Municipality.name)
@@ -157,69 +167,178 @@ def registration_summary(
                 Municipality,
                 Municipality.ibge_code == CampaignRegistration.municipality_ibge_code,
             )
-            .where(
-                CampaignRegistration.revoked_at.is_(None),
-                CampaignRegistration.follow_up_status != "revoked",
-                CampaignRegistration.retention_until >= date.today(),
-            )
+            .where(*filters)
+            .order_by(CampaignRegistration.created_at.desc())
+            .offset(filtros.offset)
+            .limit(filtros.limit)
         )
     )
-    municipality_groups: dict[str, list[tuple[CampaignRegistration, str]]] = defaultdict(list)
-    cluster_groups: dict[
-        tuple[str, str, str], list[tuple[CampaignRegistration, str]]
-    ] = defaultdict(list)
-    for registration, municipality_name in rows:
-        municipality_groups[registration.municipality_ibge_code].append(
-            (registration, municipality_name)
-        )
-        if registration.latitude is not None and registration.longitude is not None:
-            cluster_groups[
-                (
-                    registration.municipality_ibge_code,
-                    registration.neighborhood,
-                    registration.cep_prefix,
-                )
-            ].append((registration, municipality_name))
+    add_audit_log(
+        db,
+        request,
+        action="registration.list_viewed",
+        resource_type="campaign_registration",
+        user_id=context.user.id,
+        metadata={
+            "filters": {
+                "municipality_ibge_code": filtros.municipality_ibge_code,
+                "source": filtros.source,
+                "follow_up_status": filtros.follow_up_status,
+                "include_revoked": filtros.include_revoked,
+                "include_expired": filtros.include_expired,
+                "offset": filtros.offset,
+                "limit": filtros.limit,
+            },
+            "returned_count": len(rows),
+            "total": total,
+        },
+    )
+    db.commit()
+    return RegistrationList(
+        items=[registration_out(item, name) for item, name in rows],
+        total=total,
+        offset=filtros.offset,
+        limit=filtros.limit,
+    )
 
-    municipalities = [
-        RegistrationMunicipalitySummary(
-            municipality_ibge_code=municipality_id,
-            municipality_name=group[0][1],
-            count=len(group),
-            pending_count=sum(
-                item.follow_up_status == "pending" for item, _name in group
-            ),
-        )
-        for municipality_id, group in municipality_groups.items()
+
+def _visivel(contagem: int) -> int | None:
+    return contagem if contagem == 0 or contagem >= PRIVACY_THRESHOLD else None
+
+
+@router.get(
+    "/summary",
+    response_model=RegistrationSummary,
+    description=(
+        "Agregado para o mapa: nunca devolve registro individual.\n"
+        "\n"
+        "Os filtros são os mesmos do painel (janela, fontes, status). Tudo é\n"
+        "contado com GROUP BY no banco; nenhuma linha individual sai daqui. Grupo\n"
+        "(município ou cluster) com menos de PRIVACY_THRESHOLD cadastros não tem a\n"
+        "contagem revelada: o município sai com contagens null e entra em\n"
+        "suppressed_municipality_count; o cluster nem aparece."
+    ),
+)
+def registration_summary(
+    _context: Annotated[AuthContext, Depends(get_auth_context)],
+    db: Annotated[Session, Depends(get_db)],
+    window: RegistrationWindow = "all",
+    sources: Annotated[list[RegistrationSource] | None, Query()] = None,
+    statuses: Annotated[list[ActiveRegistrationStatus] | None, Query()] = None,
+) -> RegistrationSummary:
+    agora = utcnow()
+    hoje = agora.date()
+    recente_desde = agora - timedelta(days=RECENT_DAYS)
+    filtros = [
+        CampaignRegistration.revoked_at.is_(None),
+        CampaignRegistration.follow_up_status != "revoked",
+        CampaignRegistration.retention_until >= hoje,
+        CampaignRegistration.source.in_(sources or list(get_args(RegistrationSource))),
+        CampaignRegistration.follow_up_status.in_(
+            statuses or list(get_args(ActiveRegistrationStatus))
+        ),
     ]
-    municipalities.sort(key=lambda item: (-item.count, item.municipality_name))
+    if window != "all":
+        filtros.append(CampaignRegistration.created_at >= agora - timedelta(days=int(window)))
 
-    clusters = []
+    recente = func.sum(case((CampaignRegistration.created_at >= recente_desde, 1), else_=0))
+    pendente = func.sum(case((CampaignRegistration.follow_up_status == "pending", 1), else_=0))
+
+    por_municipio = db.execute(
+        select(
+            CampaignRegistration.municipality_ibge_code,
+            Municipality.name,
+            func.count(),
+            recente,
+            pendente,
+        )
+        .join(Municipality, Municipality.ibge_code == CampaignRegistration.municipality_ibge_code)
+        .where(*filtros)
+        .group_by(CampaignRegistration.municipality_ibge_code, Municipality.name)
+    ).all()
+
+    municipalities: list[RegistrationMunicipalitySummary] = []
+    suppressed_municipality_count = 0
+    total_active = 0
+    for codigo, nome, contagem, recentes, pendentes in por_municipio:
+        contagem = int(contagem)
+        total_active += contagem
+        oculto = _visivel(contagem) is None
+        suppressed_municipality_count += int(oculto)
+        municipalities.append(
+            RegistrationMunicipalitySummary(
+                municipality_ibge_code=codigo,
+                municipality_name=nome,
+                count=None if oculto else contagem,
+                recent_count=None if oculto else int(recentes or 0),
+                pending_count=None if oculto else int(pendentes or 0),
+            )
+        )
+    municipalities.sort(key=lambda item: (-(item.count or 0), item.municipality_name))
+
+    def contar_por(coluna) -> dict[str, int | None]:
+        linhas = db.execute(select(coluna, func.count()).where(*filtros).group_by(coluna)).all()
+        return {str(chave): _visivel(int(valor)) for chave, valor in linhas}
+
+    por_cluster = db.execute(
+        select(
+            CampaignRegistration.municipality_ibge_code,
+            Municipality.name,
+            CampaignRegistration.neighborhood,
+            CampaignRegistration.cep_prefix,
+            func.count(),
+            func.avg(CampaignRegistration.latitude),
+            func.avg(CampaignRegistration.longitude),
+            recente,
+            pendente,
+        )
+        .join(Municipality, Municipality.ibge_code == CampaignRegistration.municipality_ibge_code)
+        .where(
+            *filtros,
+            CampaignRegistration.latitude.is_not(None),
+            CampaignRegistration.longitude.is_not(None),
+        )
+        .group_by(
+            CampaignRegistration.municipality_ibge_code,
+            Municipality.name,
+            CampaignRegistration.neighborhood,
+            CampaignRegistration.cep_prefix,
+        )
+    ).all()
+    clusters: list[RegistrationClusterSummary] = []
     suppressed_cluster_count = 0
-    for (municipality_id, neighborhood, cep_prefix), group in cluster_groups.items():
-        if len(group) < PRIVACY_THRESHOLD:
+    for codigo, nome, bairro, prefixo, contagem, latitude, longitude, recentes, pendentes in (
+        por_cluster
+    ):
+        if int(contagem) < PRIVACY_THRESHOLD:
             suppressed_cluster_count += 1
             continue
-        latitudes = [item.latitude for item, _name in group if item.latitude is not None]
-        longitudes = [item.longitude for item, _name in group if item.longitude is not None]
         clusters.append(
             RegistrationClusterSummary(
-                municipality_ibge_code=municipality_id,
-                municipality_name=group[0][1],
-                neighborhood=neighborhood,
-                cep_prefix=cep_prefix,
-                latitude=round(sum(latitudes) / len(latitudes), 3),
-                longitude=round(sum(longitudes) / len(longitudes), 3),
-                count=len(group),
+                municipality_ibge_code=codigo,
+                municipality_name=nome,
+                neighborhood=bairro,
+                cep_prefix=prefixo,
+                latitude=round(float(latitude), 3),
+                longitude=round(float(longitude), 3),
+                count=int(contagem),
+                recent_count=int(recentes or 0),
+                pending_count=int(pendentes or 0),
             )
         )
     clusters.sort(key=lambda item: (-item.count, item.municipality_name, item.neighborhood))
 
     return RegistrationSummary(
         privacy_threshold=PRIVACY_THRESHOLD,
-        total_active=len(rows),
+        reference_date=hoje,
+        window=window,
+        recent_days=RECENT_DAYS,
+        total_active=total_active,
         municipality_count=len(municipalities),
+        suppressed_municipality_count=suppressed_municipality_count,
         suppressed_cluster_count=suppressed_cluster_count,
+        by_status=contar_por(CampaignRegistration.follow_up_status),
+        by_source=contar_por(CampaignRegistration.source),
         municipalities=municipalities,
         clusters=clusters,
     )

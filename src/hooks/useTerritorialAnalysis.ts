@@ -1,4 +1,9 @@
-import { useCallback, useEffect, useState } from "react";
+/**
+ * Estado persistido da análise territorial; estado vindo de link compartilhado
+ * vence o salvo.
+ */
+import { useCallback } from "react";
+import { usePersistentState } from "./usePersistentState";
 import type {
   AnalysisBand,
   AnalysisMetricId,
@@ -9,49 +14,25 @@ import {
   getDefaultAnalysisState,
   sanitizeAnalysisState,
   toggleAnalysisBand,
-} from "../utils/analysis";
-
-const ANALYSIS_STORAGE_KEY = "acqr:territorial-analysis:v1";
-
-function readAnalysisState() {
-  if (typeof window === "undefined") return null;
-
-  try {
-    const value = window.localStorage.getItem(ANALYSIS_STORAGE_KEY);
-    return value ? (JSON.parse(value) as unknown) : null;
-  } catch {
-    return null;
-  }
-}
-
-function writeAnalysisState(value: unknown) {
-  if (typeof window === "undefined") return;
-
-  try {
-    window.localStorage.setItem(ANALYSIS_STORAGE_KEY, JSON.stringify(value));
-  } catch {
-    // O mapa continua funcional quando o armazenamento está indisponível.
-  }
-}
+} from "../utils/analysis/index.ts";
 
 export function useTerritorialAnalysis(initialState?: unknown) {
-  const [state, setState] = useState(() =>
-    sanitizeAnalysisState(
-      initialState === undefined ? readAnalysisState() : initialState,
-    ),
+  const [state, setState] = usePersistentState(
+    "territorial-analysis:v1",
+    sanitizeAnalysisState,
+    { origem: (lerSalvo) => (initialState === undefined ? lerSalvo() : initialState) },
   );
 
-  useEffect(() => writeAnalysisState(state), [state]);
 
   const setMetricId = useCallback((metricId: AnalysisMetricId) => {
     setState((current) => ({ ...current, metricId }));
-  }, []);
+  }, [setState]);
 
   const setSortDirection = useCallback(
     (sortDirection: AnalysisSortDirection) => {
       setState((current) => ({ ...current, sortDirection }));
     },
-    [],
+    [setState],
   );
 
   const toggleBand = useCallback((band: AnalysisBand) => {
@@ -59,16 +40,16 @@ export function useTerritorialAnalysis(initialState?: unknown) {
       ...current,
       activeBands: toggleAnalysisBand(current.activeBands, band),
     }));
-  }, []);
+  }, [setState]);
 
   const showAllBands = useCallback(() => {
     setState((current) => ({
       ...current,
       activeBands: [...ALL_ANALYSIS_BANDS],
     }));
-  }, []);
+  }, [setState]);
 
-  const resetAnalysis = useCallback(() => setState(getDefaultAnalysisState()), []);
+  const resetAnalysis = useCallback(() => setState(getDefaultAnalysisState()), [setState]);
 
   return {
     state,

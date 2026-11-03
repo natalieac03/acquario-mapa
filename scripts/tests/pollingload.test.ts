@@ -1,3 +1,11 @@
+/**
+ * Protege a máquina de carregamento da camada de locais (pollingLoad): só `idle` dispara,
+ * todo resultado em voo encerra o `loading` (vazio vira missing, falha vira error), cancelar
+ * só desfaz pedido em voo e religar a camada não rebaixa dados já carregados.
+ * - Remonte do efeito (cleanup + novo ciclo) tem de chegar a "ready", nunca ficar em loading.
+ * - Guarda estrutural: o efeito de usePollingPlaces não pode depender de `placesStatus`, o
+ *   status que ele mesmo altera; isso reintroduz o spinner eterno.
+ */
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import test from "node:test";
@@ -113,11 +121,6 @@ test("conjunto vazio vira missing e falha vira error, nunca loading eterno", asy
   assert.equal(failed.rejected, 1);
 });
 
-// Regressão do spinner eterno: o efeito que baixa os locais era refeito porque
-// dependia do próprio status. React rodava o cleanup do ciclo anterior — que
-// era dono da promessa em voo — e o segundo ciclo saía cedo pelo guarda de
-// status. Resultado: o status ficava preso em "loading". Reencenamos ciclo,
-// cleanup e novo ciclo: o carregamento tem de chegar a "ready".
 test("remonte do efeito não deixa o status preso em loading", async () => {
   const probe = createProbe();
   let calls = 0;
@@ -173,8 +176,6 @@ test("trocar de pleito reabre o carregamento dos votos", () => {
   assert.equal(keyRef.current, "2022-presidente");
 });
 
-// Guarda estrutural: qualquer volta de `placesStatus` para as dependências do
-// efeito de carregamento reintroduz o spinner eterno.
 test("o efeito dos locais não depende do status que ele mesmo altera", () => {
   const source = readFileSync(
     new URL("../../src/hooks/usePollingPlaces.ts", import.meta.url),

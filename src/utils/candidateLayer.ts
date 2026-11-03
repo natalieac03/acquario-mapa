@@ -1,3 +1,18 @@
+/**
+ * Camada "candidato" do mapa: coroplético do desempenho DELA por município, no pleito e
+ * na métrica da aba da candidata. null quando não pode ser oferecida (trajetória pendente
+ * ou sem pleito), como o histórico do TSE: quem chama cai na camada padrão e explica.
+ * 1. Pleito MUNICIPAL (régua do cargo do TSE, 11/13, nunca lista de anos): fora da cidade
+ *    não é zero voto, ela não estava na urna; fora da escala e do ranking, cinza, com o
+ *    porquê. Uma cidade só não tem distribuição: passo do meio da rampa, e faixa herdada
+ *    de outro pleito não a apaga.
+ * 2. Pleito ESTADUAL/FEDERAL: município ausente apurou ZERO voto, e zero é dado; votos
+ *    por 1.000 eleitores vale 0 onde há eleitorado, os percentuais (válidos, partido) não.
+ * - Por 1.000 eleitores divide pelo ELEITORADO APTO, nunca população, e o texto diz isso.
+ *   É o padrão (compara cidades sem a capital comer o mapa); sem eleitorado, votos.
+ * - Rampa = POLLING_CANDIDATE_COLORS (mesmo voto nominal, outro recorte). Estado salvo só
+ *   vale com o que existe hoje. O tooltip distingue "não disputou" de "falta denominador".
+ */
 import type { AnalysisBand } from "../types/analysis";
 import type {
   CandidateDataset,
@@ -7,13 +22,13 @@ import type {
   CandidateLayerState,
   CandidateRankingMetricId,
   ElectorateIndex,
-} from "../types/candidate";
+} from "../types/candidate/index.ts";
 import {
   ALL_ANALYSIS_BANDS,
   calculateQuantileThresholds,
   getAnalysisBand,
   toggleAnalysisBand,
-} from "./analysis.ts";
+} from "./analysis/index.ts";
 import {
   CANDIDATE_RANKING_METRICS,
   formatRankingValue,
@@ -24,41 +39,13 @@ import {
   isCandidatePendente,
   votosPorMilEleitores,
 } from "./candidate.ts";
-import { getMunicipalScope, isMunicipalContest } from "./candidateStats.ts";
+import { getMunicipalScope, isMunicipalContest } from "./candidateStats/index.ts";
 import { formatInteger } from "./electorate.ts";
-import { POLLING_CANDIDATE_COLORS } from "./pollingPlaces.ts";
+import { POLLING_CANDIDATE_COLORS } from "./pollingPlaces/index.ts";
 
-/**
- * Motor da camada "candidato" do mapa: o coroplético do desempenho DELA,
- * município a município, no pleito e na métrica escolhidos na aba da candidata.
- *
- * As duas regras que este arquivo existe para não deixar escapar:
- *
- * 1. pleito MUNICIPAL (prefeita/vereadora, cargos 11/13) aconteceu em UMA
- *    cidade. Município fora dela não é zero voto: ela não estava na urna.
- *    Fica fora da escala, fora do ranking e com a cor de dado ausente, e a
- *    interface é obrigada a dizer por quê;
- * 2. pleito ESTADUAL/FEDERAL tinha o nome dela na urna do estado inteiro:
- *    município ausente do pleito apurou ZERO voto dela, e zero é dado. O que
- *    pode faltar ali é o DENOMINADOR da métrica (eleitorado, válidos, voto do
- *    partido); sem denominador a taxa é null, cinza e fora da escala.
- */
 
-/**
- * Rampa da camada: a MESMA de "votos dela por local de votação"
- * (POLLING_CANDIDATE_COLORS), porque as duas leituras medem o voto nominal
- * dela em recortes diferentes. A validação de contraste e o ΔE contra o cinza
- * de dado ausente estão documentados na constante original, em
- * utils/pollingPlaces.ts.
- */
 export const CANDIDATE_LAYER_COLORS = POLLING_CANDIDATE_COLORS;
 
-/**
- * O denominador de cada métrica, escrito por extenso. "Votos por 1.000
- * eleitores" divide pelo ELEITORADO APTO do TSE, não pela população: por
- * habitante entraria no denominador quem não vota. São réguas diferentes, e a
- * camada diz qual está usando.
- */
 const DENOMINADOR_NOTAS: Record<CandidateRankingMetricId, string | null> = {
   votos: null,
   percentualValidos:
@@ -66,7 +53,7 @@ const DENOMINADOR_NOTAS: Record<CandidateRankingMetricId, string | null> = {
   percentualPartido:
     "Denominador: votos do partido dela apurados no município.",
   votosPorMilEleitores:
-    "Denominador: eleitorado apto do município (TSE), não a população.",
+    "Denominador: eleitorado apto do município (TSE) — não a população.",
 };
 
 export function getCandidateLayerDenominadorNota(
@@ -77,12 +64,6 @@ export function getCandidateLayerDenominadorNota(
 
 const METRIC_IDS = new Set(CANDIDATE_RANKING_METRICS.map((metric) => metric.id));
 
-/**
- * Estado inicial da camada e do painel. A leitura de entrada é "votos por
- * 1.000 eleitores", única métrica que compara cidades de tamanhos muito
- * diferentes sem que a capital coma o mapa. Sem o snapshot do eleitorado essa
- * métrica não existe e o padrão cai em votos absolutos.
- */
 export function getDefaultCandidateLayerState(
   dataset: CandidateDataset,
   electorateIndex: ElectorateIndex,
@@ -94,11 +75,6 @@ export function getDefaultCandidateLayerState(
   };
 }
 
-/**
- * Estado vindo do armazenamento local: só sobrevive o que ainda existe nos
- * dados de hoje. Pleito que sumiu do JSON (ou métrica sem denominador nesta
- * instalação) volta ao padrão.
- */
 export function sanitizeCandidateLayerState(
   value: unknown,
   dataset: CandidateDataset,
@@ -154,104 +130,64 @@ export function toggleCandidateLayerBand(
 
 export type CandidateLayerInput = {
   dataset: CandidateDataset;
-  /** Municípios da malha: o universo que o mapa pinta. */
   municipios: CandidateLayerMunicipio[];
   electorateIndex: ElectorateIndex;
   state: CandidateLayerState;
 };
 
-/**
- * Modelo da camada; null quando ela NÃO pode ser oferecida (trajetória
- * pendente ou sem nenhum pleito). Mesmo contrato do histórico do TSE
- * (`electionModel`): quem chama cai na camada padrão e explica.
- */
-export function buildCandidateLayerModel(
-  input: CandidateLayerInput,
-): CandidateLayerModel | null {
-  const { dataset, municipios, electorateIndex, state } = input;
-  if (isCandidatePendente(dataset)) return null;
+type Pleito = CandidateDataset["contests"][number];
 
-  const contest =
-    dataset.contests.find((item) => item.id === state.contestId) ??
-    dataset.contests[0] ??
-    null;
-  if (!contest) return null;
+function valorSemRegistro(metricId: CandidateRankingMetricId, eleitorado: number | null) {
+  if (metricId === "votos") return 0;
+  if (metricId === "votosPorMilEleitores") return votosPorMilEleitores(0, eleitorado);
+  return null;
+}
 
-  const eleitoradoPendente = electorateIndex === null;
-  // Métrica de taxa sem snapshot do eleitorado não tem denominador: cair em
-  // votos absolutos mostra dado; insistir mostraria 246 municípios cinza.
-  const metricId: CandidateRankingMetricId =
-    eleitoradoPendente && getCandidateRankingMetric(state.metricId).requiresElectorate
-      ? "votos"
-      : state.metricId;
-  const metric = getCandidateRankingMetric(metricId);
-  const escopoMunicipal = getMunicipalScope(contest);
-  // Prefeita/vereadora se disputam DENTRO de um município: cidade fora do
-  // pleito não teve o nome dela na urna. A régua vem do cargo do TSE, nunca de
-  // uma lista de anos ou de candidaturas fixada em código.
-  const pleitoMunicipal = isMunicipalContest(contest);
+function itemDoMunicipio(
+  municipio: CandidateLayerMunicipio,
+  contest: Pleito,
+  contexto: { metricId: CandidateRankingMetricId; electorateIndex: ElectorateIndex; pleitoMunicipal: boolean },
+): CandidateLayerItem {
+  const eleitorado = contexto.electorateIndex?.[municipio.ibgeCode] ?? null;
+  const registro = contest.municipios[municipio.ibgeCode];
 
-  const items: CandidateLayerItem[] = municipios.map((municipio) => {
-    const eleitorado = electorateIndex?.[municipio.ibgeCode] ?? null;
-    const registro = contest.municipios[municipio.ibgeCode];
-
-    // Caso 1: pleito municipal. Onde ela não concorreu não existe voto zero,
-    // existe ausência de disputa (com mais de uma cidade no arquivo, a regra
-    // continua valendo por cidade).
-    if (pleitoMunicipal && !registro) {
-      return {
-        ibgeCode: municipio.ibgeCode,
-        nome: municipio.name,
-        votos: null,
-        value: null,
-        band: null,
-        eleitorado,
-        status: "foraDaDisputa",
-        rank: null,
-      };
-    }
-
-    // Caso 2: pleito estadual/federal sem registro do município. Ela estava na
-    // urna do estado inteiro, então o município apurou ZERO voto dela, e zero é
-    // dado. O que falta é denominador: votos por 1.000 eleitores existe (0)
-    // quando há eleitorado; os percentuais não, porque válidos e voto do
-    // partido não foram apurados no arquivo dela.
-    const votos = registro ? registro.votos : 0;
-    const value = registro
-      ? getRankingMetricValue(registro, metricId, eleitorado)
-      : metricId === "votos"
-        ? 0
-        : metricId === "votosPorMilEleitores"
-          ? // Zero voto sobre o eleitorado apto é taxa de verdade (0), e
-            // continua null onde não há eleitorado apurado.
-            votosPorMilEleitores(0, eleitorado)
-          : // % dos válidos e % do partido precisam de denominadores que o
-            // arquivo dela só traz onde ela teve voto.
-            null;
-
+  if (contexto.pleitoMunicipal && !registro) {
     return {
       ibgeCode: municipio.ibgeCode,
-      nome: registro?.nome ?? municipio.name,
-      votos,
-      value,
+      nome: municipio.name,
+      votos: null,
+      value: null,
       band: null,
       eleitorado,
-      status: value === null ? "semDenominador" : "medido",
+      status: "foraDaDisputa",
       rank: null,
     };
-  });
+  }
 
+  const votos = registro ? registro.votos : 0;
+  const value = registro
+    ? getRankingMetricValue(registro, contexto.metricId, eleitorado)
+    : valorSemRegistro(contexto.metricId, eleitorado);
+  return {
+    ibgeCode: municipio.ibgeCode,
+    nome: registro?.nome ?? municipio.name,
+    votos,
+    value,
+    band: null,
+    eleitorado,
+    status: value === null ? "semDenominador" : "medido",
+    rank: null,
+  };
+}
+
+function classificar(items: CandidateLayerItem[]) {
   const medidos = items.filter((item) => item.value !== null);
   const valores = medidos.map((item) => item.value as number);
-  // Um valor só (o caso do pleito municipal) não tem distribuição: quintil
-  // sobre um ponto pintaria a cidade como "a faixa mais baixa".
   const escalaPorQuantil = valores.length >= 2;
   const thresholds = escalaPorQuantil ? calculateQuantileThresholds(valores) : [];
 
   for (const item of items) {
     if (item.value === null) continue;
-    // Sem escala, a cidade recebe o passo do meio da rampa; a ponta escura
-    // sugeriria um "topo de escala" que não existe.
     item.band = escalaPorQuantil
       ? getAnalysisBand(item.value, thresholds)
       : (2 as AnalysisBand);
@@ -266,23 +202,45 @@ export function buildCandidateLayerModel(
   ordenados.forEach((item, index) => {
     item.rank = index + 1;
   });
+  return { medidos, escalaPorQuantil, thresholds };
+}
 
-  const bandCounts = ALL_ANALYSIS_BANDS.map(
-    (band) => items.filter((item) => item.band === band).length,
+export function buildCandidateLayerModel(
+  input: CandidateLayerInput,
+): CandidateLayerModel | null {
+  const { dataset, municipios, electorateIndex, state } = input;
+  if (isCandidatePendente(dataset)) return null;
+
+  const contest =
+    dataset.contests.find((item) => item.id === state.contestId) ??
+    dataset.contests[0] ??
+    null;
+  if (!contest) return null;
+
+  const eleitoradoPendente = electorateIndex === null;
+  const metricId: CandidateRankingMetricId =
+    eleitoradoPendente && getCandidateRankingMetric(state.metricId).requiresElectorate
+      ? "votos"
+      : state.metricId;
+  const pleitoMunicipal = isMunicipalContest(contest);
+  const items = municipios.map((municipio) =>
+    itemDoMunicipio(municipio, contest, { metricId, electorateIndex, pleitoMunicipal }),
   );
+  const { medidos, escalaPorQuantil, thresholds } = classificar(items);
 
   return {
     contest,
     contestLabel: getContestLabel(contest),
     officeLabel: getOfficeLabel(contest),
-    metric,
+    metric: getCandidateRankingMetric(metricId),
     metricId,
     eleitoradoPendente,
-    escopoMunicipal,
+    escopoMunicipal: getMunicipalScope(contest),
     escalaPorQuantil,
     thresholds,
-    bandCounts,
-    // Faixa herdada de outro pleito não pode apagar a única cidade pintada.
+    bandCounts: ALL_ANALYSIS_BANDS.map(
+      (band) => items.filter((item) => item.band === band).length,
+    ),
     activeBands: escalaPorQuantil
       ? [...state.activeBands]
       : [...ALL_ANALYSIS_BANDS],
@@ -296,7 +254,6 @@ export function buildCandidateLayerModel(
   };
 }
 
-/** Rótulo do intervalo de uma faixa, na unidade da métrica ativa. */
 export function getCandidateLayerRangeLabel(
   metricId: CandidateRankingMetricId,
   thresholds: number[],
@@ -311,17 +268,10 @@ export function getCandidateLayerRangeLabel(
   return `> ${formatRankingValue(metricId, thresholds[band - 1] ?? 0)} até ${formatRankingValue(metricId, thresholds[band] ?? 0)}`;
 }
 
-/** Nome curto da camada para o botão "Camada ativa" e para o aria-label. */
 export function getCandidateLayerShortLabel(model: CandidateLayerModel): string {
   return `${model.contest.candidatura.nomeUrna} · ${model.metric.shortLabel}`;
 }
 
-/**
- * Linha curta do que a camada está pintando, para o cartão "Camada ativa".
- * Na taxa o denominador vai junto na forma mais curta possível: "por 1.000
- * eleitores" sem complemento faz supor habitantes. A nota completa fica na
- * legenda e no painel.
- */
 export function describeCandidateLayer(model: CandidateLayerModel): string {
   const base = `${model.contest.electionYear} · ${model.officeLabel}`;
   if (model.metricId === "votosPorMilEleitores") {
@@ -330,11 +280,6 @@ export function describeCandidateLayer(model: CandidateLayerModel): string {
   return `${base} · ${model.metric.shortLabel.toLowerCase()}`;
 }
 
-/**
- * O que o tooltip do município diz. Cada ausência tem a sua frase: "ela não
- * disputou aqui" e "aqui falta denominador" são leituras diferentes do mesmo
- * cinza; um "sem dado" genérico apagaria a informação.
- */
 export function describeCandidateLayerItem(
   model: CandidateLayerModel,
   item: CandidateLayerItem | null | undefined,
@@ -343,7 +288,7 @@ export function describeCandidateLayerItem(
 
   if (item.status === "foraDaDisputa") {
     const cidade = model.escopoMunicipal?.nome ?? "outra cidade";
-    return `Fora da disputa. ${model.contest.electionYear} foi pleito municipal, disputado em ${cidade}`;
+    return `Fora da disputa — ${model.contest.electionYear} foi pleito municipal, disputado em ${cidade}`;
   }
 
   if (item.status === "semDenominador") {

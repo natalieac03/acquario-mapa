@@ -1,3 +1,8 @@
+/**
+ * CSV para planilha pt-BR: separador ";", decimal com vírgula, BOM no início.
+ * Proteção contra injeção de fórmula: célula que começa com =, +, - ou @ ganha
+ * apóstrofo, exceto número puro (ex.: "-0,007"), que a planilha deve ler como número.
+ */
 export type CsvCell = string | number;
 
 export function formatCsvDecimal(value: number) {
@@ -13,8 +18,6 @@ const NUMERIC_CELL_PATTERN = /^-?\d+(?:[.,]\d+)?$/;
 
 export function escapeCsvCell(value: CsvCell) {
   const original = String(value);
-  // Proteção contra injeção de fórmula: prefixa =, +, - ou @ com apóstrofo,
-  // exceto em número puro (ex.: "-0,007"), que a planilha deve ler como número.
   const needsProtection =
     /^[=+\-@]/.test(original) && !NUMERIC_CELL_PATTERN.test(original);
   const protectedValue = needsProtection ? `'${original}` : original;

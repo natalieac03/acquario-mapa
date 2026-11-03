@@ -1,14 +1,17 @@
+/**
+ * Máquina de estados do carregamento sob demanda (locais e votos), fora do React.
+ * - O efeito que baixa os dados depende só de `active`, com o status numa referência:
+ *   depender do próprio status faria a troca "idle" -> "loading" rodar o cleanup e
+ *   cancelar a promessa em voo, prendendo o status em "loading".
+ * - Só "idle" dispara: pedido concluído (ready/missing/error) não é refeito, e é isso
+ *   que mantém o cache de módulo valendo a pena. Carregado ou carregando, não há nada a
+ *   iniciar nem a cancelar.
+ * - Cancelar só desfaz pedido EM VOO: resultado obtido sobrevive a desligar e religar a
+ *   camada, sem novo download. Falha limpa o payload (reject).
+ * - Chave nova (outro pleito) volta a "idle" para o próximo runPollingLoad buscar.
+ */
 import type { PollingDataStatus } from "../types/pollingPlaces";
 
-/**
- * MÁQUINA DE ESTADOS DO CARREGAMENTO SOB DEMANDA (locais e votos).
- *
- * Vive fora do React: o efeito que baixa os dados não pode depender do próprio
- * status, senão a troca "idle" → "loading" muda as dependências, o cleanup
- * roda, o `cancelled` da promessa em voo vira `true` e o status fica preso em
- * "loading" (spinner eterno). Com o status numa referência, o efeito depende
- * só de `active`.
- */
 export type PollingLoadEvent =
   | { type: "start" }
   | { type: "settle"; hasData: boolean }
@@ -20,8 +23,6 @@ export function reducePollingLoadStatus(
   event: PollingLoadEvent,
 ): PollingDataStatus {
   switch (event.type) {
-    // Só sai de "idle": um pedido já concluído (ready/missing/error) não é
-    // refeito, é isso que mantém o cache de módulo valendo a pena.
     case "start":
       return status === "idle" ? "loading" : status;
     case "settle":
@@ -32,8 +33,6 @@ export function reducePollingLoadStatus(
         : status;
     case "fail":
       return status === "loading" ? "error" : status;
-    // Cancelar só desfaz um pedido EM VOO. Um resultado já obtido sobrevive a
-    // desligar e religar a camada, sem novo download.
     case "cancel":
       return status === "loading" ? "idle" : status;
   }
@@ -42,18 +41,11 @@ export function reducePollingLoadStatus(
 export type PollingLoadStatusRef = { current: PollingDataStatus };
 
 export type PollingLoadHandlers<T> = {
-  /** Espelha o status da referência no estado do React. */
   publish: (status: PollingDataStatus) => void;
-  /** Guarda o payload e diz se o conjunto tem dados úteis. */
   receive: (dataset: T | null) => boolean;
-  /** Limpa o payload quando o carregamento falha. */
   reject: () => void;
 };
 
-/**
- * Dispara um carregamento no máximo uma vez por status "idle" e devolve o
- * cancelamento usado no cleanup do efeito (desmontagem ou camada desligada).
- */
 export function runPollingLoad<T>(
   statusRef: PollingLoadStatusRef,
   load: () => Promise<T | null>,
@@ -67,7 +59,6 @@ export function runPollingLoad<T>(
     return true;
   };
 
-  // Já carregado (ou carregando): nada a iniciar e nada a cancelar depois.
   if (!apply({ type: "start" })) return () => {};
 
   let cancelled = false;
@@ -89,10 +80,6 @@ export function runPollingLoad<T>(
   };
 }
 
-/**
- * Devolve o status inicial de um pedido cuja chave mudou (outro pleito): volta
- * para "idle" para o próximo `runPollingLoad` buscar os dados novos.
- */
 export function resetPollingLoadKey(
   statusRef: PollingLoadStatusRef,
   keyRef: { current: string },

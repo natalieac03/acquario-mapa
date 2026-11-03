@@ -24,8 +24,10 @@ Uso:
     python3 scripts/tests/multiyear_fixture.py
     python3 scripts/process_tse_sections.py \
         --sections-dir scripts/tests/fixtures/polling-multiyear \
-        --places-file 2022=scripts/tests/fixtures/polling-multiyear/eleitorado_local_votacao_2022.zip \
-        --places-file 2024=scripts/tests/fixtures/polling-multiyear/eleitorado_local_votacao_2024.zip \
+        --places-file \
+          2022=scripts/tests/fixtures/polling-multiyear/eleitorado_local_votacao_2022.zip \
+        --places-file \
+          2024=scripts/tests/fixtures/polling-multiyear/eleitorado_local_votacao_2024.zip \
         --electorate-file scripts/tests/fixtures/polling-multiyear/electorate-fixture.json \
         --candidates-dir scripts/tests/fixtures/polling-multiyear/cand \
         --output-dir scripts/tests/fixtures/polling-multiyear/out \
@@ -33,6 +35,16 @@ Uso:
         --expected-municipalities 1
     python3 scripts/tests/multiyear_fixture.py --check scripts/tests/fixtures/polling-multiyear/out
 """
+
+# - O pacote real de votação por seção identifica a candidatura por SQ_CANDIDATO e NÃO repete a
+#   sigla na linha: ela vem do consulta_cand (SQ_CANDIDATO -> sigla). 2022 sai sem a coluna,
+#   como o TSE publica (write_zip grava só as colunas de cada arquivo), e 2024 com ela, para
+#   exercitar os dois caminhos.
+# - 2022 usa as seções 96/97; em 2024 o TSE renumerou para 501/502 e a 501 passou a votar na
+#   Escola: os votos de cada ano seguem a numeração do seu ano (a 96 ainda muda de prédio no
+#   2º turno de 2022).
+# - EXPECTED_ELECTORATE vem só do cadastro mais recente (2024), nunca 2022 + 2024 somados.
+# - _places_file aceita places-<uf>.json ou o legado places.json.
 
 from __future__ import annotations
 
@@ -44,12 +56,15 @@ import sys
 from pathlib import Path
 from zipfile import ZIP_DEFLATED, ZipFile
 
-STATE = "GO"
-SOURCE_ENCODING = "latin-1"
-TSE_CODE = "88013"
-IBGE_CODE = "4314902"
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+from estado import CAPITAL_IBGE  # noqa: E402
+from estado import UF as STATE  # noqa: E402
 
-CTG_ID = f"{TSE_CODE}-58-1198"
+SOURCE_ENCODING = "latin-1"
+TSE_CODE = "93734"
+IBGE_CODE = CAPITAL_IBGE
+
+COMUNITARIO_ID = f"{TSE_CODE}-58-1198"
 ESCOLA_ID = f"{TSE_CODE}-58-1791"
 
 PLACE_COLUMNS = [
@@ -58,10 +73,6 @@ PLACE_COLUMNS = [
     "NM_LOCAL_VOTACAO", "DS_ENDERECO", "NM_BAIRRO", "NR_CEP", "NR_LATITUDE",
     "NR_LONGITUDE", "QT_ELEITOR_SECAO",
 ]
-# O pacote real de votação por seção identifica a candidatura por SQ_CANDIDATO e
-# NÃO repete a sigla do partido na linha — a sigla vem do cadastro de
-# candidaturas. O fixture reproduz os dois formatos de propósito: 2022 sem a
-# coluna (como o TSE publica) e 2024 com ela, para exercitar os dois caminhos.
 VOTE_COLUMNS = [
     "DT_GERACAO", "ANO_ELEICAO", "CD_TIPO_ELEICAO", "NR_TURNO", "DT_ELEICAO", "SG_UF",
     "CD_MUNICIPIO", "NR_ZONA", "NR_SECAO", "CD_CARGO", "NR_VOTAVEL", "NM_VOTAVEL",
@@ -75,31 +86,27 @@ CANDIDATE_COLUMNS = [
     "DS_SIT_TOT_TURNO",
 ]
 
-# SQ_CANDIDATO -> sigla, como o consulta_cand entrega.
 CANDIDATES_2022 = {"111": ("1", "PT"), "222": ("3", "PSDB")}
 
-CTG = dict(
-    NR_LOCAL_VOTACAO="1198", NM_LOCAL_VOTACAO="CTG SENTINELA DA QUERENCIA",
-    DS_ENDERECO="RUA PETROPOLIS, 709", NM_BAIRRO="CENTRO", NR_CEP="95200000",
-    NR_LATITUDE="-28.512333", NR_LONGITUDE="-50.948731",
+COMUNITARIO = dict(
+    NR_LOCAL_VOTACAO="1198", NM_LOCAL_VOTACAO="CENTRO COMUNITARIO SINTETICO",
+    DS_ENDERECO="RUA SINTETICA 4, 709", NM_BAIRRO="CENTRO", NR_CEP="74000000",
+    NR_LATITUDE="-16.679900", NR_LONGITUDE="-49.255400",
 )
 ESCOLA = dict(
     NR_LOCAL_VOTACAO="1791", NM_LOCAL_VOTACAO="ESCOLA MUNICIPAL PEDRO ALVARES CABRAL",
-    DS_ENDERECO="RUA MARCO AURELIO, 191", NM_BAIRRO="VILA NOVA", NR_CEP="95211191",
-    NR_LATITUDE="-28.51142969", NR_LONGITUDE="-50.94959998",
+    DS_ENDERECO="RUA SINTETICA 220, 191", NM_BAIRRO="VILA NOVA", NR_CEP="74643010",
+    NR_LATITUDE="-16.66980000", NR_LONGITUDE="-49.24310000",
 )
 
-# 2022 usa as seções 96/97; em 2024 o TSE renumerou para 501/502 e a 501 passou a
-# votar na Escola. Os votos de cada ano têm de seguir a numeração do seu ano.
 EXPECTED = {
-    "2022-1-1": {CTG_ID: 200},      # Presidente 1º turno, seção 96 no CTG
-    "2022-1-2": {ESCOLA_ID: 500},   # Presidente 2º turno, seção 96 realocada
-    "2022-3-1": {CTG_ID: 150},      # Governador, seção 97 no CTG
-    "2024-11-1": {ESCOLA_ID: 180, CTG_ID: 140},  # Prefeito, seções 501/502
-    "2024-13-1": {ESCOLA_ID: 90},   # Vereador, seção 501
+    "2022-1-1": {COMUNITARIO_ID: 200},
+    "2022-1-2": {ESCOLA_ID: 500},
+    "2022-3-1": {COMUNITARIO_ID: 150},
+    "2024-11-1": {ESCOLA_ID: 180, COMUNITARIO_ID: 140},
+    "2024-13-1": {ESCOLA_ID: 90},
 }
-# Só do cadastro de 2024, o mais recente: nunca 2022 + 2024 somados.
-EXPECTED_ELECTORATE = {ESCOLA_ID: 320, CTG_ID: 260}
+EXPECTED_ELECTORATE = {ESCOLA_ID: 320, COMUNITARIO_ID: 260}
 
 
 def place_row(**overrides: str) -> dict[str, str]:
@@ -131,8 +138,6 @@ def write_zip(path: Path, member: str, columns: list[str], rows: list[dict[str, 
         quoting=csv.QUOTE_ALL, lineterminator="\r\n",
     )
     writer.writeheader()
-    # Cada arquivo escreve só as suas colunas: é assim que o pacote de 2022 sai
-    # sem SG_PARTIDO, mesmo as linhas sendo montadas com o dicionário completo.
     writer.writerows({key: row.get(key, "") for key in columns} for row in rows)
     with ZipFile(path, "w", ZIP_DEFLATED) as archive:
         archive.writestr(member, buffer.getvalue().encode(SOURCE_ENCODING))
@@ -165,25 +170,26 @@ def build(target: Path) -> None:
         "eleitorado_local_votacao_2022.csv",
         PLACE_COLUMNS,
         [
-            place_row(NR_SECAO="96", QT_ELEITOR_SECAO="300", **turno_1, **CTG),
+            place_row(NR_SECAO="96", QT_ELEITOR_SECAO="300", **turno_1, **COMUNITARIO),
             place_row(NR_SECAO="96", QT_ELEITOR_SECAO="300", **turno_2, **ESCOLA),
-            place_row(NR_SECAO="97", QT_ELEITOR_SECAO="250", **turno_1, **CTG),
-            place_row(NR_SECAO="97", QT_ELEITOR_SECAO="250", **turno_2, **CTG),
+            place_row(NR_SECAO="97", QT_ELEITOR_SECAO="250", **turno_1, **COMUNITARIO),
+            place_row(NR_SECAO="97", QT_ELEITOR_SECAO="250", **turno_2, **COMUNITARIO),
         ],
     )
 
-    municipal = dict(AA_ELEICAO="2024", NR_TURNO="1", DT_ELEICAO="06/10/2024", DS_ELEICAO="1º Turno")
+    municipal = dict(
+        AA_ELEICAO="2024", NR_TURNO="1", DT_ELEICAO="06/10/2024", DS_ELEICAO="1º Turno"
+    )
     write_zip(
         target / "eleitorado_local_votacao_2024.zip",
         "eleitorado_local_votacao_2024.csv",
         PLACE_COLUMNS,
         [
             place_row(NR_SECAO="501", QT_ELEITOR_SECAO="320", **municipal, **ESCOLA),
-            place_row(NR_SECAO="502", QT_ELEITOR_SECAO="260", **municipal, **CTG),
+            place_row(NR_SECAO="502", QT_ELEITOR_SECAO="260", **municipal, **COMUNITARIO),
         ],
     )
 
-    # 2022 SEM a coluna de sigla: a sigla tem de vir do consulta_cand_2022.zip.
     write_zip(
         target / "votacao_secao_2022_BR.zip", "votacao_secao_2022_BR.csv", VOTE_COLUMNS,
         [
@@ -194,7 +200,7 @@ def build(target: Path) -> None:
         ],
     )
     write_zip(
-        target / "votacao_secao_2022_GO.zip", "votacao_secao_2022_GO.csv", VOTE_COLUMNS,
+        target / f"votacao_secao_2022_{STATE}.zip", f"votacao_secao_2022_{STATE}.csv", VOTE_COLUMNS,
         [
             vote_row("3", "2022", "10/11/2022", NR_TURNO="1", DT_ELEICAO="02/10/2022",
                      NR_SECAO="97", SQ_CANDIDATO="222", QT_VOTOS="150"),
@@ -215,10 +221,8 @@ def build(target: Path) -> None:
         ],
     )
 
-    # Municipal: só o pacote do estado, com Prefeito e Vereador. Este traz a
-    # sigla na linha, exercitando o outro caminho.
     write_zip(
-        target / "votacao_secao_2024_GO.zip", "votacao_secao_2024_GO.csv",
+        target / f"votacao_secao_2024_{STATE}.zip", f"votacao_secao_2024_{STATE}.csv",
         VOTE_COLUMNS_WITH_PARTY,
         [
             vote_row("11", "2024", "20/10/2024", NR_TURNO="1", DT_ELEICAO="06/10/2024",
@@ -231,10 +235,17 @@ def build(target: Path) -> None:
     )
 
 
+def _places_file(out_dir: Path) -> Path:
+    candidatos = sorted(out_dir.glob("places*.json"))
+    if len(candidatos) != 1:
+        raise SystemExit(f"esperava um places*.json em {out_dir}, achou {candidatos}")
+    return candidatos[0]
+
+
 def check(out_dir: Path) -> int:
     failures: list[str] = []
 
-    payload = json.loads((out_dir / "places.json").read_text(encoding="utf-8"))
+    payload = json.loads(_places_file(out_dir).read_text(encoding="utf-8"))
     places = {place["id"]: place for place in payload["places"]}
     for place_id, expected in EXPECTED_ELECTORATE.items():
         actual = places.get(place_id, {}).get("electorate")

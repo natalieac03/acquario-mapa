@@ -1,3 +1,5 @@
+"""Login, logout, troca de senha: cookies, CSRF, mensagem genérica e auditoria."""
+
 from __future__ import annotations
 
 from conftest import ADMIN_EMAIL, ADMIN_PASSWORD, login_admin

@@ -1,3 +1,16 @@
+/**
+ * Busca territorial: normalização de texto, índice de municípios, CEP/ViaCEP,
+ * componentes de endereço do Google e triagem pela caixa geográfica do estado.
+ *
+ * - Recorte pequeno e fixo de municípios com códigos IBGE reais e eleitorado
+ *   arredondado: a busca só usa o eleitorado para desempate. O índice real (do
+ *   snapshot) é conferido à parte e pula sem dados gerados.
+ * - A capital digitada sem acento tem de achar o próprio código no índice real.
+ * - Endereço vizinho com CEP de faixa parecida mas fora do estado é rejeitado.
+ * - A caixa geográfica é só triagem: o DF é enclave dentro do retângulo do estado,
+ *   então quem decide é o componente de estado do endereço. O centro configurado
+ *   e um ponto entre ele e o canto nordeste ficam dentro; um grau além de cada borda, fora.
+ */
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import test from "node:test";
@@ -6,6 +19,7 @@ import {
   parseViaCepResponse,
 } from "../../src/services/cep.ts";
 import type { MunicipalitySearchOption } from "../../src/types/search.ts";
+import { ESTADO } from "../../src/config/estado.ts";
 import { BASE_PENDENTE, INSTRUCAO_GERAR } from "./dadosPendentes.ts";
 import {
   buildCepLocationLabel,
@@ -15,18 +29,18 @@ import {
   getCepDigits,
   isCepQuery,
   isCompleteCep,
-  isInsideRsBoundingBox,
-  isRioGrandeDoSulAddress,
+  isInsideStateBoundingBox,
+  isStateAddress,
   normalizeSearchText,
   resolveMunicipalityFromAddress,
   searchMunicipalities,
 } from "../../src/utils/search.ts";
 
 const municipalities: MunicipalitySearchOption[] = [
-  { id: "4318705", name: "São Leopoldo", electorate: 170_000 },
-  { id: "4314902", name: "Porto Alegre", electorate: 1_061_485 },
-  { id: "4304606", name: "Canoas", electorate: 252_875 },
-  { id: "4316907", name: "Santa Maria", electorate: 210_000 },
+  { id: "5201405", name: "Aparecida de Goiânia", electorate: 341_000 },
+  { id: "5208707", name: "Goiânia", electorate: 1_016_000 },
+  { id: "5201108", name: "Anápolis", electorate: 288_000 },
+  { id: "5218805", name: "Rio Verde", electorate: 153_000 },
 ];
 
 const electorateDataset = JSON.parse(
@@ -42,17 +56,17 @@ const electorateDataset = JSON.parse(
 };
 
 test("normaliza acentos, pontuação e caixa", { skip: BASE_PENDENTE ? INSTRUCAO_GERAR : false }, () => {
-  assert.equal(normalizeSearchText("  São-Leopoldo/RS "), "sao leopoldo rs");
+  assert.equal(normalizeSearchText("  Aparecida-de-Goiânia/GO "), "aparecida de goiania go");
 });
 
 test("busca município sem exigir acentos", { skip: BASE_PENDENTE ? INSTRUCAO_GERAR : false }, () => {
   assert.equal(
-    searchMunicipalities("sao leo", municipalities)[0]?.name,
-    "São Leopoldo",
+    searchMunicipalities("aparecida de goia", municipalities)[0]?.name,
+    "Aparecida de Goiânia",
   );
   assert.equal(
-    searchMunicipalities("cano", municipalities)[0]?.id,
-    "4304606",
+    searchMunicipalities("anap", municipalities)[0]?.id,
+    "5201108",
   );
 });
 
@@ -70,35 +84,35 @@ test("índice real contém 246 municípios pesquisáveis e sem nomes duplicados"
     ),
   );
 
-  assert.equal(realMunicipalities.length, 246);
-  assert.equal(normalizedNames.size, 246);
+  assert.equal(realMunicipalities.length, ESTADO.municipios);
+  assert.equal(normalizedNames.size, ESTADO.municipios);
   assert.equal(
-    searchMunicipalities("sao leopoldo", realMunicipalities)[0]?.id,
-    "4318705",
+    searchMunicipalities(normalizeSearchText(ESTADO.capital.nome), realMunicipalities)[0]?.id,
+    ESTADO.capital.codigoIbge,
   );
 });
 
 test("valida e formata CEP", { skip: BASE_PENDENTE ? INSTRUCAO_GERAR : false }, () => {
-  assert.equal(getCepDigits("90010-150"), "90010150");
-  assert.equal(formatCep("90010150"), "90010-150");
-  assert.equal(isCepQuery("90010-150"), true);
-  assert.equal(isCompleteCep("90010-150"), true);
-  assert.equal(isCompleteCep("90010"), false);
-  assert.equal(isCepQuery("Porto Alegre"), false);
+  assert.equal(getCepDigits("74003-010"), "74003010");
+  assert.equal(formatCep("74003010"), "74003-010");
+  assert.equal(isCepQuery("74003-010"), true);
+  assert.equal(isCompleteCep("74003-010"), true);
+  assert.equal(isCompleteCep("74003"), false);
+  assert.equal(isCepQuery(ESTADO.capital.nome), false);
 });
 
 test("valida respostas do ViaCEP antes de usar o código IBGE", { skip: BASE_PENDENTE ? INSTRUCAO_GERAR : false }, () => {
   const result = parseViaCepResponse({
-    cep: "90010-150",
-    logradouro: "Rua dos Andradas",
+    cep: "74003-010",
+    logradouro: "Rua 3",
     complemento: "",
-    bairro: "Centro Histórico",
-    localidade: "Porto Alegre",
-    uf: "GO",
-    ibge: "4314902",
+    bairro: "Setor Central",
+    localidade: ESTADO.capital.nome,
+    uf: ESTADO.uf,
+    ibge: ESTADO.capital.codigoIbge,
   });
 
-  assert.equal(result.ibge, "4314902");
+  assert.equal(result.ibge, ESTADO.capital.codigoIbge);
   assert.throws(
     () => parseViaCepResponse({ erro: "true" }),
     (error: unknown) =>
@@ -107,54 +121,54 @@ test("valida respostas do ViaCEP antes de usar o código IBGE", { skip: BASE_PEN
   assert.throws(
     () =>
       parseViaCepResponse({
-        cep: "74000-000",
-        localidade: "Goiânia",
-        uf: "GO",
-        ibge: "5208707",
+        cep: "70040-010",
+        localidade: "Brasília",
+        uf: "DF",
+        ibge: "5300108",
       }),
     (error: unknown) =>
-      error instanceof CepLookupError && error.code === "OUTSIDE_RS",
+      error instanceof CepLookupError && error.code === "OUTSIDE_STATE",
   );
 });
 
 test("preserva logradouro, bairro e CEP no rótulo territorial", { skip: BASE_PENDENTE ? INSTRUCAO_GERAR : false }, () => {
   const label = buildCepLocationLabel({
-    cep: "90010-150",
-    logradouro: "Rua dos Andradas",
+    cep: "74003-010",
+    logradouro: "Rua 3",
     complemento: "lado ímpar",
-    bairro: "Centro Histórico",
-    localidade: "Porto Alegre",
-    uf: "GO",
+    bairro: "Setor Central",
+    localidade: ESTADO.capital.nome,
+    uf: ESTADO.uf,
   });
 
-  assert.equal(label.title, "Rua dos Andradas · Centro Histórico");
-  assert.match(label.address, /Centro Histórico/);
-  assert.match(label.address, /90010-150/);
+  assert.equal(label.title, "Rua 3 · Setor Central");
+  assert.match(label.address, /Setor Central/);
+  assert.match(label.address, /74003-010/);
 });
 
 test("extrai o recorte de bairro e endereço dos componentes do Google", { skip: BASE_PENDENTE ? INSTRUCAO_GERAR : false }, () => {
   const parts = extractTerritorialAddressParts([
     {
-      longText: "Moinhos de Vento",
-      shortText: "Moinhos de Vento",
+      longText: "Setor Bueno",
+      shortText: "St. Bueno",
       types: ["neighborhood"],
     },
     {
-      longText: "Rua Padre Chagas",
-      shortText: "R. Padre Chagas",
+      longText: "Avenida T-10",
+      shortText: "Av. T-10",
       types: ["route"],
     },
     {
-      longText: "90570-080",
-      shortText: "90570-080",
+      longText: "74223-060",
+      shortText: "74223-060",
       types: ["postal_code"],
     },
   ]);
 
   assert.deepEqual(parts, {
-    cep: "90570-080",
-    neighborhood: "Moinhos de Vento",
-    street: "Rua Padre Chagas",
+    cep: "74223-060",
+    neighborhood: "Setor Bueno",
+    street: "Avenida T-10",
   });
   assert.equal(classifyTerritorialPlace(["neighborhood", "political"], parts), "neighborhood");
   assert.equal(classifyTerritorialPlace(["route"], parts), "address");
@@ -162,17 +176,17 @@ test("extrai o recorte de bairro e endereço dos componentes do Google", { skip:
 
 test("reconhece o estado retornado pelo endereço", { skip: BASE_PENDENTE ? INSTRUCAO_GERAR : false }, () => {
   assert.equal(
-    isRioGrandeDoSulAddress([
+    isStateAddress([
       {
-        longText: "Goiás",
-        shortText: "GO",
+        longText: ESTADO.nome,
+        shortText: ESTADO.uf,
         types: ["administrative_area_level_1"],
       },
     ]),
     true,
   );
   assert.equal(
-    isRioGrandeDoSulAddress([
+    isStateAddress([
       {
         longText: "Santa Catarina",
         shortText: "SC",
@@ -181,32 +195,31 @@ test("reconhece o estado retornado pelo endereço", { skip: BASE_PENDENTE ? INST
     ]),
     false,
   );
-  assert.equal(isRioGrandeDoSulAddress([]), null);
+  assert.equal(isStateAddress([]), null);
 });
 
 test("relaciona componente administrativo ao município local", { skip: BASE_PENDENTE ? INSTRUCAO_GERAR : false }, () => {
   const result = resolveMunicipalityFromAddress(
     [
       {
-        longText: "Porto Alegre",
-        shortText: "Porto Alegre",
+        longText: "Goiânia",
+        shortText: "Goiânia",
         types: ["administrative_area_level_2"],
       },
     ],
-    "Moinhos de Vento",
+    "Setor Bueno",
     municipalities,
   );
 
-  assert.equal(result?.id, "4314902");
+  assert.equal(result?.id, "5208707");
 });
 
-test("faz a triagem inicial pela caixa geográfica de Goiás", { skip: BASE_PENDENTE ? INSTRUCAO_GERAR : false }, () => {
-  assert.equal(
-    isInsideRsBoundingBox({ lat: -30.0346, lng: -51.2177 }),
-    true,
-  );
-  assert.equal(
-    isInsideRsBoundingBox({ lat: -16.6869, lng: -49.2648 }),
-    false,
-  );
+test("faz a triagem inicial pela caixa geográfica do estado", { skip: BASE_PENDENTE ? INSTRUCAO_GERAR : false }, () => {
+  const { north, south, west, east } = ESTADO.limites;
+  assert.equal(isInsideStateBoundingBox(ESTADO.centro), true);
+  assert.equal(isInsideStateBoundingBox({ lat: (ESTADO.centro.lat + north) / 2, lng: (ESTADO.centro.lng + east) / 2 }), true);
+  assert.equal(isInsideStateBoundingBox({ lat: north + 1, lng: ESTADO.centro.lng }), false);
+  assert.equal(isInsideStateBoundingBox({ lat: south - 1, lng: ESTADO.centro.lng }), false);
+  assert.equal(isInsideStateBoundingBox({ lat: ESTADO.centro.lat, lng: west - 1 }), false);
+  assert.equal(isInsideStateBoundingBox({ lat: ESTADO.centro.lat, lng: east + 1 }), false);
 });

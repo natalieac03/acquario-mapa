@@ -38,12 +38,12 @@
     "series": [
      {
       "localidade": {
-       "id": "43",
+       "id": "52",
        "nivel": {
         "id": "N3",
         "nome": "Unidade da Federação"
        },
-       "nome": "Rio Grande do Sul"
+       "nome": "Goiás"
       },
       "serie": {
        "2022": "28274"
@@ -85,12 +85,12 @@
     "series": [
      {
       "localidade": {
-       "id": "43",
+       "id": "52",
        "nivel": {
         "id": "N3",
         "nome": "Unidade da Federação"
        },
-       "nome": "Rio Grande do Sul"
+       "nome": "Goiás"
       },
       "serie": {
        "2022": "27337"
@@ -132,12 +132,12 @@
     "series": [
      {
       "localidade": {
-       "id": "43",
+       "id": "52",
        "nivel": {
         "id": "N3",
         "nome": "Unidade da Federação"
        },
-       "nome": "Rio Grande do Sul"
+       "nome": "Goiás"
       },
       "serie": {
        "2022": "937"

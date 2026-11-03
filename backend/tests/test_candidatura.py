@@ -1,22 +1,12 @@
 """Contrato da candidatura no lado do backend.
 
-Duas coisas sob teste, e a segunda é a que justifica o arquivo.
-
-1. `app/candidata.py` concorda com o `campanha.conf`. Uma divergência aqui
-   quer dizer que alguém editou o gerado à mão ou editou o conf e esqueceu de
-   aplicar — e nos dois casos a API responde com uma candidatura e o conf
-   descreve outra, sem erro nenhum na tela.
-
-2. As FLEXÕES de gênero do backend batem com as do frontend. Separar as
-   árvores tem um preço: a tabela de flexão passa a existir em dois lugares,
-   em duas linguagens. O preço é aceitável enquanto alguém verifica que as
-   duas dizem a mesma coisa; sem essa verificação, o dia em que uma for
-   corrigida e a outra não, o painel escreve "eleito" e o agente responde
-   "eleita" sobre a mesma pessoa.
-
-Quando o frontend não está no disco — backend como repositório separado — o
-item 2 não tem com o que comparar. O teste então diz o que não pôde conferir,
-em vez de passar em silêncio dando a impressão de que conferiu.
+1. `app/candidata.py` concorda com o `campanha.conf`: divergência quer dizer gerado editado
+   à mão ou conf não aplicado, e a API responderia com outra candidatura sem erro na tela.
+2. As FLEXÕES de gênero do backend batem com as do frontend. Separar as árvores põe a
+   tabela de flexão em dois lugares e duas linguagens; sem esta verificação, o dia em que
+   uma for corrigida e a outra não, o painel escreve "eleito" e o agente "eleita".
+Sem o frontend no disco (backend como repositório separado), o item 2 se declara pulado
+dizendo o que não pôde conferir, em vez de passar em silêncio.
 """
 
 from __future__ import annotations
@@ -66,21 +56,21 @@ def test_candidata_py_concorda_com_o_conf() -> None:
         pytest.skip("campanha.conf não encontrado nesta árvore")
     conf = ler_conf(caminho)
 
-    assert candidata.NOME_COMPLETO == conf["CANDIDATA_NOME_COMPLETO"]
-    assert candidata.MARCA == conf["CANDIDATA_MARCA"]
-    assert candidata.PARTIDO == conf["CANDIDATA_PARTIDO"]
-    assert candidata.GENERO == conf["CANDIDATA_GENERO"]
+    assert conf["CANDIDATA_NOME_COMPLETO"] == candidata.NOME_COMPLETO
+    assert conf["CANDIDATA_MARCA"] == candidata.MARCA
+    assert conf["CANDIDATA_PARTIDO"] == candidata.PARTIDO
+    assert conf["CANDIDATA_GENERO"] == candidata.GENERO
     esperado_tratamento = (
         conf.get("CANDIDATA_NOME_TRATAMENTO") or conf["CANDIDATA_NOME_COMPLETO"]
     )
-    assert candidata.NOME_TRATAMENTO == esperado_tratamento
+    assert esperado_tratamento == candidata.NOME_TRATAMENTO
 
 
 def test_flexoes_correspondem_ao_genero_configurado() -> None:
     esperadas = FLEXOES_ESPERADAS[candidata.GENERO]
-    assert candidata.ELA == esperadas["ELA"]
-    assert candidata.DELA == esperadas["DELA"]
-    assert candidata.NELA == esperadas["NELA"]
+    assert esperadas["ELA"] == candidata.ELA
+    assert esperadas["DELA"] == candidata.DELA
+    assert esperadas["NELA"] == candidata.NELA
 
 
 def test_flexoes_batem_com_as_do_frontend() -> None:

@@ -46,6 +46,20 @@ USO
         [--saida src/data/candidato/emendas-estaduais.json]
 """
 
+# Decisões além das da docstring (que é o --help e não muda):
+# - Cabeçalhos do CSV chegam com espaço no fim ("Município Beneficiário "): chave e valor são
+#   aparados. Nomes de município vêm em maiúsculas sem acento ('GOIANIA') e são normalizados.
+# - Grão (processo, empenho): duplicata exata (dois arquivos com período sobreposto) é
+#   descartada; duplicata com valores DIFERENTES é dado inconsistente e vira erro.
+# - Valor vazio vira None, NUNCA zero: sem pagamento registrado não é pago em R$ 0, e os totais
+#   só somam o que existe.
+# - Casamento contra src/data/electorate.json, que é o que o mapa desenha (outra lista arriscaria
+#   um código IBGE que o frontend não conhece). Abreviação do sistema estadual ('BOM JESUS') casa
+#   por prefixo só quando a correspondência é ÚNICA, como no casamento com o TSE: ambíguo não
+#   casa, vai para o relatório e um humano decide.
+# - base_territorial é declarada no metadado, como no warehouse: aqui é "beneficiario" (melhor que
+#   o proponente do Transferegov), e a interface pode dizer "recursos que chegaram".
+
 from __future__ import annotations
 
 import argparse
@@ -76,7 +90,6 @@ COLUNAS_OBRIGATORIAS = {
 
 
 def normalizar(texto: str) -> str:
-    """Maiúsculas sem acento — o sistema estadual grava 'GOIANIA', 'URUACU'."""
     sem_acento = "".join(
         c for c in unicodedata.normalize("NFD", texto or "") if unicodedata.category(c) != "Mn"
     )
@@ -84,9 +97,6 @@ def normalizar(texto: str) -> str:
 
 
 def valor_brl(bruto: str | None) -> float | None:
-    """'50.000,00' -> 50000.0; vazio -> None. Ausência NUNCA vira zero:
-    uma emenda sem pagamento registrado é diferente de uma emenda paga em
-    R$ 0, e os totais só podem somar o que existe."""
     texto = (bruto or "").strip()
     if not texto:
         return None
@@ -94,13 +104,6 @@ def valor_brl(bruto: str | None) -> float | None:
 
 
 def carregar_municipios() -> dict[str, dict[str, str]]:
-    """Índice nome-normalizado -> {ibge, nome oficial} do snapshot do app.
-
-    Usa o electorate.json como fonte porque é ele que o mapa desenha: casar
-    contra qualquer outra lista arriscaria um código IBGE que o frontend não
-    conhece. (E é aqui que 'GOIAS' vira o município de Goiás, e 'SAO MIGUEL
-    DO ARAGUAIA' encontra seus acentos.)
-    """
     dados = json.loads(ELEITORADO.read_text(encoding="utf-8"))
     indice: dict[str, dict[str, str]] = {}
     for codigo, municipio in dados["municipalities"].items():
@@ -111,8 +114,6 @@ def carregar_municipios() -> dict[str, dict[str, str]]:
 def ler_csv(caminho: Path) -> list[dict[str, str]]:
     with caminho.open(encoding="utf-8-sig", newline="") as handle:
         leitor = csv.DictReader(handle, delimiter=";")
-        # O sistema estadual exporta cabeçalhos com espaço no fim
-        # ("Município Beneficiário ", "Subfunção ").
         linhas = [
             {(chave or "").strip(): (valor or "").strip() for chave, valor in linha.items()}
             for linha in leitor
@@ -128,16 +129,13 @@ def ler_csv(caminho: Path) -> list[dict[str, str]]:
     return linhas
 
 
-def preparar(arquivos: list[Path], autor_filtro: str | None) -> dict[str, Any]:
-    municipios = carregar_municipios()
-    linhas: list[dict[str, str]] = []
-    for caminho in arquivos:
-        linhas.extend(ler_csv(caminho))
-
+def _filtrar_autor(
+    linhas: list[dict[str, str]], autor_filtro: str | None
+) -> list[dict[str, str]]:
     autores = Counter(linha["Autor da Emenda"] for linha in linhas)
     if autor_filtro:
         chave = normalizar(autor_filtro)
-        linhas = [l for l in linhas if normalizar(l["Autor da Emenda"]) == chave]
+        linhas = [linha for linha in linhas if normalizar(linha["Autor da Emenda"]) == chave]
         if not linhas:
             raise SystemExit(
                 f"Nenhuma linha do autor {autor_filtro!r}. Autores no arquivo: "
@@ -149,11 +147,10 @@ def preparar(arquivos: list[Path], autor_filtro: str | None) -> dict[str, Any]:
             "CANDIDATO: misturar autores somaria emendas de pessoas diferentes como se "
             "fossem uma. Autores encontrados: " + ", ".join(sorted(autores))
         )
-    autor = linhas[0]["Autor da Emenda"]
+    return linhas
 
-    # Grão: (processo, empenho). Duplicata exata = mesma linha exportada duas
-    # vezes (dois arquivos com sobreposição de período, por exemplo) — dedupe.
-    # Duplicata com valores DIFERENTES = dado inconsistente — erro.
+
+def _sem_duplicatas(linhas: list[dict[str, str]]) -> list[dict[str, str]]:
     vistos: dict[tuple[str, str], dict[str, str]] = {}
     for linha in linhas:
         grao = (linha["Nº Processo"], linha["N° Empenho"])
@@ -165,7 +162,60 @@ def preparar(arquivos: list[Path], autor_filtro: str | None) -> dict[str, Any]:
                 "diferentes. Confira a exportação antes de continuar."
             )
         vistos[grao] = linha
-    registros = list(vistos.values())
+    return list(vistos.values())
+
+
+def _conferir_valores(
+    linha: dict[str, str],
+    valores: tuple[float | None, float | None, float | None],
+    avisos: list[str],
+) -> None:
+    empenhado, liquidado, pago = valores
+    for menor, maior, nomes in (
+        (pago, liquidado, "pago > liquidado"),
+        (liquidado, empenhado, "liquidado > empenhado"),
+    ):
+        if menor is not None and maior is not None and menor > maior + 0.01:
+            avisos.append(
+                f"{nomes} no processo {linha['Nº Processo']} "
+                f"(empenho {linha['N° Empenho']}): exportação suspeita."
+            )
+
+
+def _casar_municipio(
+    linha: dict[str, str],
+    municipios: dict[str, dict[str, str]],
+    nao_reconhecidos: Counter[str],
+) -> dict[str, str] | None:
+    chave_municipio = normalizar(linha["Município Beneficiário"])
+    casado = municipios.get(chave_municipio)
+    if not casado and chave_municipio:
+        candidatos = [
+            registro
+            for nome, registro in municipios.items()
+            if nome.startswith(f"{chave_municipio} ")
+        ]
+        if len(candidatos) == 1:
+            casado = candidatos[0]
+    if not casado and chave_municipio:
+        nao_reconhecidos[linha["Município Beneficiário"]] += 1
+    return casado
+
+
+def _somar(grupo: dict[str, Any], empenhado: float | None, pago: float | None) -> None:
+    grupo["quantidade"] += 1
+    grupo["valor_empenhado"] = round(grupo["valor_empenhado"] + (empenhado or 0), 2)
+    grupo["valor_pago"] = round(grupo["valor_pago"] + (pago or 0), 2)
+
+
+def preparar(arquivos: list[Path], autor_filtro: str | None) -> dict[str, Any]:
+    municipios = carregar_municipios()
+    linhas: list[dict[str, str]] = []
+    for caminho in arquivos:
+        linhas.extend(ler_csv(caminho))
+    linhas = _filtrar_autor(linhas, autor_filtro)
+    autor = linhas[0]["Autor da Emenda"]
+    registros = _sem_duplicatas(linhas)
 
     avisos: list[str] = []
     nao_reconhecidos: Counter[str] = Counter()
@@ -179,32 +229,8 @@ def preparar(arquivos: list[Path], autor_filtro: str | None) -> dict[str, Any]:
         empenhado = valor_brl(linha["Valor Empenho (R$)"])
         liquidado = valor_brl(linha.get("Valor Liquidado (R$)"))
         pago = valor_brl(linha["Valor Pago (R$)"])
-        for menor, maior, nomes in (
-            (pago, liquidado, "pago > liquidado"),
-            (liquidado, empenhado, "liquidado > empenhado"),
-        ):
-            if menor is not None and maior is not None and menor > maior + 0.01:
-                avisos.append(
-                    f"{nomes} no processo {linha['Nº Processo']} "
-                    f"(empenho {linha['N° Empenho']}): exportação suspeita."
-                )
-
-        chave_municipio = normalizar(linha["Município Beneficiário"])
-        casado = municipios.get(chave_municipio)
-        if not casado and chave_municipio:
-            # O sistema estadual abrevia: 'BOM JESUS' para Bom Jesus de
-            # Goiás. Prefixo aceito apenas quando a correspondência é ÚNICA —
-            # a mesma regra conservadora do casamento com o TSE: ambíguo não
-            # casa, vai para o relatório e um humano decide.
-            candidatos = [
-                registro
-                for nome, registro in municipios.items()
-                if nome.startswith(f"{chave_municipio} ")
-            ]
-            if len(candidatos) == 1:
-                casado = candidatos[0]
-        if not casado and chave_municipio:
-            nao_reconhecidos[linha["Município Beneficiário"]] += 1
+        _conferir_valores(linha, (empenhado, liquidado, pago), avisos)
+        casado = _casar_municipio(linha, municipios, nao_reconhecidos)
 
         emenda = {
             "exercicio": int(linha["Exercício (Ano)"]),
@@ -236,14 +262,9 @@ def preparar(arquivos: list[Path], autor_filtro: str | None) -> dict[str, Any]:
                     "valor_pago": 0.0,
                 },
             )
-            grupo["quantidade"] += 1
-            grupo["valor_empenhado"] = round(grupo["valor_empenhado"] + (empenhado or 0), 2)
-            grupo["valor_pago"] = round(grupo["valor_pago"] + (pago or 0), 2)
+            _somar(grupo, empenhado, pago)
 
-        area = por_area[linha["Função (Área)"] or "NÃO INFORMADA"]
-        area["quantidade"] += 1
-        area["valor_empenhado"] = round(area["valor_empenhado"] + (empenhado or 0), 2)
-        area["valor_pago"] = round(area["valor_pago"] + (pago or 0), 2)
+        _somar(por_area[linha["Função (Área)"] or "NÃO INFORMADA"], empenhado, pago)
 
     exercicios = sorted({e["exercicio"] for e in emendas})
     total_empenhado = round(sum(e["valor_empenhado"] or 0 for e in emendas), 2)
@@ -253,9 +274,6 @@ def preparar(arquivos: list[Path], autor_filtro: str | None) -> dict[str, Any]:
         "metadata": {
             "autor": autor,
             "fonte": "emendas.sistemas.go.gov.br (emendas ao orçamento estadual)",
-            # A mesma disciplina do warehouse: a base territorial é declarada.
-            # Aqui ela é MELHOR que a do Transferegov — beneficiário, não
-            # proponente — e a interface pode dizer "recursos que chegaram".
             "base_territorial": "beneficiario",
             "exercicios": exercicios,
             "status": "ok",

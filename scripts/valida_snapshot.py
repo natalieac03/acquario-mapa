@@ -1,22 +1,19 @@
 #!/usr/bin/env python3
 """Confere se o snapshot da trajetória pertence à candidatura do conf.
 
-Chamado pelo aplicador ANTES de qualquer artefato ser escrito. Existe por um
-modo de falha específico: alguém edita o campanha.conf para a candidatura
-nova, esquece a linha CANDIDATA_SNAPSHOT apontando para o arquivo da
-anterior, e a interface passa a mostrar o nome novo em cima dos VOTOS da
-pessoa antiga — sem erro em lugar nenhum, com todos os números "funcionando".
-O resumo impresso para conferência humana continua existindo, mas conferência
-humana é a última linha de defesa, não a única.
+Chamado pelo aplicador ANTES de qualquer artefato ser escrito: um
+CANDIDATA_SNAPSHOT esquecido apontando para a candidatura anterior poria o nome
+novo em cima dos VOTOS da pessoa antiga, sem erro em lugar nenhum. O resumo
+impresso para conferência humana é a última linha de defesa, não a única.
 
-Critérios, do mais forte para o mais fraco:
-- SQ_CANDIDATO, quando configurado: precisa aparecer no snapshot;
-- nome TSE normalizado (sem acento, caixa alta): precisa casar com o nome
-  completo de algum pleito do snapshot;
-- partido TSE, quando configurado: precisa casar em ao menos um pleito;
-- UF: quando o snapshot declara estado, precisa ser o de scripts/estado.py.
+Critérios, do mais forte para o mais fraco: SQ_CANDIDATO, quando configurado,
+precisa aparecer no snapshot; o nome TSE normalizado (sem acento, caixa alta)
+precisa casar com o nome completo de algum pleito; o partido TSE, quando
+configurado, precisa casar em ao menos um pleito; e, se o snapshot declara
+estado, ele precisa ser o do conf sendo aplicado (UF_ESPERADA, passada pelo aplicador;
+sem ela, o de scripts/estado.py). Na troca de estado o estado.py ainda é o anterior.
 
-    valida_snapshot.py SNAPSHOT CONF_NOME_TSE CONF_PARTIDO CONF_SQ
+    valida_snapshot.py SNAPSHOT CONF_NOME_TSE CONF_PARTIDO CONF_SQ [UF_ESPERADA]
 """
 
 from __future__ import annotations
@@ -38,6 +35,7 @@ def normalizar(texto: str) -> str:
 
 def main() -> int:
     caminho, nome_tse, partido_tse, sq = sys.argv[1:5]
+    uf_esperada = sys.argv[5] if len(sys.argv) > 5 and sys.argv[5] else estado.UF
     dados = json.loads(Path(caminho).read_text(encoding="utf-8"))
     contests = dados.get("contests") or []
     if not contests:
@@ -47,10 +45,10 @@ def main() -> int:
     problemas: list[str] = []
 
     uf_snapshot = (dados.get("metadata") or {}).get("state")
-    if uf_snapshot and uf_snapshot != estado.UF:
+    if uf_snapshot and uf_snapshot != uf_esperada:
         problemas.append(
-            f"UF do snapshot é {uf_snapshot!r}; esta instalação é {estado.UF} "
-            "(scripts/estado.py)."
+            f"UF do snapshot é {uf_snapshot!r}; esta instalação é {uf_esperada} "
+            "(campanha.conf)."
         )
 
     nomes = {normalizar(c["candidatura"]["nomeCompleto"]) for c in contests}

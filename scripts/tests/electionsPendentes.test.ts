@@ -1,3 +1,18 @@
+/**
+ * Camada de eleições com snapshot PENDENTE: a disciplina do nulo.
+ *
+ * - Payloads sintéticos inline, nada depende de src/data: nenhum teste é pulado; roda
+ *   antes e depois de gerar_dados.sh.
+ * - Dataset sem pleito devolve null/estado neutro e o app segue de pé: o motor nunca
+ *   fabrica pleito, candidatura ou voto zerado. Indicador sem valor é null, ids vazios,
+ *   comparação nula; saneamento e trocas de seleção são inertes, nunca explosivos.
+ * - Pendente = status "pendente" (o placeholder versionado) OU contests vazio; o status
+ *   manda mesmo com pleito no arquivo (o ETL decide); snapshot íntegro não é pendente.
+ * - Um dataset mínimo válido prova o caminho feliz; com um pleito só não há série
+ *   comparável e a comparação é nula.
+ * - O arquivo versionado em src/data nunca derruba a inicialização: o modelo é nulo
+ *   exatamente quando o dado está pendente, nunca "vazio" cheio de zeros.
+ */
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import test from "node:test";
@@ -15,19 +30,7 @@ import {
   getDefaultElectionState,
   isElectionDatasetPendente,
   sanitizeElectionState,
-} from "../../src/utils/elections.ts";
-
-/**
- * Camada de eleições com snapshot PENDENTE.
- *
- * Payloads sintéticos inline, montados aqui mesmo: nada depende de
- * `src/data`, então NENHUM teste deste arquivo é pulado — ele roda de
- * verdade antes e depois de `gerar_dados.sh`.
- *
- * O que está sob teste é a disciplina do nulo: dataset sem pleito devolve
- * `null`/estado neutro e o aplicativo segue de pé. Em nenhum momento o motor
- * pode fabricar pleito, candidatura ou voto zerado para "preencher a tela".
- */
+} from "../../src/utils/elections/index.ts";
 
 const METADATA_PENDENTE: ElectionDataset["metadata"] = {
   state: "GO",
@@ -48,7 +51,6 @@ const METADATA_PENDENTE: ElectionDataset["metadata"] = {
   inputFiles: {},
 };
 
-/** Placeholder do repositório: marcado "pendente" e sem pleito nenhum. */
 function datasetPendente(): ElectionDataset {
   return { metadata: { ...METADATA_PENDENTE }, contests: [] };
 }
@@ -111,7 +113,6 @@ function pleito(): ElectionContest {
   };
 }
 
-/** Dataset mínimo, porém VÁLIDO: prova que o caminho feliz segue intacto. */
 function datasetValido(): ElectionDataset {
   const contest = pleito();
   return {
@@ -144,7 +145,6 @@ function municipio(ibgeCode: string, name: string): MunicipalityProfile {
     socialName: 0,
     topAgeGroup: { label: "35 a 39 anos", electorate: 200, percentage: 20 },
     gender: { female: 500, male: 500, notInformed: 0 },
-    // Indicadores sem valor são null — ausência declarada, nunca zero.
     socioeconomic: {
       populationEstimate: null,
       censusPopulation: null,
@@ -171,7 +171,6 @@ test("dataset sem pleito: buildElectionModel devolve null e não lança", () => 
   const state = getDefaultElectionState(dataset);
   assert.doesNotThrow(() => buildElectionModel(dataset, MUNICIPIOS, state));
   assert.equal(buildElectionModel(dataset, MUNICIPIOS, state), null);
-  // Sem status "pendente", só a lista vazia, o resultado é o mesmo.
   const semStatus: ElectionDataset = {
     metadata: { ...METADATA_PENDENTE, status: undefined },
     contests: [],
@@ -186,8 +185,6 @@ test("dataset sem pleito: getDefaultElectionState devolve estado neutro sem lan�
   const dataset = datasetPendente();
   let state = getDefaultElectionState(dataset);
   assert.doesNotThrow(() => getDefaultElectionState(dataset));
-  // Ausência declarada: identificadores vazios, comparação nula. Nenhum id
-  // aponta para pleito ou candidatura inventada.
   assert.equal(state.contestId, "");
   assert.equal(state.candidateId, "");
   assert.equal(state.comparisonContestId, "");
@@ -195,7 +192,6 @@ test("dataset sem pleito: getDefaultElectionState devolve estado neutro sem lan�
   assert.equal(state.metricId, "share");
   assert.deepEqual(state.activeBands, [0, 1, 2, 3, 4]);
 
-  // Saneamento e trocas de seleção também são inertes, nunca explosivas.
   assert.deepEqual(sanitizeElectionState(null, dataset), state);
   assert.deepEqual(
     sanitizeElectionState({ contestId: "2022-1-1", candidateId: "c1" }, dataset),
@@ -210,9 +206,7 @@ test("dataset sem pleito: getDefaultElectionState devolve estado neutro sem lan�
 });
 
 test("isElectionDatasetPendente detecta contests vazio E status pendente", () => {
-  // 1) status "pendente" com lista vazia (o placeholder versionado).
   assert.equal(isElectionDatasetPendente(datasetPendente()), true);
-  // 2) sem status, apenas contests vazio.
   assert.equal(
     isElectionDatasetPendente({
       metadata: { ...METADATA_PENDENTE, status: undefined },
@@ -220,7 +214,6 @@ test("isElectionDatasetPendente detecta contests vazio E status pendente", () =>
     }),
     true,
   );
-  // 3) status "pendente" mesmo com pleito no arquivo: o ETL manda.
   assert.equal(
     isElectionDatasetPendente({
       ...datasetValido(),
@@ -228,7 +221,6 @@ test("isElectionDatasetPendente detecta contests vazio E status pendente", () =>
     }),
     true,
   );
-  // 4) snapshot íntegro não é pendente.
   assert.equal(isElectionDatasetPendente(datasetValido()), false);
 });
 
@@ -237,7 +229,6 @@ test("caminho feliz intacto: dataset sintético válido constrói o modelo", () 
   const state = getDefaultElectionState(dataset);
   assert.equal(state.contestId, "2022-1-1");
   assert.equal(state.candidateId, "c1");
-  // Um pleito só: não há série comparável, então a comparação é nula.
   assert.equal(state.comparisonCandidateId, null);
 
   const model = buildElectionModel(dataset, MUNICIPIOS, state);
@@ -263,7 +254,6 @@ test("caminho feliz intacto: dataset sintético válido constrói o modelo", () 
   assert.equal(model.stateSharePct, 60);
   assert.equal(model.bestMunicipality.municipality.ibgeCode, "5200001");
 
-  // Trocar de candidatura continua funcionando no dataset válido.
   const outro = changeElectionCandidate(state, "c2", dataset);
   const modelOutro = buildElectionModel(dataset, MUNICIPIOS, outro);
   assert.ok(modelOutro);
@@ -278,8 +268,6 @@ test("arquivo versionado em src/data nunca derruba a inicialização", () => {
       "utf8",
     ),
   ) as ElectionDataset;
-  // Vale com placeholder e com snapshot gerado: o modelo é nulo exatamente
-  // quando o dado está pendente — nunca um modelo "vazio" cheio de zeros.
   const state = getDefaultElectionState(arquivo);
   const model = buildElectionModel(arquivo, MUNICIPIOS, state);
   assert.equal(model === null, isElectionDatasetPendente(arquivo));

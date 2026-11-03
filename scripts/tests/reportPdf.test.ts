@@ -1,3 +1,18 @@
+/**
+ * Documento analítico do PDF (versões completa e resumida), com payload sintético inline e nenhum
+ * teste pulado. O município de índice 5 entra sem denominador para virar travessão no papel.
+ * 1. O filtro da tela não limita o PDF: com qualquer destaque saem todas as seções de indicador, o
+ *    mesmo universo municipal e o mesmo título geral ("Desempenho eleitoral — ano · cargo"), nunca o
+ *    nome do indicador. O filtro só reordena e destaca; na resumida ocupa a primeira vaga.
+ * 2. O anexo municipal sai desligado por padrão: a base completa é do Excel.
+ * 3. Ausência vira travessão, nunca zero. As fontes padrão gravam cp1252, onde o travessão é 0x97;
+ *    lido como latin1 o buffer traz U+0097, a marca que o pdftotext reconverte.
+ * 4. Todo gráfico é vetor (texto pesquisável), com descrição textual, legenda e unidade: o gráfico
+ *    não pode ser a única forma de ler o dado. Quadrantes sem juízo de campanha.
+ * 5. A resumida tem menos páginas, mas não vira folheto; traz a tabela com todos os indicadores,
+ *    declara na capa e na metodologia quantos ficaram sem capítulo e a régua (maior módulo de
+ *    Spearman, teto, nunca abaixo do corte salvo o destaque); o documento diz a própria variante.
+ */
 import assert from "node:assert/strict";
 import test from "node:test";
 import type {
@@ -5,48 +20,28 @@ import type {
   CandidateDataset,
   CandidateMunicipio,
   StatsIndicatorSource,
-} from "../../src/types/candidate.ts";
+} from "../../src/types/candidate/index.ts";
 import type { AnalysisMetricId } from "../../src/types/analysis.ts";
 import { buildReportDataset } from "../../src/utils/reportDataset.ts";
-import { buildContestReport } from "../../src/utils/reportStats.ts";
-import { buildReportAnalysis } from "../../src/utils/reportAnalysis.ts";
+import { buildContestReport } from "../../src/utils/reportStats/index.ts";
+import { buildReportAnalysis } from "../../src/utils/reportAnalysis/index.ts";
 import {
   MAX_CAPITULOS_RESUMIDO,
   selecionarIndicadoresResumidos,
-} from "../../src/utils/reportNarrative.ts";
-import { buildReportFilename } from "../../src/utils/reportModel.ts";
+} from "../../src/utils/reportNarrative/index.ts";
+import { buildReportFilename } from "../../src/utils/reportModel/index.ts";
 import { buildPdfBuffer, renderReportPdf } from "../../src/utils/exportPdf.ts";
 import type {
   ReportBlock,
   ReportChart,
   ReportDocument,
   ReportSection,
-} from "../../src/utils/reportModel.ts";
-
-/**
- * O DOCUMENTO ANALÍTICO DO PDF — payload sintético inline, nenhum teste pulado.
- *
- * O que estes testes protegem, em ordem de gravidade:
- *
- * 1. O FILTRO DA TELA NÃO LIMITA O PDF. Com "Mulheres" selecionado, o
- *    documento tem de trazer a seção de TODOS os indicadores com dado, o mesmo
- *    universo de municípios e o MESMO TÍTULO. O filtro só reordena e destaca;
- * 2. o título é sempre geral ("Desempenho eleitoral — ano · cargo"), nunca o
- *    nome do indicador selecionado;
- * 3. o anexo municipal sai DESLIGADO por padrão — a base completa é do Excel;
- * 4. ausência vira travessão no papel, nunca zero;
- * 5. todo gráfico tem descrição textual, legenda e unidade declarada: o
- *    gráfico não pode ser a única forma de ler o dado.
- */
+} from "../../src/utils/reportModel/index.ts";
+import { flexionar } from "../../src/config/campanha.ts";
 
 const AGORA = new Date("2026-08-17T17:32:00Z");
 const QUANTIDADE = 14;
 
-/**
- * O travessão como ele chega ao arquivo. As fontes padrão do PDF gravam em
- * cp1252, onde o travessão é o byte 0x97; lendo o buffer como latin1 ele volta
- * como U+0097 — a mesma marca que o pdftotext reconverte para o travessão.
- */
 const TRAVESSAO_CP1252 = String.fromCharCode(0x97);
 
 function ibgeSintetico(indice: number) {
@@ -71,11 +66,6 @@ function municipio(
   };
 }
 
-/**
- * Pleito com `QUANTIDADE` municípios. O de índice 5 entra SEM denominador
- * apurado: é o município que precisa sair do universo analítico contado e
- * declarado, e virar travessão no papel.
- */
 function contest(): CandidateContest {
   const municipios: Record<string, CandidateMunicipio> = {};
   let total = 0;
@@ -134,7 +124,6 @@ function candidateDataset(contests: CandidateContest[]): CandidateDataset {
   };
 }
 
-/** Snapshot territorial sintético, com socioeconômico e alfabetização. */
 function fonte(): StatsIndicatorSource {
   const eleitorado = 100_000;
   const electorate: StatsIndicatorSource["electorate"]["municipalities"] = {};
@@ -217,10 +206,6 @@ function graficos(doc: ReportDocument): ReportChart[] {
   return lista;
 }
 
-/* -------------------------------------------------------------------------
- * 1. O filtro da tela ordena e destaca — não limita
- * ------------------------------------------------------------------------- */
-
 test("o PDF traz TODAS as seções de indicador, seja qual for o filtro da tela", () => {
   const semFiltro = documento(null);
   const comMulheres = documento("female");
@@ -229,7 +214,6 @@ test("o PDF traz TODAS as seções de indicador, seja qual for o filtro da tela"
   const ids = idsDeIndicador(semFiltro);
   assert.ok(ids.length > 3, `esperava vários capítulos, veio ${ids.length}`);
 
-  // O mesmo CONJUNTO nos três documentos: o filtro não exclui capítulo nenhum.
   for (const outro of [comMulheres, comPib]) {
     assert.deepEqual(
       [...idsDeIndicador(outro)].sort(),
@@ -238,12 +222,10 @@ test("o PDF traz TODAS as seções de indicador, seja qual for o filtro da tela"
     );
   }
 
-  // Só a ORDEM muda: o indicador em destaque vai para a frente.
   assert.equal(idsDeIndicador(comMulheres)[0], "indicador-female");
   assert.equal(idsDeIndicador(comPib)[0], "indicador-gdpPerCapita");
   assert.notDeepEqual(idsDeIndicador(comMulheres), idsDeIndicador(comPib));
 
-  // E as seções estruturais existem nos três, na mesma ordem.
   const estruturais = (doc: ReportDocument) =>
     secoes(doc)
       .map((secao) => secao.id)
@@ -272,9 +254,7 @@ test("o título do documento não muda com o filtro — e nunca vira o nome do i
     documento("gdpPerCapita"),
   ].map((doc) => doc.title);
   assert.equal(new Set(titulos).size, 1, "o título mudou com o filtro da tela");
-  assert.equal(titulos[0], "Desempenho eleitoral — 2022 · Deputada Federal");
-  // A palavra do filtro só pode aparecer no capítulo em destaque, jamais no
-  // título: "Relatório de mulheres" era exatamente o defeito.
+  assert.equal(titulos[0], `Desempenho eleitoral — 2022 · ${flexionar("Deputada Federal", "Deputado Federal")}`);
   assert.ok(!/mulher/i.test(titulos[0]));
   const destaque = secoes(documento("female")).find(
     (secao) => secao.id === "indicador-female",
@@ -296,16 +276,11 @@ test("o universo municipal é o mesmo com qualquer filtro", () => {
   assert.deepEqual(tabelas(documento("female")), tabelas(documento("gdpPerCapita")));
   assert.deepEqual(tabelas(documento(null)), tabelas(documento("female")));
 
-  // O quadro municipal do Excel também não muda de tamanho.
   const linhas = (doc: ReportDocument) =>
     doc.tables.find((tabela) => tabela.id === "municipios")?.rows.length;
   assert.equal(linhas(documento("female")), QUANTIDADE);
   assert.equal(linhas(documento("gdpPerCapita")), QUANTIDADE);
 });
-
-/* -------------------------------------------------------------------------
- * 2. Anexo municipal: desligado por padrão
- * ------------------------------------------------------------------------- */
 
 test("o anexo municipal sai desligado por padrão e só entra quando pedido", async () => {
   const doc = documento("female");
@@ -337,13 +312,8 @@ test("o anexo municipal sai desligado por padrão e só entra quando pedido", as
   );
 });
 
-/* -------------------------------------------------------------------------
- * 3. Ausência é ausência
- * ------------------------------------------------------------------------- */
-
 test("município sem denominador vira travessão no papel, nunca zero", async () => {
   const doc = documento("female");
-  // O município sem denominador continua no documento — com célula ausente.
   const quadro = doc.tables.find((tabela) => tabela.id === "municipios");
   const linha = quadro?.rows.find((item) => item[1] === "Cidade 05");
   assert.ok(linha, "o município sem denominador sumiu do quadro");
@@ -363,10 +333,6 @@ test("município sem denominador vira travessão no papel, nunca zero", async ()
     "o município sem denominador continua impresso",
   );
 });
-
-/* -------------------------------------------------------------------------
- * 4. Gráficos: vetor, com legenda, unidade e descrição
- * ------------------------------------------------------------------------- */
 
 test("todo gráfico declara descrição textual, legenda e unidade dos eixos", () => {
   const doc = documento("female");
@@ -397,7 +363,6 @@ test("todo gráfico declara descrição textual, legenda e unidade dos eixos", (
     }
   }
 
-  // As quatro leituras do território são quatro painéis distintos.
   const territorio = lista.find(
     (chart) => chart.id === "territorio-quatro-leituras",
   );
@@ -444,14 +409,9 @@ test("o PDF não embute imagem: os gráficos são desenhados em vetor", async ()
     !conteudo.includes("/Subtype /Image"),
     "o documento embutiu bitmap — os gráficos precisam ser vetor e o texto, pesquisável",
   );
-  // E o texto continua extraível: acentuação portuguesa intacta.
   assert.ok(conteudo.includes("Distribuição territorial"));
   assert.ok(conteudo.includes("Metodologia e fontes"));
 });
-
-/* -------------------------------------------------------------------------
- * 5. Vocabulário e ressalvas do documento inteiro
- * ------------------------------------------------------------------------- */
 
 const PROIBIDOS =
   /\b(caus(a|ou|am|ar)|impact\w*|influ[êe]nc\w*|prefer[êe]nc\w*|determin(ou|aram|a)|provoc\w*)\b/i;
@@ -523,7 +483,6 @@ test("a metodologia publica as convenções e as duas ressalvas obrigatórias", 
   assert.match(texto, /não é causalidade/);
   assert.match(texto, /Correlação não implica causalidade/);
   assert.match(texto, /perfil individual de quem votou/);
-  // Fontes com endereço clicável.
   const links = (metodologia as ReportSection).blocks.find(
     (bloco) => bloco.kind === "links",
   );
@@ -532,10 +491,6 @@ test("a metodologia publica as convenções e as duas ressalvas obrigatórias", 
     for (const item of links.items) assert.match(item.url, /^https?:\/\//);
   }
 });
-
-/* -------------------------------------------------------------------------
- * 6. As DUAS versões do PDF — a completa e a resumida
- * ------------------------------------------------------------------------- */
 
 function resumido(featured: AnalysisMetricId | null): ReportDocument {
   return buildContestReport({
@@ -548,7 +503,6 @@ function resumido(featured: AnalysisMetricId | null): ReportDocument {
   });
 }
 
-/** A tabela de um documento, pelo id — é a mesma busca em toda asserção. */
 function tabela(doc: ReportDocument, id: string) {
   for (const bloco of blocos(doc)) {
     if (bloco.kind === "tabela" && bloco.table.id === id) return bloco.table;
@@ -577,8 +531,6 @@ test("a versão resumida tem menos páginas e menos seções que a completa", as
     paginasCurto < paginasCompleto,
     `a resumida tinha de ter menos páginas (${paginasCurto} contra ${paginasCompleto})`,
   );
-  // E ela não pode virar um folheto de duas páginas: se o recorte tem
-  // território, ela traz capa, território, cruzamentos, comparativo e método.
   assert.ok(secoesCurto >= 4, `esperava ao menos 4 seções, veio ${secoesCurto}`);
 });
 
@@ -596,8 +548,6 @@ test("a completa não regrediu: todas as seções estruturais e um capítulo por
   ]) {
     assert.ok(ids.includes(id), `a seção ${id} sumiu da versão completa`);
   }
-  // Um capítulo para CADA indicador analisado — a resumida corta capítulos, a
-  // completa não corta nenhum.
   const analisados = tabela(completo, "comparativo")?.rows.length ?? 0;
   assert.ok(analisados > 5, `esperava vários indicadores, veio ${analisados}`);
   assert.equal(idsDeIndicador(completo).length, analisados);
@@ -612,7 +562,6 @@ test("a resumida traz a tabela com TODOS os indicadores, igual à da completa", 
     completa?.rows,
     "a tabela dos indicadores da resumida não é a mesma da completa",
   );
-  // E ela tem mais linhas do que capítulos: é esse o ponto da tabela.
   const capitulos = secoes(resumido("female")).find(
     (secao) => secao.id === "cruzamentos-resumido",
   );
@@ -636,7 +585,6 @@ test("a resumida declara quantos indicadores ficaram sem capítulo, e o critéri
   const semCapitulo = analise - selecionados.length;
   assert.ok(semCapitulo > 0, "o recorte de teste precisa deixar alguém de fora");
 
-  // A contagem aparece na CAPA e na METODOLOGIA — as duas exigidas.
   for (const id of ["capa", "metodologia"]) {
     const secao = secoes(doc).find((item) => item.id === id);
     assert.ok(secao, `a seção ${id} precisa existir na resumida`);
@@ -651,7 +599,6 @@ test("a resumida declara quantos indicadores ficaram sem capítulo, e o critéri
     assert.match(texto, /Excel/, `${id} não aponta para a pasta em Excel`);
   }
 
-  // O critério é escrito por extenso, com a régua — nada de "os mais relevantes".
   const texto = textoDoDocumento(doc);
   assert.match(texto, /Régua desta versão/);
   assert.match(texto, /Spearman/);
@@ -664,22 +611,18 @@ test("o filtro da tela não muda dado nem título em nenhuma das duas versões",
     const construir = variante === "completo" ? documento : resumido;
     const docs = [construir(null), construir("female"), construir("gdpPerCapita")];
 
-    // Título: sempre o mesmo, e sempre o geral.
     assert.equal(
       new Set(docs.map((doc) => doc.title)).size,
       1,
       `o título mudou com o filtro na versão ${variante}`,
     );
-    assert.equal(docs[0].title, "Desempenho eleitoral — 2022 · Deputada Federal");
+    assert.equal(docs[0].title, `Desempenho eleitoral — 2022 · ${flexionar("Deputada Federal", "Deputado Federal")}`);
 
-    // Universo municipal: o mesmo quadro, com o mesmo número de linhas.
     const municipais = docs.map(
       (doc) => doc.tables.find((item) => item.id === "municipios")?.rows.length,
     );
     assert.deepEqual(municipais, [QUANTIDADE, QUANTIDADE, QUANTIDADE]);
 
-    // A tabela com todos os indicadores: as MESMAS linhas, na mesma ordem de
-    // conteúdo — o filtro reordena, e o conjunto continua inteiro.
     const conjuntos = docs.map((doc) =>
       [...(tabela(doc, "comparativo")?.rows ?? [])]
         .map((linha) => String(linha[0]))
@@ -703,7 +646,6 @@ test("na resumida o filtro da tela ocupa a primeira vaga de capítulo, e só iss
   assert.equal(primeiro, "resumido-dispersao-female");
   assert.ok(capitulos(comMulheres).length <= MAX_CAPITULOS_RESUMIDO);
 
-  // Sem filtro, quem abre é o de maior módulo de Spearman — não o do catálogo.
   const semFiltro = resumido(null);
   assert.ok(capitulos(semFiltro).length <= MAX_CAPITULOS_RESUMIDO);
   assert.ok(capitulos(semFiltro).length > 0);
@@ -723,14 +665,11 @@ test("a régua respeita o teto e nunca escolhe quem está abaixo do corte de ass
       `${item.indicator.id} entrou sem associação classificada e sem ser destaque`,
     );
   }
-  // Ordenados por módulo decrescente do coeficiente.
   const modulos = escolhidos.map((item) =>
     Math.abs(item.classificacao.coeficiente as number),
   );
   assert.deepEqual(modulos, [...modulos].sort((a, b) => b - a));
 
-  // Com destaque, o selecionado entra mesmo sem passar do corte — e ocupa a
-  // primeira vaga. É a única coisa que a tela decide.
   const comDestaque = buildReportAnalysis({
     dataset: UNIVERSO,
     activeViewFilter: { featuredIndicatorId: "female" },
@@ -746,11 +685,8 @@ test("o nome do arquivo distingue as duas versões", () => {
   assert.notEqual(completo, curto);
   assert.match(curto, /resumido/);
   assert.doesNotMatch(completo, /resumido/);
-  // E o documento diz de si mesmo qual versão é — quem consome o modelo não
-  // precisa deduzir isso do nome do arquivo.
   assert.equal(documento("female").variant, "completo");
   assert.equal(resumido("female").variant, "resumido");
-  // As duas continuam datadas e com a mesma extensão.
   assert.match(completo, /-2026-08-17\.pdf$/);
   assert.match(curto, /-2026-08-17\.pdf$/);
 });
@@ -768,7 +704,6 @@ test("a resumida imprime, mantém o vocabulário e não transforma ausência em 
     !conteudo.includes("/Subtype /Image"),
     "a resumida também desenha em vetor",
   );
-  // A capa marca a versão para as duas impressões não se confundirem.
   assert.match(doc.versionBadge ?? "", /resumida/i);
   assert.match(documento("female").versionBadge ?? "", /completa/i);
 

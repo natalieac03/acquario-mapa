@@ -1,3 +1,18 @@
+/**
+ * Espectro ideológico: registro de partidos (sem alias ambíguo, notas derivadas
+ * pela média das siglas de origem, aliases históricos), índice ponderado por voto,
+ * deslocamento entre pleitos, sanitização do estado salvo e CSV.
+ *
+ * - Ausência nunca vira zero: partido sem nota na onda do survey fica fora do
+ *   numerador E do denominador; município sem voto com nota fica sem índice; sem
+ *   índice num dos pleitos, o deslocamento é nulo e sai de ranking e faixas.
+ * - Índices e deslocamentos conferem com aritmética feita à mão; faixas do
+ *   deslocamento são simétricas em torno de zero; nos dados reais a soma por
+ *   município fecha com os válidos e o 2º turno fica entre as duas notas.
+ * - Sanitize: estado antigo sem o campo novo desliga a comparação; comparar com o
+ *   próprio pleito ou com pleito fora da lista nunca sobrevive. Sem o snapshot
+ *   municipal o app segue com os pleitos do histórico; sem shift o CSV não muda.
+ */
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import test from "node:test";
@@ -26,7 +41,8 @@ import {
   resolveWaveYear,
   sanitizeSpectrumState,
   SPECTRUM_SHIFT_THRESHOLDS,
-} from "../../src/utils/spectrum.ts";
+} from "../../src/utils/spectrum/index.ts";
+import { ESTADO } from "../../src/config/estado.ts";
 
 function loadJson<T>(relative: string): T {
   return JSON.parse(
@@ -81,7 +97,6 @@ test("registro de partidos é íntegro e sem alias ambíguo", { skip: ELEICOES_P
     const hasScore = Object.values(party.scores).some((score) => score !== null);
     assert.ok(hasScore, `${party.code} não tem nenhuma nota`);
   }
-  // buildPartySpectrumIndex lança quando há alias ambíguo; chegar aqui já prova.
   assert.ok(index.aliasToCode.size >= registry.parties.length);
 });
 
@@ -130,11 +145,9 @@ test("normalização de sigla ignora acento, caixa e pontuação", { skip: ELEIC
 
 test("partido sem nota na onda não é tratado como zero", { skip: ELEICOES_PENDENTES ? INSTRUCAO_GERAR : false }, () => {
   const { index } = loadData();
-  // PSL e DEM deixaram de existir antes da onda de 2022.
   assert.ok(resolvePartyScore(index, "PSL", 2018));
   assert.equal(resolvePartyScore(index, "PSL", 2022), null);
   assert.equal(resolvePartyScore(index, "DEM", 2022), null);
-  // UP não existia na onda de 2018.
   assert.equal(resolvePartyScore(index, "UP", 2018), null);
   assert.ok(resolvePartyScore(index, "UP", 2022));
 });
@@ -164,7 +177,6 @@ test("blocos respeitam os limiares configurados", { skip: ELEICOES_PENDENTES ? I
 
 test("índice ponderado confere com a aritmética feita à mão", { skip: ELEICOES_PENDENTES ? INSTRUCAO_GERAR : false }, () => {
   const { registry, index, municipalities } = loadData();
-  // PT = 2,68 e PL = 8,80 na onda de 2022; XPTO não tem nota.
   const contest: SpectrumSourceContest = {
     id: "teste:2022-1-1",
     electionYear: 2022,
@@ -189,7 +201,6 @@ test("índice ponderado confere com a aritmética feita à mão", { skip: ELEICO
   const first = model.allItems.find(
     (item) => item.municipality.ibgeCode === municipalities[0].ibgeCode,
   )!;
-  // (700*2,68 + 300*8,80) / 1000 = 4,516
   assert.ok(Math.abs((first.index as number) - 4.516) < 1e-9);
   assert.equal(first.coveragePct, 100);
   assert.equal(first.blockSharePct.left, 70);
@@ -199,7 +210,6 @@ test("índice ponderado confere com a aritmética feita à mão", { skip: ELEICO
   const second = model.allItems.find(
     (item) => item.municipality.ibgeCode === municipalities[1].ibgeCode,
   )!;
-  // XPTO fica fora do numerador E do denominador: (100*2,68 + 100*8,80)/200 = 5,74
   assert.ok(Math.abs((second.index as number) - 5.74) < 1e-9);
   assert.equal(second.scoredVotes, 200);
   assert.equal(second.unscoredVotes, 300);
@@ -207,7 +217,6 @@ test("índice ponderado confere com a aritmética feita à mão", { skip: ELEICO
   assert.ok(Math.abs(second.coveragePct - 40) < 1e-9);
   assert.equal(second.leadingPartyCode, "XPTO");
 
-  // Município sem nenhum voto com nota fica sem índice, nunca zero.
   const third = model.allItems.find(
     (item) => item.municipality.ibgeCode === municipalities[2].ibgeCode,
   )!;
@@ -217,7 +226,6 @@ test("índice ponderado confere com a aritmética feita à mão", { skip: ELEICO
   assert.equal(model.missingMunicipalityCount, 1);
   assert.ok(!model.filteredItems.some((item) => item.value === null));
 
-  // Estado: (700+100)*2,68 + (300+100)*8,80 sobre 1200 votos com nota.
   const expectedState = (800 * 2.68 + 400 * 8.8) / 1200;
   assert.ok(Math.abs((model.stateIndex as number) - expectedState) < 1e-9);
   assert.equal(model.stateScoredVotes, 1200);
@@ -250,7 +258,7 @@ test("índice sobre os pleitos reais de 2018 e 2022 é coerente", { skip: ELEICO
       index,
       { ...getDefaultSpectrumState(contests), contestId: contest.id },
     );
-    assert.equal(model.allItems.length, 246);
+    assert.equal(model.allItems.length, ESTADO.municipios);
     assert.equal(
       model.missingMunicipalityCount,
       0,
@@ -273,7 +281,6 @@ test("índice sobre os pleitos reais de 2018 e 2022 é coerente", { skip: ELEICO
         `${item.municipality.name} tem blocos somando ${total}`,
       );
     }
-    // A soma dos votos por município tem que fechar com os válidos do pleito.
     const original = elections.contests.find(
       (item) => `elections:${item.id}` === contest.id,
     )!;
@@ -292,8 +299,6 @@ test("2022 e 2018 no 2º turno separam esquerda e direita como esperado", { skip
     ...getDefaultSpectrumState(contests),
     contestId: runoff.id,
   });
-  // No 2º turno de 2022 só há PT (2,68) e PL (8,80): o índice tem que ficar
-  // estritamente entre as duas notas em todo município.
   for (const item of model.allItems) {
     const value = item.index as number;
     assert.ok(value >= 2.68 && value <= 8.8, `${item.municipality.name}: ${value}`);
@@ -346,7 +351,6 @@ test("snapshot de votos por partido entra na lista de pleitos quando existe", { 
   );
   const ids = new Set(contests.map((contest) => contest.id));
   assert.equal(ids.size, contests.length, "há id de pleito duplicado");
-  // Sem o snapshot municipal o app continua funcionando com 2018/2022.
   assert.equal(
     buildSpectrumContests(elections, null, index.registry).length,
     elections.contests.length,
@@ -390,7 +394,6 @@ function makeContest(
 
 test("deslocamento do índice confere com a aritmética feita à mão", { skip: ELEICOES_PENDENTES ? INSTRUCAO_GERAR : false }, () => {
   const { index, municipalities } = loadData();
-  // PT = 2,68 e PL = 8,80 na onda de 2022; XPTO não tem nota.
   const current = makeContest("teste:atual", {
     [municipalities[0].ibgeCode]: { PT: 700, PL: 300 },
     [municipalities[1].ibgeCode]: { PT: 100, PL: 100 },
@@ -416,16 +419,13 @@ test("deslocamento do índice confere com a aritmética feita à mão", { skip: 
   const first = model.allItems.find(
     (item) => item.municipality.ibgeCode === municipalities[0].ibgeCode,
   )!;
-  // atual: (700*2,68 + 300*8,80)/1000 = 4,516 · comparado: (300*2,68 + 700*8,80)/1000 = 6,964
   assert.ok(Math.abs((first.index as number) - 4.516) < 1e-9);
   assert.ok(Math.abs((first.comparisonIndex as number) - 6.964) < 1e-9);
   assert.ok(Math.abs((first.shift as number) - -2.448) < 1e-9);
   assert.equal(first.value, first.shift);
-  // deslocamento menor que -1 ponto: faixa 0 ("forte para a esquerda")
   assert.equal(first.band, 0);
   assert.equal(first.rank, 1);
 
-  // Sem índice no pleito comparado: deslocamento nulo, fora de ranking/faixas.
   const second = model.allItems.find(
     (item) => item.municipality.ibgeCode === municipalities[1].ibgeCode,
   )!;
@@ -435,7 +435,6 @@ test("deslocamento do índice confere com a aritmética feita à mão", { skip: 
   assert.equal(second.value, null);
   assert.equal(second.rank, 0);
 
-  // Sem índice no pleito atual: idem, nunca zero.
   const third = model.allItems.find(
     (item) => item.municipality.ibgeCode === municipalities[2].ibgeCode,
   )!;
@@ -445,7 +444,6 @@ test("deslocamento do índice confere com a aritmética feita à mão", { skip: 
   assert.equal(model.missingMunicipalityCount, 2);
   assert.ok(!model.filteredItems.some((item) => item.value === null));
 
-  // Estado: 4,72 no atual e 7232/1100 no comparado.
   const expectedState = (800 * 2.68 + 400 * 8.8) / 1200;
   const expectedComparison = (300 * 2.68 + 700 * 8.8 + 100 * 2.68) / 1100;
   assert.ok(Math.abs((model.stateIndex as number) - expectedState) < 1e-9);
@@ -477,12 +475,10 @@ test("sanitize valida o pleito de comparação e rejeita o próprio pleito", { s
   const { elections, index } = loadData();
   const contests = buildContestsFromElections(elections, index.registry);
   const [first, second] = contests;
-  // Estado antigo sem o campo novo: comparação desligada, nada quebra.
   assert.equal(
     sanitizeSpectrumState({ contestId: first.id }, contests).comparisonContestId,
     null,
   );
-  // Comparação com o próprio pleito nunca sobrevive ao sanitize.
   assert.equal(
     sanitizeSpectrumState(
       { contestId: first.id, comparisonContestId: first.id },
@@ -490,7 +486,6 @@ test("sanitize valida o pleito de comparação e rejeita o próprio pleito", { s
     ).comparisonContestId,
     null,
   );
-  // Pleito fora da lista também não.
   assert.equal(
     sanitizeSpectrumState(
       { contestId: first.id, comparisonContestId: "inexistente" },
@@ -498,7 +493,6 @@ test("sanitize valida o pleito de comparação e rejeita o próprio pleito", { s
     ).comparisonContestId,
     null,
   );
-  // Pleito válido e diferente é preservado.
   assert.equal(
     sanitizeSpectrumState(
       { contestId: first.id, comparisonContestId: second.id },
@@ -506,7 +500,6 @@ test("sanitize valida o pleito de comparação e rejeita o próprio pleito", { s
     ).comparisonContestId,
     second.id,
   );
-  // Faixas absolutas do deslocamento: simétricas em torno de zero.
   assert.deepEqual(getAbsoluteThresholds("shift", index.registry), [
     -1, -0.25, 0.25, 1,
   ]);
@@ -514,8 +507,6 @@ test("sanitize valida o pleito de comparação e rejeita o próprio pleito", { s
 
 test("shift real 2022 vs 2018 (2º turnos presidenciais) é coerente", { skip: ELEICOES_PENDENTES ? INSTRUCAO_GERAR : false }, () => {
   const { elections, index, municipalities } = loadData();
-  // O snapshot pode ter um ano só; o pleito comparado é um clone sintético
-  // quatro anos antes, o que ainda exercita ondas diferentes do survey.
   let contests = buildContestsFromElections(elections, index.registry);
   const current = contests[0]!;
   const comparison = {
@@ -532,10 +523,9 @@ test("shift real 2022 vs 2018 (2º turnos presidenciais) é coerente", { skip: E
   });
   assert.equal(model.metricId, "shift");
   assert.equal(model.wave.year, index.registry.metadata.waveByElectionYear[String(current.electionYear)] ?? model.wave.year);
-  // Ondas diferentes: o painel avisa que parte do deslocamento vem da régua.
   assert.ok(model.comparisonWave);
   assert.ok(model.comparisonWave.year <= model.wave.year);
-  assert.equal(model.allItems.length, 246);
+  assert.equal(model.allItems.length, ESTADO.municipios);
   assert.equal(model.missingMunicipalityCount, 0);
   for (const item of model.allItems) {
     const value = item.shift as number;
@@ -545,17 +535,14 @@ test("shift real 2022 vs 2018 (2º turnos presidenciais) é coerente", { skip: E
     );
     assert.equal(item.value, item.shift);
   }
-  // Faixas somam todos os municípios com valor.
   const bandTotal = model.bandCounts.reduce((total, count) => total + count, 0);
-  assert.equal(bandTotal, 246);
+  assert.equal(bandTotal, ESTADO.municipios);
   assert.ok((model.stateShift as number) >= -10);
   assert.ok((model.stateShift as number) <= 10);
 });
 
 test("CSV do shift ganha as colunas do pleito comparado e do deslocamento", { skip: ELEICOES_PENDENTES ? INSTRUCAO_GERAR : false }, () => {
   const { elections, index, municipalities } = loadData();
-  // O snapshot pode ter um ano só; o pleito comparado é um clone sintético
-  // quatro anos antes, o que ainda exercita ondas diferentes do survey.
   let contests = buildContestsFromElections(elections, index.registry);
   const current = contests[0]!;
   const comparison = {
@@ -577,7 +564,6 @@ test("CSV do shift ganha as colunas do pleito comparado e do deslocamento", { sk
   assert.ok(lines[0].includes("onda_survey_comparacao"));
   assert.ok(lines[0].includes("indice_comparacao"));
   assert.ok(lines[0].includes("deslocamento_pontos"));
-  // Sem métrica shift, o CSV continua com o formato original.
   const plain = buildSpectrumModel(contests, municipalities, index, {
     ...getDefaultSpectrumState(contests),
     contestId: current.id,

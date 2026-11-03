@@ -1,3 +1,17 @@
+/**
+ * Motor de estatísticas da candidata (candidateStats): trajetória, crescimento,
+ * visão geral, % dos válidos, Pearson, scatter por indicador e CSVs.
+ *
+ * - Payloads SINTÉTICOS no shape de process_candidato_foco.py e do electorate.json:
+ *   os snapshots de src/data são placeholders aqui e o motor tem de ser verificável
+ *   antes de qualquer gerar_dados.sh. Nenhum teste é pulado.
+ * - A carreira de exemplo vem fora de ordem cronológica de propósito (2020 com dois
+ *   turnos) para provar que agrupamento e CSV ordenam sozinhos.
+ * - Crescimento municipal só compara mesmo cargo e mesmo turno; sem par, null.
+ * - Scatter: município sem indicador ou sem denominador sai do gráfico e é contado;
+ *   o valor do indicador reusa a fórmula da aba Análise; abaixo de PEARSON_MIN_N
+ *   o coeficiente é "amostra insuficiente", nunca um número frágil.
+ */
 import assert from "node:assert/strict";
 import test from "node:test";
 import type {
@@ -5,7 +19,7 @@ import type {
   CandidateDataset,
   CandidateMunicipio,
   StatsIndicatorSource,
-} from "../../src/types/candidate.ts";
+} from "../../src/types/candidate/index.ts";
 import {
   buildCareerBest,
   buildCareerOverview,
@@ -21,15 +35,7 @@ import {
   pctValidosNoEstado,
   pearson,
   STATS_INDICATORS,
-} from "../../src/utils/candidateStats.ts";
-
-/**
- * Payloads SINTÉTICOS, espelhando o shape de `process_candidato_foco.py`
- * (consolidar) e do electorate.json. Nada aqui depende dos snapshots
- * reais de `src/data` — nesta instalação eles são placeholders e o motor
- * precisa ser verificável antes de qualquer `gerar_dados.sh`. Nenhum teste
- * é pulado.
- */
+} from "../../src/utils/candidateStats/index.ts";
 
 function municipio(
   nome: string,
@@ -97,8 +103,6 @@ function dataset(contests: CandidateContest[]): CandidateDataset {
   };
 }
 
-/* Uma carreira sintética completa: 2 federais/estaduais + 3 municipais
-   (2020 com dois turnos), fora de ordem cronológica de propósito. */
 const carreira = dataset([
   contest("2022-6-1", 2022, { votosNoEstado: 120_000, municipiosComVoto: 3 }),
   contest("2016-13-1", 2016, {
@@ -145,7 +149,6 @@ test("agrupa a trajetória em municipais × federais/estaduais, derivado do dado
     groups.federaisEstaduais.map((c) => c.id),
     ["2022-6-1", "2014-6-1"],
   );
-  // nada se perde nem se duplica entre os grupos
   assert.equal(
     groups.municipais.length + groups.federaisEstaduais.length,
     carreira.contests.length,
@@ -160,12 +163,9 @@ test("melhor votação da carreira é o maior voto num único pleito", () => {
 });
 
 test("crescimento municipal exige mesmo cargo e mesmo turno", () => {
-  // 2024 (prefeita, 1º turno) só se compara com 2020 (prefeita, 1º turno) —
-  // nunca com o 2º turno de 2020 nem com vereadora 2016.
   const growth = buildMunicipalGrowth(carreira);
   assert.equal(growth?.anteriorId, "2020-11-1");
   assert.equal(growth?.recenteId, "2024-11-1");
-  // (66000 - 55000) / 55000 = 20% exatos
   assert.equal(growth?.variacaoPct, 20);
 });
 
@@ -175,7 +175,6 @@ test("sem par municipal comparável o crescimento é null, não um número inven
     contest("2020-11-1", 2020, { officeCode: 11, officeName: "Prefeito" }),
   ]);
   assert.equal(buildMunicipalGrowth(soCargosDiferentes), null);
-  // federais/estaduais não entram no crescimento "municipal"
   const soFederais = dataset([
     contest("2018-6-1", 2018),
     contest("2022-6-1", 2022),
@@ -185,9 +184,7 @@ test("sem par municipal comparável o crescimento é null, não um número inven
 
 test("visão geral: municípios alcançados é união (contagem), campanhas fundem turnos", () => {
   const overview = buildCareerOverview(carreira);
-  // "5200001" (4 pleitos) + "5208707" (3 pleitos) = 2 municípios distintos
   assert.equal(overview.municipiosAlcancados, 2);
-  // 2014-6, 2016-13, 2020-11 (1º e 2º turno = UMA campanha), 2022-6, 2024-11
   assert.equal(overview.campanhas, 5);
   assert.equal(overview.best?.votos, 120_000);
   assert.equal(overview.growth?.variacaoPct, 20);
@@ -201,7 +198,6 @@ test("% dos válidos no estado só existe para cargo estadual/federal", () => {
       "5200002": municipio("B", 10_000, { validos: 100_000 }),
     },
   });
-  // 30000 / 300000 = 10%
   assert.equal(pctValidosNoEstado(estadual), 10);
   const municipal = contest("2024-11-1", 2024, {
     officeCode: 11,
@@ -222,7 +218,6 @@ test("pearson: reta perfeita dá r = 1 (e r = -1 na descendente)", () => {
 });
 
 test("pearson: nuvem simétrica dá r = 0 e caso conferido à mão dá 0,5", () => {
-  // covariância soma 1 - 1 - 1 + 1 = 0
   const nuvem = [
     { x: 1, y: 1 },
     { x: 1, y: -1 },
@@ -230,7 +225,6 @@ test("pearson: nuvem simétrica dá r = 0 e caso conferido à mão dá 0,5", () 
     { x: -1, y: -1 },
   ];
   assert.equal(pearson(nuvem), 0);
-  // x=[1,2,3], y=[1,3,2]: cov=1, varX=2, varY=2 -> r = 1/2
   const mao = [
     { x: 1, y: 1 },
     { x: 2, y: 3 },
@@ -242,7 +236,6 @@ test("pearson: nuvem simétrica dá r = 0 e caso conferido à mão dá 0,5", () 
 test("pearson: sem variância ou com menos de 2 pontos não há coeficiente", () => {
   assert.equal(pearson([]), null);
   assert.equal(pearson([{ x: 1, y: 1 }]), null);
-  // reta vertical (varX = 0) e horizontal (varY = 0)
   assert.equal(
     pearson([
       { x: 5, y: 1 },
@@ -262,8 +255,6 @@ test("pearson: sem variância ou com menos de 2 pontos não há coeficiente", ()
 function indicadorSource(): StatsIndicatorSource {
   const municipalities: StatsIndicatorSource["electorate"]["municipalities"] = {};
   const literacy: StatsIndicatorSource["literacy"]["municipalities"] = {};
-  // 12 municípios com % de mulheres crescendo junto com o % dos válidos —
-  // correlação positiva perfeita construída de propósito.
   for (let i = 1; i <= 12; i += 1) {
     const ibge = `52000${String(i).padStart(2, "0")}`;
     municipalities[ibge] = {
@@ -271,7 +262,6 @@ function indicadorSource(): StatsIndicatorSource {
       electorate: 1000,
       gender: { female: 400 + i * 10, male: 600 - i * 10, notInformed: 0 },
     };
-    // alfabetização só existe na metade dos municípios (cobertura parcial)
     if (i <= 6) {
       literacy[ibge] = {
         literate15Plus: 800 + i,
@@ -295,12 +285,10 @@ function contestParaScatter(): CandidateContest {
       percentualValidos: i,
     });
   }
-  // município sem denominador de válidos: fica FORA do scatter, contado
   municipios["5209999"] = municipio("Sem Válidos", 50, {
     validos: 0,
     percentualValidos: null,
   });
-  // município que não existe no eleitorado: sem indicador, contado
   municipios["5208888"] = municipio("Sem Indicador", 70, {
     percentualValidos: 3,
   });
@@ -312,14 +300,12 @@ test("scatter: município sem indicador ou sem denominador fica FORA e é contad
   assert.notEqual(profiles, null);
   const model = buildScatter(contestParaScatter(), "female", profiles);
   assert.equal(model.points.length, 12);
-  assert.equal(model.semIndicador, 1); // "Sem Indicador"
-  assert.equal(model.semPercentual, 1); // "Sem Válidos"
-  // valor do indicador REUSA a fórmula da aba Análise: 410/1000 = 41%
+  assert.equal(model.semIndicador, 1);
+  assert.equal(model.semPercentual, 1);
   const primeira = model.points.find((p) => p.ibgeCode === "5200001");
   assert.equal(primeira?.indicadorValor, 41);
   assert.equal(primeira?.x, 41);
   assert.equal(primeira?.y, 1);
-  // % de mulheres e % dos válidos crescem juntos: r = 1
   assert.ok(Math.abs((model.pearson ?? 0) - 1) < 1e-12);
   assert.equal(model.amostraInsuficiente, false);
 });
@@ -327,11 +313,9 @@ test("scatter: município sem indicador ou sem denominador fica FORA e é contad
 test("scatter: cobertura parcial do Censo derruba só os municípios sem dado", () => {
   const profiles = buildStatsProfiles(indicadorSource());
   const model = buildScatter(contestParaScatter(), "literacyRate15Plus", profiles);
-  // só 6 municípios têm alfabetização -> 6 pontos, os outros contados
   assert.equal(model.points.length, 6);
-  assert.equal(model.semIndicador, 7); // 6 sem Censo + 1 fora do eleitorado
+  assert.equal(model.semIndicador, 7);
   assert.equal(model.semPercentual, 1);
-  // n < 10: coeficiente vira "amostra insuficiente", nunca um número frágil
   assert.equal(model.amostraInsuficiente, true);
   assert.equal(model.pearson, null);
   assert.ok(PEARSON_MIN_N === 10);
@@ -344,9 +328,9 @@ test("scatter: eleitorado usa escala log10 no eixo e no coeficiente", () => {
   const model = buildScatter(contestParaScatter(), "electorate", profiles);
   const grande = model.points.find((p) => p.ibgeCode === "5200001");
   assert.equal(grande?.indicadorValor, 100_000);
-  assert.equal(grande?.x, 5); // log10(100000)
+  assert.equal(grande?.x, 5);
   const comum = model.points.find((p) => p.ibgeCode === "5200002");
-  assert.equal(comum?.x, 3); // log10(1000)
+  assert.equal(comum?.x, 3);
 });
 
 test("scatter: índice de indicadores pendente zera o gráfico sem quebrar", () => {
@@ -358,8 +342,6 @@ test("scatter: índice de indicadores pendente zera o gráfico sem quebrar", () 
   assert.equal(pendente, null);
   const model = buildScatter(contestParaScatter(), "female", pendente);
   assert.equal(model.points.length, 0);
-  // todos os municípios com % válido caem em "sem indicador"; o sem
-  // denominador continua na própria contagem
   assert.equal(model.semIndicador, 13);
   assert.equal(model.semPercentual, 1);
   assert.equal(model.pearson, null);
@@ -405,7 +387,6 @@ test("CSV do scatter: só os pontos plotados, decimais com vírgula", () => {
   const lines = csv.trim().split("\n");
   assert.equal(lines.length, 1 + model.points.length);
   assert.ok(lines[0].includes("Mulheres no cadastro"));
-  // excluídos não vazam para o arquivo
   assert.ok(!csv.includes("Sem Válidos"));
   assert.ok(!csv.includes("Sem Indicador"));
   assert.equal(

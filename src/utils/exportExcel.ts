@@ -1,3 +1,17 @@
+/**
+ * Pasta de trabalho .xlsx: traduz o plano (reportModel) em chamadas do exceljs.
+ * Nenhuma decisão de conteúdo mora aqui; teste de conteúdo olha o PLANO.
+ * - exceljs e não SheetJS: a versão comunitária do SheetJS não escreve estilo de célula
+ *   (`cellStyles` é do build pago). Carregado por IMPORT DINÂMICO (~940 kB minificados,
+ *   baixados só ao clicar em "Excel"); no navegador o Vite entrega o UMD sob `default`,
+ *   no Node o interop de CJS expõe os dois.
+ * - Paleta da campanha em ARGB, como o OOXML exige; zebra discreta nas linhas pares.
+ * - AUSÊNCIA É CÉLULA VAZIA: null viraria zero e a coluna somaria a mentira; na capa,
+ *   string vazia ("sem endereço publicado") não vira traço que pareça dado.
+ * - A capa sai em paisagem com ajuste à largura: são cinco colunas largas e, sem isso,
+ *   a impressão joga as três últimas para páginas soltas.
+ * - exportReportAsExcel resolve false sem nenhuma linha: arquivo vazio é pior que nenhum.
+ */
 import type { Workbook, Worksheet } from "exceljs";
 import { downloadBlobFile } from "./browser.ts";
 import {
@@ -8,21 +22,12 @@ import {
   type ReportDocument,
   type ReportTable,
   type WorkbookPlan,
-} from "./reportModel.ts";
+} from "./reportModel/index.ts";
 
-/**
- * Pasta de trabalho .xlsx: traduz o plano (reportModel) em chamadas do exceljs.
- * Nenhuma decisão de conteúdo mora aqui; teste de conteúdo olha o PLANO.
- *
- * exceljs e não SheetJS porque a versão comunitária do SheetJS não escreve
- * estilo de célula (`cellStyles` é do build pago). A biblioteca é carregada por
- * IMPORT DINÂMICO: são ~940 kB minificados, baixados só ao clicar em "Excel".
- */
 
 const XLSX_MIME =
   "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet";
 
-/* Paleta da campanha em ARGB, como o OOXML exige. */
 const VERMELHO = "FFC1121F";
 const VERMELHO_CLARO = "FFF0433B";
 const SUPERFICIE_ALT = "FFF6F3F2";
@@ -33,10 +38,6 @@ const BRANCO = "FFFFFFFF";
 
 type ExcelModule = { Workbook: new () => Workbook };
 
-/**
- * Resolve o namespace do exceljs nos dois ambientes: no navegador o Vite
- * entrega o build UMD sob `default`; no Node o interop de CJS expõe os dois.
- */
 async function loadExcel(): Promise<ExcelModule> {
   const mod = (await import("exceljs")) as unknown as {
     default?: ExcelModule;
@@ -44,23 +45,109 @@ async function loadExcel(): Promise<ExcelModule> {
   return mod.default ?? mod;
 }
 
+type EscritorDeBloco<K extends CoverBlock["kind"]> = (
+  sheet: Worksheet,
+  block: Extract<CoverBlock, { kind: K }>,
+  linha: number,
+) => number;
+
+const escreverTitulo: EscritorDeBloco<"titulo"> = (sheet, block, linha) => {
+  const cell = sheet.getCell(linha, 1);
+  cell.value = block.text;
+  cell.font = { name: "Calibri", size: 22, bold: true, color: { argb: VERMELHO } };
+  sheet.getRow(linha).height = 30;
+  sheet.mergeCells(linha, 1, linha, 5);
+  return linha + 1;
+};
+
+const escreverSubtitulo: EscritorDeBloco<"subtitulo"> = (sheet, block, linha) => {
+  const cell = sheet.getCell(linha, 1);
+  cell.value = block.text;
+  cell.font = { name: "Calibri", size: 12, color: { argb: TINTA_SUAVE } };
+  sheet.mergeCells(linha, 1, linha, 5);
+  return linha + 2;
+};
+
+const escreverCampo: EscritorDeBloco<"campo"> = (sheet, block, linha) => {
+  const rotulo = sheet.getCell(linha, 1);
+  rotulo.value = block.label;
+  rotulo.font = { name: "Calibri", size: 11, bold: true, color: { argb: TINTA_FRACA } };
+  const valor = sheet.getCell(linha, 2);
+  valor.value = block.value;
+  valor.font = { name: "Calibri", size: 11, color: { argb: TINTA } };
+  sheet.mergeCells(linha, 2, linha, 5);
+  return linha + 1;
+};
+
+const escreverSecao: EscritorDeBloco<"secao"> = (sheet, block, linhaAtual) => {
+  const linha = linhaAtual + 1;
+  const cell = sheet.getCell(linha, 1);
+  cell.value = block.text;
+  cell.font = { name: "Calibri", size: 13, bold: true, color: { argb: VERMELHO } };
+  sheet.mergeCells(linha, 1, linha, 5);
+  return linha + 1;
+};
+
+const escreverTabela: EscritorDeBloco<"tabela"> = (sheet, block, linhaAtual) => {
+  let linha = linhaAtual;
+  block.headers.forEach((header, indice) => {
+    const cell = sheet.getCell(linha, indice + 1);
+    cell.value = header;
+    cell.font = { name: "Calibri", size: 10, bold: true, color: { argb: BRANCO } };
+    cell.fill = {
+      type: "pattern",
+      pattern: "solid",
+      fgColor: { argb: VERMELHO },
+    };
+    cell.alignment = { vertical: "middle" };
+  });
+  linha += 1;
+  for (const row of block.rows) {
+    row.forEach((valor, indice) => {
+      const cell = sheet.getCell(linha, indice + 1);
+      cell.value = valor === "" ? null : valor;
+      cell.font = { name: "Calibri", size: 10, color: { argb: TINTA } };
+      cell.alignment = { vertical: "top", wrapText: true };
+    });
+    linha += 1;
+  }
+  return linha + 1;
+};
+
+const escreverNota: EscritorDeBloco<"nota"> = (sheet, block, linha) => {
+  const nota = sheet.getCell(linha, 1);
+  nota.value = block.text;
+  nota.font = { name: "Calibri", size: 9, italic: true, color: { argb: TINTA_FRACA } };
+  sheet.mergeCells(linha, 1, linha, 5);
+  nota.alignment = { wrapText: true, vertical: "top" };
+  return linha + 1;
+};
+
+const ESCRITOR_DO_BLOCO: { [K in CoverBlock["kind"]]: EscritorDeBloco<K> } = {
+  titulo: escreverTitulo,
+  subtitulo: escreverSubtitulo,
+  campo: escreverCampo,
+  secao: escreverSecao,
+  tabela: escreverTabela,
+  nota: escreverNota,
+};
+
+const MARGENS_DE_IMPRESSAO = {
+  left: 0.4,
+  right: 0.4,
+  top: 0.6,
+  bottom: 0.6,
+  header: 0.3,
+  footer: 0.3,
+};
+
 function aplicarCapa(sheet: Worksheet, blocks: CoverBlock[]) {
-  /* A capa tem cinco colunas largas (fonte, recorte, endereço): sem paisagem
-     com ajuste à largura, a impressão joga as três últimas para páginas
-     soltas. */
   sheet.pageSetup = {
     orientation: "landscape",
     fitToPage: true,
     fitToWidth: 1,
     fitToHeight: 0,
-    margins: {
-      left: 0.4,
-      right: 0.4,
-      top: 0.6,
-      bottom: 0.6,
-      header: 0.3,
-      footer: 0.3,
-    },
+    margins: { ...MARGENS_DE_IMPRESSAO },
   };
   sheet.columns = [
     { width: 34 },
@@ -70,89 +157,13 @@ function aplicarCapa(sheet: Worksheet, blocks: CoverBlock[]) {
     { width: 46 },
   ];
   let linha = 1;
-
   for (const block of blocks) {
-    if (block.kind === "titulo") {
-      const cell = sheet.getCell(linha, 1);
-      cell.value = block.text;
-      cell.font = { name: "Calibri", size: 22, bold: true, color: { argb: VERMELHO } };
-      sheet.getRow(linha).height = 30;
-      sheet.mergeCells(linha, 1, linha, 5);
-      linha += 1;
-      continue;
-    }
-    if (block.kind === "subtitulo") {
-      const cell = sheet.getCell(linha, 1);
-      cell.value = block.text;
-      cell.font = { name: "Calibri", size: 12, color: { argb: TINTA_SUAVE } };
-      sheet.mergeCells(linha, 1, linha, 5);
-      linha += 2;
-      continue;
-    }
-    if (block.kind === "campo") {
-      const rotulo = sheet.getCell(linha, 1);
-      rotulo.value = block.label;
-      rotulo.font = { name: "Calibri", size: 11, bold: true, color: { argb: TINTA_FRACA } };
-      const valor = sheet.getCell(linha, 2);
-      valor.value = block.value;
-      valor.font = { name: "Calibri", size: 11, color: { argb: TINTA } };
-      sheet.mergeCells(linha, 2, linha, 5);
-      linha += 1;
-      continue;
-    }
-    if (block.kind === "secao") {
-      linha += 1;
-      const cell = sheet.getCell(linha, 1);
-      cell.value = block.text;
-      cell.font = { name: "Calibri", size: 13, bold: true, color: { argb: VERMELHO } };
-      sheet.mergeCells(linha, 1, linha, 5);
-      linha += 1;
-      continue;
-    }
-    if (block.kind === "tabela") {
-      block.headers.forEach((header, indice) => {
-        const cell = sheet.getCell(linha, indice + 1);
-        cell.value = header;
-        cell.font = { name: "Calibri", size: 10, bold: true, color: { argb: BRANCO } };
-        cell.fill = {
-          type: "pattern",
-          pattern: "solid",
-          fgColor: { argb: VERMELHO },
-        };
-        cell.alignment = { vertical: "middle" };
-      });
-      linha += 1;
-      for (const row of block.rows) {
-        row.forEach((valor, indice) => {
-          const cell = sheet.getCell(linha, indice + 1);
-          // String vazia continua vazia: na capa, "sem endereço publicado" não
-          // pode virar um traço que pareça dado.
-          cell.value = valor === "" ? null : valor;
-          cell.font = { name: "Calibri", size: 10, color: { argb: TINTA } };
-          cell.alignment = { vertical: "top", wrapText: true };
-        });
-        linha += 1;
-      }
-      linha += 1;
-      continue;
-    }
-    const nota = sheet.getCell(linha, 1);
-    nota.value = block.text;
-    nota.font = { name: "Calibri", size: 9, italic: true, color: { argb: TINTA_FRACA } };
-    sheet.mergeCells(linha, 1, linha, 5);
-    nota.alignment = { wrapText: true, vertical: "top" };
-    linha += 1;
+    const escrever = ESCRITOR_DO_BLOCO[block.kind] as EscritorDeBloco<typeof block.kind>;
+    linha = escrever(sheet, block, linha);
   }
 }
 
-function aplicarDados(
-  sheet: Worksheet,
-  table: ReportTable,
-  widths: number[],
-  numberFormats: Array<string | null>,
-) {
-  sheet.columns = widths.map((width) => ({ width }));
-
+function aplicarCabecalho(sheet: Worksheet, table: ReportTable) {
   const header = sheet.getRow(1);
   table.columns.forEach((column, indice) => {
     const cell = header.getCell(indice + 1);
@@ -171,14 +182,14 @@ function aplicarDados(
     cell.border = { bottom: { style: "thin", color: { argb: VERMELHO_CLARO } } };
   });
   header.height = 30;
+}
 
+function aplicarLinhas(sheet: Worksheet, table: ReportTable, numberFormats: Array<string | null>) {
   table.rows.forEach((row, indiceLinha) => {
     const excelRow = sheet.getRow(indiceLinha + 2);
     table.columns.forEach((column, indiceColuna) => {
       const valor = row[indiceColuna] ?? null;
       const cell = excelRow.getCell(indiceColuna + 1);
-      // AUSÊNCIA É CÉLULA VAZIA: `null` aqui viraria zero e a coluna somaria a
-      // mentira sem avisar ninguém.
       cell.value = valor === null || valor === "" ? null : valor;
       const formato = numberFormats[indiceColuna];
       if (formato && typeof valor === "number") cell.numFmt = formato;
@@ -187,7 +198,6 @@ function aplicarDados(
         vertical: "middle",
         horizontal: isNumericColumn(column) ? "right" : "left",
       };
-      // Zebra discreta: linhas pares recebem a superfície secundária da paleta.
       if (indiceLinha % 2 === 1) {
         cell.fill = {
           type: "pattern",
@@ -197,6 +207,17 @@ function aplicarDados(
       }
     });
   });
+}
+
+function aplicarDados(
+  sheet: Worksheet,
+  table: ReportTable,
+  widths: number[],
+  numberFormats: Array<string | null>,
+) {
+  sheet.columns = widths.map((width) => ({ width }));
+  aplicarCabecalho(sheet, table);
+  aplicarLinhas(sheet, table, numberFormats);
 
   sheet.views = [{ state: "frozen", ySplit: 1 }];
   if (table.columns.length > 0) {
@@ -212,14 +233,7 @@ function aplicarDados(
     fitToWidth: 1,
     fitToHeight: 0,
     printTitlesRow: "1:1",
-    margins: {
-      left: 0.4,
-      right: 0.4,
-      top: 0.6,
-      bottom: 0.6,
-      header: 0.3,
-      footer: 0.3,
-    },
+    margins: { ...MARGENS_DE_IMPRESSAO },
   };
   const fonte = [table.source.label, table.source.detail]
     .filter(Boolean)
@@ -230,7 +244,6 @@ function aplicarDados(
   };
 }
 
-/** Traduz o plano em uma pasta de trabalho do exceljs. */
 export async function renderWorkbook(plan: WorkbookPlan): Promise<Workbook> {
   const Excel = await loadExcel();
   const workbook = new Excel.Workbook();
@@ -259,7 +272,6 @@ export async function renderWorkbook(plan: WorkbookPlan): Promise<Workbook> {
   return workbook;
 }
 
-/** Bytes do .xlsx, usado pelos testes e pelo gerador de exemplos. */
 export async function buildWorkbookBuffer(
   doc: ReportDocument,
 ): Promise<ArrayBuffer> {
@@ -267,10 +279,6 @@ export async function buildWorkbookBuffer(
   return (await workbook.xlsx.writeBuffer()) as ArrayBuffer;
 }
 
-/**
- * Gera e baixa a pasta de trabalho. Resolve `false` quando o documento não tem
- * nenhuma linha para exportar: arquivo vazio é pior que nenhum arquivo.
- */
 export async function exportReportAsExcel(doc: ReportDocument): Promise<boolean> {
   const plan = buildWorkbookPlan(doc);
   if (plan.sheets.every((sheet) => sheet.kind === "capa")) return false;

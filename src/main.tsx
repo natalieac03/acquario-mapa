@@ -1,3 +1,4 @@
+/** Ponto de entrada: monta o App dentro do AuthProvider, com o CSS global. */
 import { StrictMode } from 'react'
 import { createRoot } from 'react-dom/client'
 import './index.css'

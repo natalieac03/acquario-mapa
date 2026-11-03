@@ -1,39 +1,18 @@
 #!/usr/bin/env python3
-"""Gera um fixture SINTÉTICO no formato dos arquivos de seção e de locais do TSE.
+"""Fixture SINTÉTICO no formato dos arquivos de seção e de locais do TSE (process_tse_sections.py).
 
-Nada aqui é dado oficial: os votos, os endereços e as coordenadas são inventados
-para exercitar o scripts/process_tse_sections.py sem baixar os pacotes reais de
-centenas de MB. Só os códigos TSE/IBGE dos dois municípios vêm de
-src/data/electorate.json, para que a correspondência oficial continue valendo.
-
-O fixture reproduz o formato do TSE (CSV ISO-8859-1, separador ";", campos entre
-aspas) e cobre, de propósito, os casos que o processamento precisa tratar:
-
-* dois pleitos: Presidente (pacote BR) e Governador (pacote da UF) de 2022;
-* 3 locais de votação reunindo 6 seções em 2 municípios, com 3 siglas;
-* duas candidaturas da mesma sigla na mesma seção, que precisam somar;
-* uma seção que vota mas não está no cadastro de locais (votos órfãos, dentro do
-  limite de 2% do município);
-* linhas de eleição suplementar, de outra UF, de outro cargo e de branco/nulo,
-  que precisam ser descartadas e contadas;
-* uma sigla fictícia fora do party-spectrum.json, que precisa disparar o alerta;
-* um par local/sigla com zero votos, que precisa ser omitido da saída;
-* um local sem coordenada (sentinela -1), um sem bairro e um CEP de 5 dígitos;
-* uma seção com geocodificação divergente do resto do local, que precisa ser
-  contada como divergência sem quebrar o processamento.
-
-São gravados dois cadastros de locais para exercitar a detecção de colunas: o
-"atual" (NM_BAIRRO, NR_LATITUDE/NR_LONGITUDE, QT_ELEITOR) e o "legado", sem
-coordenadas nem eleitorado e com DS_BAIRRO no lugar de NM_BAIRRO. Uso:
-
-    python3 scripts/tests/sections_fixture.py
-    python3 scripts/process_tse_sections.py \
-        --sections-dir scripts/tests/fixtures/polling \
-        --places-file scripts/tests/fixtures/polling/eleitorado_local_votacao.zip \
-        --electorate-file scripts/tests/fixtures/polling/electorate-fixture.json \
-        --output-dir scripts/tests/fixtures/polling/out \
-        --years 2022 \
-        --expected-municipalities 2
+Valores inventados no formato do TSE (CSV ISO-8859-1, ";", aspas); só os códigos TSE/IBGE dos dois
+municípios vêm de src/data/electorate.json. Cobre: Presidente (pacote BR) e Governador (UF) de
+2022; 3 locais, 6 seções, 2 municípios, 3 siglas; duas candidaturas da mesma sigla na seção
+(somam); seção fora do cadastro (votos órfãos, dentro do limite de 2%); linhas suplementares, de
+outra UF, outro cargo e branco/nulo, com votos absurdos (descartadas e contadas); local de outra
+UF no cadastro (filtro de SG_UF); sigla fora do party-spectrum.json (alerta); par com zero
+(omitido); local sem coordenada (-1), sem bairro, CEP de 5 dígitos; coordenada divergente na
+seção 2 do local 1015 (contada, sem quebrar). Cadastros "atual" (NM_BAIRRO, NR_LATITUDE/LONGITUDE,
+QT_ELEITOR) e "legado" (DS_BAIRRO, sem coordenadas nem eleitorado) testam a detecção de colunas.
+Tuplas: SECTIONS (TSE, zona, seção, local, eleitorado); PLACES (nome, endereço, bairro, CEP, lat,
+lon); VOTES (cargo, TSE, zona, seção, candidatura, votos); DISCARDED + (tipo, UF, votável, nome).
+expected_votes não usa o processador. Uso: gere, rode o processador sobre fixtures/polling, --check.
 """
 
 from __future__ import annotations
@@ -42,67 +21,84 @@ import argparse
 import csv
 import io
 import json
+import sys
+from collections import defaultdict
 from pathlib import Path
-from typing import Any
+from typing import Any, NamedTuple
 from zipfile import ZIP_DEFLATED, ZipFile
 
-STATE = "GO"
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+from estado import CAPITAL_IBGE  # noqa: E402
+from estado import UF as STATE  # noqa: E402
+
+
+def _dois_codigos_tse() -> tuple[str, str]:
+    """Capital e o maior município depois dela, da base eleitoral real do estado."""
+    base = json.loads(
+        (Path(__file__).resolve().parents[2] / "src" / "data" / "electorate.json").read_text(
+            encoding="utf-8"
+        )
+    )["municipalities"]
+    outro = max(
+        (municipio for codigo, municipio in base.items() if codigo != CAPITAL_IBGE),
+        key=lambda municipio: municipio["electorate"],
+    )
+    return str(base[CAPITAL_IBGE]["tseCode"]), str(outro["tseCode"])
+
+
+TSE_A, TSE_B = _dois_codigos_tse()
 SOURCE_ENCODING = "latin-1"
 YEAR = 2022
 GENERATION_DATE = "01/01/2026"
 ELECTION_DATE = "02/10/2022"
 ELECTION_CODE = "544"
 OFFICES = {1: "Presidente", 3: "Governador"}
-MUNICIPALITIES = ("88013", "85995")
+MUNICIPALITIES = (TSE_A, TSE_B)
 PARTIES = {
     "PT": ("13", "Partido dos Trabalhadores"),
     "PL": ("22", "Partido Liberal"),
     "PXS": ("99", "Partido Sintetico de Teste"),
 }
 
-# (código TSE, zona, seção, local, eleitorado da seção)
 SECTIONS = (
-    ("88013", 1, 1, 1015, 700),
-    ("88013", 1, 2, 1015, 690),
-    ("88013", 1, 3, 1023, 640),
-    ("88013", 1, 4, 1023, 630),
-    ("85995", 10, 101, 2010, 610),
-    ("85995", 10, 102, 2010, 600),
+    (TSE_A, 1, 1, 1015, 700),
+    (TSE_A, 1, 2, 1015, 690),
+    (TSE_A, 1, 3, 1023, 640),
+    (TSE_A, 1, 4, 1023, 630),
+    (TSE_B, 10, 101, 2010, 610),
+    (TSE_B, 10, 102, 2010, 600),
 )
 
-# Cadastro sintético dos 3 locais: nome, endereço, bairro, CEP, latitude, longitude.
 PLACES = {
-    ("88013", 1, 1015): (
+    (TSE_A, 1, 1015): (
         "ESCOLA ESTADUAL SINTETICA ALFA",
-        "RUA DOS ANDRADAS, 1000",
-        "CENTRO HISTÓRICO",
-        "90010270",
-        "-30.03310",
-        "-51.23000",
+        "RUA SINTETICA 3, 1000",
+        "SETOR CENTRAL",
+        "74023010",
+        "-16.67990",
+        "-49.25540",
     ),
-    ("88013", 1, 1023): (
+    (TSE_A, 1, 1023): (
         "ESCOLA MUNICIPAL SINTETICA BETA",
         "AVENIDA SINTETICA, 250",
         "#NULO#",
-        "90230",
-        "-30.05120",
-        "-51.19870",
+        "74230",
+        "-16.70120",
+        "-49.27100",
     ),
-    ("85995", 10, 2010): (
+    (TSE_B, 10, 2010): (
         "COLEGIO SINTETICO GAMA",
         "RUA SINTETICA DAS FLORES, 77",
-        "SÃO PELEGRINO",
-        "95020260",
+        "JUNDIAÍ",
+        "75110210",
         "-1",
         "-1",
     ),
 }
 
-# Seção 2 repete o local 1015 com coordenada levemente diferente: divergência esperada.
-DIVERGENT_COORDINATES = {("88013", 1, 2): ("-30.03320", "-51.23010")}
+DIVERGENT_COORDINATES = {(TSE_A, 1, 2): ("-16.68000", "-49.25550")}
 
-# Seção que vota sem constar no cadastro de locais: gera votos órfãos.
-ORPHAN_SECTION = ("88013", 1, 9)
+ORPHAN_SECTION = (TSE_A, 1, 9)
 
 CANDIDATES = {
     (1, "PT"): ("280000000001", "13", "Candidata Sintetica Um"),
@@ -114,57 +110,54 @@ CANDIDATES = {
     (3, "PXS"): ("210000000013", "99", "Candidato Sintetico Sete"),
 }
 
-# (cargo, código TSE, zona, seção, candidatura, votos)
 VOTES = (
-    (1, "88013", 1, 1, "PT", 320),
-    (1, "88013", 1, 1, "PT2", 40),
-    (1, "88013", 1, 1, "PL", 280),
-    (1, "88013", 1, 1, "PXS", 12),
-    (1, "88013", 1, 2, "PT", 300),
-    (1, "88013", 1, 2, "PL", 310),
-    (1, "88013", 1, 2, "PXS", 0),
-    (1, "88013", 1, 3, "PT", 210),
-    (1, "88013", 1, 3, "PL", 340),
-    (1, "88013", 1, 3, "PXS", 8),
-    (1, "88013", 1, 4, "PT", 190),
-    (1, "88013", 1, 4, "PL", 360),
-    (1, "88013", 1, 4, "PXS", 5),
-    (1, "85995", 10, 101, "PT", 150),
-    (1, "85995", 10, 101, "PL", 400),
-    (1, "85995", 10, 101, "PXS", 3),
-    (1, "85995", 10, 102, "PT", 130),
-    (1, "85995", 10, 102, "PL", 380),
-    (1, "85995", 10, 102, "PXS", 2),
-    (1, "88013", 1, 9, "PT", 12),
-    (1, "88013", 1, 9, "PL", 8),
-    (3, "88013", 1, 1, "PT", 300),
-    (3, "88013", 1, 1, "PL", 260),
-    (3, "88013", 1, 1, "PXS", 15),
-    (3, "88013", 1, 2, "PT", 280),
-    (3, "88013", 1, 2, "PL", 300),
-    (3, "88013", 1, 2, "PXS", 10),
-    (3, "88013", 1, 3, "PT", 200),
-    (3, "88013", 1, 3, "PL", 330),
-    (3, "88013", 1, 3, "PXS", 6),
-    (3, "88013", 1, 4, "PT", 180),
-    (3, "88013", 1, 4, "PL", 350),
-    (3, "88013", 1, 4, "PXS", 4),
-    (3, "85995", 10, 101, "PT", 140),
-    (3, "85995", 10, 101, "PL", 390),
-    (3, "85995", 10, 101, "PXS", 0),
-    (3, "85995", 10, 102, "PT", 120),
-    (3, "85995", 10, 102, "PL", 370),
-    (3, "85995", 10, 102, "PXS", 0),
+    (1, TSE_A, 1, 1, "PT", 320),
+    (1, TSE_A, 1, 1, "PT2", 40),
+    (1, TSE_A, 1, 1, "PL", 280),
+    (1, TSE_A, 1, 1, "PXS", 12),
+    (1, TSE_A, 1, 2, "PT", 300),
+    (1, TSE_A, 1, 2, "PL", 310),
+    (1, TSE_A, 1, 2, "PXS", 0),
+    (1, TSE_A, 1, 3, "PT", 210),
+    (1, TSE_A, 1, 3, "PL", 340),
+    (1, TSE_A, 1, 3, "PXS", 8),
+    (1, TSE_A, 1, 4, "PT", 190),
+    (1, TSE_A, 1, 4, "PL", 360),
+    (1, TSE_A, 1, 4, "PXS", 5),
+    (1, TSE_B, 10, 101, "PT", 150),
+    (1, TSE_B, 10, 101, "PL", 400),
+    (1, TSE_B, 10, 101, "PXS", 3),
+    (1, TSE_B, 10, 102, "PT", 130),
+    (1, TSE_B, 10, 102, "PL", 380),
+    (1, TSE_B, 10, 102, "PXS", 2),
+    (1, TSE_A, 1, 9, "PT", 12),
+    (1, TSE_A, 1, 9, "PL", 8),
+    (3, TSE_A, 1, 1, "PT", 300),
+    (3, TSE_A, 1, 1, "PL", 260),
+    (3, TSE_A, 1, 1, "PXS", 15),
+    (3, TSE_A, 1, 2, "PT", 280),
+    (3, TSE_A, 1, 2, "PL", 300),
+    (3, TSE_A, 1, 2, "PXS", 10),
+    (3, TSE_A, 1, 3, "PT", 200),
+    (3, TSE_A, 1, 3, "PL", 330),
+    (3, TSE_A, 1, 3, "PXS", 6),
+    (3, TSE_A, 1, 4, "PT", 180),
+    (3, TSE_A, 1, 4, "PL", 350),
+    (3, TSE_A, 1, 4, "PXS", 4),
+    (3, TSE_B, 10, 101, "PT", 140),
+    (3, TSE_B, 10, 101, "PL", 390),
+    (3, TSE_B, 10, 101, "PXS", 0),
+    (3, TSE_B, 10, 102, "PT", 120),
+    (3, TSE_B, 10, 102, "PL", 370),
+    (3, TSE_B, 10, 102, "PXS", 0),
 )
 
-# Linhas que o processamento precisa descartar, com votos absurdos de propósito.
-# (cargo, código TSE, zona, seção, candidatura, votos, tipo de eleição, UF, votável, nome)
 DISCARDED = (
-    (1, "88013", 1, 1, "PT", 999999, 1, STATE, "", ""),
-    (1, "88013", 1, 1, "", 888888, 2, STATE, "95", "BRANCO"),
-    (1, "88013", 1, 1, "-1", 777777, 2, STATE, "96", "NULO"),
+    (1, TSE_A, 1, 1, "PT", 999999, 1, STATE, "", ""),
+    (1, TSE_A, 1, 1, "", 888888, 2, STATE, "95", "BRANCO"),
+    (1, TSE_A, 1, 1, "-1", 777777, 2, STATE, "96", "NULO"),
     (1, "81019", 1, 1, "PL", 666666, 2, "SC", "", ""),
-    (6, "88013", 1, 1, "PT", 555555, 2, STATE, "", ""),
+    (6, TSE_A, 1, 1, "PT", 555555, 2, STATE, "", ""),
 )
 
 SECTION_COLUMNS = (
@@ -214,7 +207,6 @@ PLACE_COLUMNS = (
     "NR_TELEFONE_LOCAL",
 )
 
-# Linha de outra UF no cadastro de locais, descartada pelo filtro de SG_UF.
 FOREIGN_PLACE = ("SC", "81019", "Municipio Sintetico de Outra UF", 5, 500, 9001)
 
 
@@ -234,6 +226,11 @@ def parse_args() -> argparse.Namespace:
         type=Path,
         default=project_root / "scripts" / "tests" / "fixtures" / "polling",
         help="Diretório onde os arquivos sintéticos serão gravados.",
+    )
+    parser.add_argument(
+        "--check",
+        type=Path,
+        help="Em vez de gerar, confere a saída do processamento neste diretório.",
     )
     return parser.parse_args()
 
@@ -274,19 +271,26 @@ def write_csv(columns: tuple[str, ...], rows: list[dict[str, str]]) -> bytes:
     return buffer.getvalue().encode(SOURCE_ENCODING)
 
 
+class SectionEntry(NamedTuple):
+    office_code: int
+    tse_code: str
+    zone: int
+    section: int
+    candidacy: str
+    votes: int
+    election_type: int
+    uf: str
+    ballot_number: str
+    ballot_name: str
+
+
 def build_section_row(
-    office_code: int,
-    tse_code: str,
-    zone: int,
-    section: int,
-    candidacy: str,
-    votes: int,
-    election_type: int,
-    uf: str,
-    ballot_number: str,
-    ballot_name: str,
-    municipalities: dict[str, dict[str, str]],
+    entry: SectionEntry, municipalities: dict[str, dict[str, str]]
 ) -> dict[str, str]:
+    (
+        office_code, tse_code, zone, section, candidacy, votes,
+        election_type, uf, ballot_number, ballot_name,
+    ) = entry
     candidate = CANDIDATES.get((office_code, candidacy))
     party_code = candidacy.rstrip("2") if candidate else ""
     party_number, party_name = PARTIES.get(party_code, ("", ""))
@@ -330,7 +334,7 @@ def build_section_csv(office_code: int, municipalities: dict[str, dict[str, str]
         if entry[0] == office_code
     ] + [entry for entry in DISCARDED if entry[0] in (office_code, 6)]
     rows = [
-        build_section_row(*entry, municipalities=municipalities)
+        build_section_row(SectionEntry(*entry), municipalities=municipalities)
         for entry in entries
     ]
     return write_csv(SECTION_COLUMNS, rows)
@@ -426,8 +430,124 @@ def build_electorate_fixture(municipalities: dict[str, dict[str, str]]) -> dict[
     }
 
 
+def place_id(tse_code: str, zone: int, local_code: int) -> str:
+    return f"{tse_code}-{zone}-{local_code}"
+
+
+def expected_votes() -> dict[str, dict[str, dict[str, int]]]:
+    section_place = {
+        (tse, zone, section): place_id(tse, zone, local)
+        for tse, zone, section, local, _ in SECTIONS
+    }
+    result: dict[str, dict[str, dict[str, int]]] = {}
+    for office in OFFICES:
+        totals: dict[str, dict[str, int]] = defaultdict(lambda: defaultdict(int))
+        for row_office, tse, zone, section, candidacy, votes in VOTES:
+            place = section_place.get((tse, zone, section))
+            if row_office != office or place is None:
+                continue
+            totals[place][candidacy.rstrip("2")] += votes
+        result[f"{YEAR}-{office}-1"] = {
+            place: {party: total for party, total in parties.items() if total > 0}
+            for place, parties in totals.items()
+        }
+    return result
+
+
+def expected_orphan_votes(office: int) -> int:
+    orphan_tse, orphan_zone, orphan_section = ORPHAN_SECTION
+    return sum(
+        votes
+        for row_office, tse, zone, section, _, votes in VOTES
+        if row_office == office
+        and (tse, zone, section) == (orphan_tse, orphan_zone, orphan_section)
+    )
+
+
+def _conferir_locais(places_payload: dict[str, Any]) -> list[str]:
+    failures: list[str] = []
+    places = {place["id"]: place for place in places_payload["places"]}
+
+    expected_places = {place_id(tse, zone, local) for tse, zone, local in PLACES}
+    if set(places) != expected_places:
+        failures.append(f"locais: {sorted(places)} != {sorted(expected_places)}")
+
+    electorate: dict[str, int] = defaultdict(int)
+    for tse, zone, _, local, voters in SECTIONS:
+        electorate[place_id(tse, zone, local)] += voters
+    for key, expected in electorate.items():
+        actual = places.get(key, {}).get("electorate")
+        if actual != expected:
+            failures.append(f"eleitorado de {key}: {actual} != {expected}")
+
+    for key, (_, _, neighborhood, _, latitude, _) in PLACES.items():
+        place = places.get(place_id(*key), {})
+        if latitude == "-1" and place.get("latitude") is not None:
+            failures.append(f"{place_id(*key)}: sentinela -1 deveria virar coordenada nula")
+        if neighborhood == "#NULO#" and place.get("neighborhood"):
+            failures.append(f"{place_id(*key)}: bairro #NULO# deveria virar vazio")
+
+    metadata = places_payload["metadata"]
+    sem_coordenada = sum(1 for *_, latitude, _ in PLACES.values() if latitude == "-1")
+    sem_bairro = sum(1 for _, _, bairro, *_ in PLACES.values() if bairro == "#NULO#")
+    if metadata.get("placesWithoutCoordinates") != sem_coordenada:
+        failures.append(
+            f"placesWithoutCoordinates {metadata.get('placesWithoutCoordinates')} != "
+            f"{sem_coordenada}"
+        )
+    if metadata.get("placesWithoutNeighborhood") != sem_bairro:
+        failures.append(
+            f"placesWithoutNeighborhood {metadata.get('placesWithoutNeighborhood')} != {sem_bairro}"
+        )
+    return failures
+
+
+def _conferir_votos(out_dir: Path) -> list[str]:
+    failures: list[str] = []
+    for contest_id, expected in expected_votes().items():
+        path = out_dir / f"votes-{contest_id}.json"
+        if not path.is_file():
+            failures.append(f"faltou {path.name}")
+            continue
+        payload = json.loads(path.read_text(encoding="utf-8"))
+        if payload["votes"] != expected:
+            failures.append(f"{contest_id}: {payload['votes']} != {expected}")
+        matched = sum(sum(parties.values()) for parties in expected.values())
+        if payload["metadata"]["totalVotes"] != matched:
+            failures.append(
+                f"{contest_id}: totalVotes {payload['metadata']['totalVotes']} != {matched}"
+            )
+        office = int(contest_id.split("-")[1])
+        orphan = expected_orphan_votes(office)
+        if payload["metadata"].get("unmatchedVotes", 0) != orphan:
+            failures.append(
+                f"{contest_id}: unmatchedVotes {payload['metadata'].get('unmatchedVotes')} != "
+                f"{orphan}"
+            )
+    return failures
+
+
+def check(out_dir: Path) -> int:
+    places_files = sorted(out_dir.glob("places*.json"))
+    if len(places_files) != 1:
+        print(f"FALHOU: esperava um places*.json em {out_dir}, achou {places_files}")
+        return 1
+    places_payload = json.loads(places_files[0].read_text(encoding="utf-8"))
+    failures = _conferir_locais(places_payload) + _conferir_votos(out_dir)
+
+    if failures:
+        print("FALHOU:")
+        for failure in failures:
+            print(f"  - {failure}")
+        return 1
+    print("Fixture de seções: locais, eleitorado, votos e órfãos conferem.")
+    return 0
+
+
 def main() -> None:
     args = parse_args()
+    if args.check:
+        sys.exit(check(args.check.resolve()))
     municipalities = load_municipalities(args.electorate_file.resolve())
     output_dir = args.output_dir.resolve()
     output_dir.mkdir(parents=True, exist_ok=True)

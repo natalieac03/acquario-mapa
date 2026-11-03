@@ -1,4 +1,20 @@
+/**
+ * Estado persistido da camada submunicipal + carregamento SOB DEMANDA dos dados.
+ *
+ * - Nada é buscado com `active` falso: os locais descem na primeira abertura da
+ *   camada, os votos quando o pleito é selecionado; pollingData cacheia em memória.
+ * - O status de carga fica em ref, fora das dependências do efeito (ver
+ *   utils/pollingLoad.ts). Trocar de pleito volta o status para "idle" antes de
+ *   pedir, senão o resultado do pleito anterior bloquearia o download.
+ * - Os votos por sigla descem mesmo com a medida da candidata ativa: sem eles o
+ *   alternador não teria sigla para oferecer.
+ * - Três medidas: sigla (vazia = índice ideológico, normalizada para null; a
+ *   escolha sobrevive à troca de pleito e o modelo só aceita sigla com voto no
+ *   pleito atual) e votos da candidata (candidateContestId; vazio volta à régua
+ *   sem tocar `contestId`). useCampo só troca o campo quando o valor muda.
+ */
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { usePersistentState } from "./usePersistentState";
 import type { AnalysisBand, AnalysisSortDirection } from "../types/analysis";
 import type {
   PollingDataStatus,
@@ -8,8 +24,7 @@ import type {
   PollingViewMode,
 } from "../types/pollingPlaces";
 import type { SpectrumSourceContest } from "../types/spectrum";
-import { ALL_ANALYSIS_BANDS } from "../utils/analysis";
-import { loadPollingPlaces, loadPollingVotes } from "../utils/pollingData";
+import { ALL_ANALYSIS_BANDS } from "../utils/analysis/index.ts";
 import {
   resetPollingLoadKey,
   runPollingLoad,
@@ -19,71 +34,19 @@ import {
   getPollingContestId,
   sanitizePollingState,
   togglePollingBand,
-} from "../utils/pollingPlaces";
+} from "../utils/pollingPlaces/index.ts";
 import { STATE_UF } from "../utils/state";
 
-const POLLING_STORAGE_KEY = "acqr:polling:v1";
-
-function readPollingState() {
-  if (typeof window === "undefined") return null;
-  try {
-    const value = window.localStorage.getItem(POLLING_STORAGE_KEY);
-    return value ? (JSON.parse(value) as unknown) : null;
-  } catch {
-    return null;
-  }
-}
-
-function writePollingState(value: unknown) {
-  if (typeof window === "undefined") return;
-  try {
-    window.localStorage.setItem(POLLING_STORAGE_KEY, JSON.stringify(value));
-  } catch {
-    // A camada continua funcional sem armazenamento local.
-  }
-}
-
-/**
- * Estado da camada submunicipal + carregamento SOB DEMANDA dos dados.
- *
- * Nada é buscado enquanto `active` for falso: os locais descem na primeira
- * abertura da camada e os votos só quando o pleito é selecionado.
- * `pollingData` cacheia em memória, então revisitar um pleito é instantâneo.
- */
-export function usePollingPlaces(
-  contests: SpectrumSourceContest[],
-  active: boolean,
-) {
-  const [state, setState] = useState<PollingState>(() =>
-    sanitizePollingState(readPollingState(), contests),
-  );
+function useLocaisDaCamada(active: boolean) {
   const [places, setPlaces] = useState<PollingPlace[]>([]);
   const [placesMetadata, setPlacesMetadata] =
     useState<PollingPlacesMetadata | null>(null);
   const [placesStatus, setPlacesStatus] = useState<PollingDataStatus>("idle");
-  const [votes, setVotes] = useState<Record<
-    string,
-    Record<string, number>
-  > | null>(null);
-  const [votesStatus, setVotesStatus] = useState<PollingDataStatus>("idle");
-
-  useEffect(() => writePollingState(state), [state]);
-
-  const contest = useMemo(
-    () =>
-      contests.find((item) => item.id === state.contestId) ?? contests[0] ?? null,
-    [contests, state.contestId],
-  );
-  const pollingContestId = contest ? getPollingContestId(contest) : "";
-
-  // Status em ref: nas dependências, ligar o "loading" recriaria o efeito, o
-  // cleanup cancelaria a promessa em voo e o spinner nunca sairia. Ver
-  // utils/pollingLoad.ts.
   const placesStatusRef = useRef<PollingDataStatus>("idle");
 
   useEffect(() => {
     if (!active) return;
-    return runPollingLoad(placesStatusRef, () => loadPollingPlaces(STATE_UF), {
+    return runPollingLoad(placesStatusRef, () => import("../utils/pollingData").then((m) => m.loadPollingPlaces(STATE_UF), () => null), {
       publish: setPlacesStatus,
       receive: (dataset) => {
         setPlacesMetadata(dataset?.metadata ?? null);
@@ -93,20 +56,24 @@ export function usePollingPlaces(
       reject: () => setPlaces([]),
     });
   }, [active]);
+  return { places, placesMetadata, placesStatus };
+}
 
+function useVotosDoPleito(active: boolean, placesStatus: PollingDataStatus, pollingContestId: string) {
+  const [votes, setVotes] = useState<Record<
+    string,
+    Record<string, number>
+  > | null>(null);
+  const [votesStatus, setVotesStatus] = useState<PollingDataStatus>("idle");
   const votesStatusRef = useRef<PollingDataStatus>("idle");
   const votesContestRef = useRef("");
 
-  // Os votos por sigla descem mesmo quando a medida ativa é a da candidata: sem
-  // esse arquivo o alternador não teria sigla nenhuma para oferecer.
   useEffect(() => {
     if (!active || placesStatus !== "ready" || !pollingContestId) return;
-    // Trocar de pleito é pedido novo: o status volta para "idle" antes de
-    // iniciar, senão o resultado do pleito anterior bloquearia o download.
     resetPollingLoadKey(votesStatusRef, votesContestRef, pollingContestId);
     return runPollingLoad(
       votesStatusRef,
-      () => loadPollingVotes(pollingContestId),
+      () => import("../utils/pollingData").then((m) => m.loadPollingVotes(pollingContestId), () => null),
       {
         publish: setVotesStatus,
         receive: (dataset) => {
@@ -117,72 +84,92 @@ export function usePollingPlaces(
       },
     );
   }, [active, placesStatus, pollingContestId]);
+  return { votes, votesStatus };
+}
 
+type AtualizarEstado = (atualizar: (current: PollingState) => PollingState) => void;
+
+function useCampo<K extends keyof PollingState>(setState: AtualizarEstado, campo: K) {
+  return useCallback(
+    (valor: PollingState[K]) => {
+      setState((current) => (current[campo] === valor ? current : { ...current, [campo]: valor }));
+    },
+    [setState, campo],
+  );
+}
+
+function useAcoesDosLocais(setState: AtualizarEstado) {
   const setContestId = useCallback((contestId: string) => {
     setState((current) => ({ ...current, contestId }));
-  }, []);
+  }, [setState]);
 
   const setViewMode = useCallback((viewMode: PollingViewMode) => {
     setState((current) => ({ ...current, viewMode }));
-  }, []);
+  }, [setState]);
 
-  // A sigla é a MEDIDA da camada. Sigla vazia significa "volte ao índice
-  // ideológico" e é normalizada para null (uma forma só no estado guardado). A
-  // escolha sobrevive à troca de pleito; o modelo só aceita sigla com voto
-  // apurado no pleito atual.
-  const setPartyCode = useCallback((partyCode: string | null) => {
-    const next = partyCode ? partyCode : null;
-    setState((current) =>
-      current.partyCode === next ? current : { ...current, partyCode: next },
-    );
-  }, []);
+  const trocarSigla = useCampo(setState, "partyCode");
+  const setPartyCode = useCallback(
+    (partyCode: string | null) => trocarSigla(partyCode ? partyCode : null),
+    [trocarSigla],
+  );
 
-  // Terceira medida: id significa "meça os votos da candidata", vazio volta à
-  // régua de sigla/índice. Listas distintas, então `contestId` não é tocado e
-  // voltar ao índice reusa o pleito de espectro sem recarregar arquivo.
-  const setCandidateContestId = useCallback((contestId: string | null) => {
-    const next = contestId ? contestId : null;
-    setState((current) =>
-      current.candidateContestId === next
-        ? current
-        : { ...current, candidateContestId: next },
-    );
-  }, []);
+  const trocarPleitoDaCandidata = useCampo(setState, "candidateContestId");
+  const setCandidateContestId = useCallback(
+    (contestId: string | null) => trocarPleitoDaCandidata(contestId ? contestId : null),
+    [trocarPleitoDaCandidata],
+  );
 
-  const setCandidateRate = useCallback((candidateRate: boolean) => {
-    setState((current) =>
-      current.candidateRate === candidateRate
-        ? current
-        : { ...current, candidateRate },
-    );
-  }, []);
-
-  const setMunicipalityId = useCallback((municipalityId: string | null) => {
-    setState((current) =>
-      current.municipalityId === municipalityId
-        ? current
-        : { ...current, municipalityId },
-    );
-  }, []);
+  const setCandidateRate = useCampo(setState, "candidateRate");
+  const setMunicipalityId = useCampo(setState, "municipalityId");
 
   const setSortDirection = useCallback((sortDirection: AnalysisSortDirection) => {
     setState((current) => ({ ...current, sortDirection }));
-  }, []);
+  }, [setState]);
 
   const toggleBand = useCallback((band: AnalysisBand) => {
     setState((current) => ({
       ...current,
       activeBands: togglePollingBand(current.activeBands, band),
     }));
-  }, []);
+  }, [setState]);
 
   const showAllBands = useCallback(() => {
     setState((current) => ({ ...current, activeBands: [...ALL_ANALYSIS_BANDS] }));
-  }, []);
+  }, [setState]);
 
+  return {
+    setContestId,
+    setViewMode,
+    setPartyCode,
+    setCandidateContestId,
+    setCandidateRate,
+    setMunicipalityId,
+    setSortDirection,
+    toggleBand,
+    showAllBands,
+  };
+}
+
+export function usePollingPlaces(
+  contests: SpectrumSourceContest[],
+  active: boolean,
+) {
+  const [state, setState] = usePersistentState<PollingState>(
+    "polling:v1",
+    (bruto) => sanitizePollingState(bruto, contests),
+  );
+  const contest = useMemo(
+    () =>
+      contests.find((item) => item.id === state.contestId) ?? contests[0] ?? null,
+    [contests, state.contestId],
+  );
+  const pollingContestId = contest ? getPollingContestId(contest) : "";
+  const { places, placesMetadata, placesStatus } = useLocaisDaCamada(active);
+  const { votes, votesStatus } = useVotosDoPleito(active, placesStatus, pollingContestId);
+  const acoes = useAcoesDosLocais(setState);
   const reset = useCallback(
     () => setState(getDefaultPollingState(contests)),
-    [contests],
+    [contests, setState],
   );
 
   return {
@@ -193,15 +180,7 @@ export function usePollingPlaces(
     placesStatus,
     votes,
     votesStatus,
-    setContestId,
-    setViewMode,
-    setPartyCode,
-    setCandidateContestId,
-    setCandidateRate,
-    setMunicipalityId,
-    setSortDirection,
-    toggleBand,
-    showAllBands,
+    ...acoes,
     reset,
   };
 }

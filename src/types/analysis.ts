@@ -1,3 +1,7 @@
+/**
+ * Tipos da análise territorial: métricas do TSE e do IBGE, faixas 0–4 por
+ * quantil e o modelo que a camada e o painel consomem.
+ */
 import type { MunicipalityProfile } from "./electorate";
 
 export type AnalysisMetricId =

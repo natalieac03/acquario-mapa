@@ -1,3 +1,5 @@
+"""Administração de usuários: listar, criar e atualizar (só admin)."""
+
 from __future__ import annotations
 
 from typing import Annotated

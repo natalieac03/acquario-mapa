@@ -1,3 +1,7 @@
+/**
+ * Indicadores socioeconômicos do IBGE por município (valor null quando falta) e
+ * as definições com cobertura. status "pendente" marca o placeholder sem dado.
+ */
 export type SocioeconomicIndicatorId =
   | "populationEstimate"
   | "censusPopulation"
@@ -42,6 +46,7 @@ export type MunicipalitySocioeconomic = {
 
 export type SocioeconomicMetadata = {
   state: string;
+  status?: string;
   municipalityCount: number;
   source: string;
   sourceUrl: string;

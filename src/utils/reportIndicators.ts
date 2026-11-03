@@ -1,58 +1,44 @@
+/**
+ * CATÁLOGO DE INDICADORES DO RELATÓRIO: os metadados que o PDF usa sozinho. NÃO redefine
+ * indicador: ESTENDE `ANALYSIS_METRICS` (rótulo, descrição, unidade, fonte, URL, ano e
+ * formato) com denominador, método, faixa esperada, limitação (o que o indicador NÃO diz),
+ * escala log10 para distribuição muito assimétrica e o texto de metodologia.
+ * 1. NADA é fixado por candidatura, partido, cargo, ano, UF ou indicador: a lista DERIVA do
+ *    catálogo e do dado do recorte. Indicador novo em `analysis.ts` aparece no PDF sem
+ *    tocar aqui, com `metadataPadrao` e a limitação padrão de indicador municipal.
+ * 2. O filtro da tela não entra nesta lista: quem escolhe o que é analisado é a
+ *    disponibilidade de dado. A ordem é a do catálogo.
+ * Compatibilidade temporal: distância com sinal (positiva = indicador posterior à eleição)
+ * e o aviso que o relatório declara, vazio quando os anos coincidem; acima do limite a
+ * leitura é declarada exploratória. Esconder a diferença trataria o dado de um ano como se
+ * descrevesse o de outro.
+ */
 import type {
   AnalysisMetricDefinition,
   AnalysisMetricId,
 } from "../types/analysis";
-import { ANALYSIS_METRICS, getAnalysisMetric } from "./analysis.ts";
+import { ANALYSIS_METRICS, getAnalysisMetric } from "./analysis/index.ts";
 
-/**
- * CATÁLOGO DE INDICADORES DO RELATÓRIO: metadados que o PDF usa sozinho.
- *
- * NÃO redefine indicador: ESTENDE `ANALYSIS_METRICS` (rótulo, descrição,
- * unidade, fonte, URL oficial, ano de referência e formato) acrescentando
- * denominador, método de cálculo, faixa esperada, limitação conhecida e o texto
- * de metodologia.
- *
- * Duas regras:
- *
- * 1. NADA é fixado por candidatura, partido, cargo, ano, UF ou indicador: a
- *    lista é DERIVADA do catálogo e do dado do recorte (indicador novo em
- *    `analysis.ts` aparece no PDF sem tocar aqui, com metadados padrão).
- * 2. O filtro da tela não entra nesta lista: quem escolhe o que é analisado é a
- *    disponibilidade de dado.
- */
-
-/** Como o indicador se comporta, para o relatório escolher gráfico e leitura. */
 export type IndicatorShape =
-  /** Percentual limitado a 0–100: comparação de grupos e mediana funcionam bem. */
   | "percentual"
-  /** Contagem muito assimétrica (eleitorado, população): pede escala log. */
   | "contagem"
-  /** Valor monetário ou contínuo sem teto natural. */
   | "continuo";
 
 export type IndicatorMetadata = {
   id: AnalysisMetricId;
-  /** O metric do catálogo, com rótulo, unidade, fonte, URL e ano. */
   metric: AnalysisMetricDefinition;
   shape: IndicatorShape;
-  /** Sobre o que o valor é calculado. Vai na página de metodologia. */
   denominator: string;
-  /** A conta, em uma frase. */
   method: string;
-  /** Faixa que se espera encontrar; fora dela, vale conferir. */
   expectedRange: string;
-  /** O que este indicador NÃO diz. Aparece junto da análise. */
   limitation: string;
-  /** true quando o eixo deve ser log10 (distribuição muito assimétrica). */
   logScale: boolean;
 };
 
-/** Limitação padrão de qualquer indicador municipal cruzado com voto. */
 const LIMITACAO_AGREGADA =
   "O valor é do MUNICÍPIO, não de quem votou. Serve para achar associação " +
   "territorial, não para descrever o perfil de quem votou na candidatura.";
 
-/** Indicador ausente daqui não some do relatório: usa `metadataPadrao`. */
 const ESPECIFICOS: Partial<Record<AnalysisMetricId, Partial<IndicatorMetadata>>> = {
   electorate: {
     shape: "contagem",
@@ -129,7 +115,7 @@ const ESPECIFICOS: Partial<Record<AnalysisMetricId, Partial<IndicatorMetadata>>>
     method: "Rendimento médio mensal dos trabalhadores formais, em salários mínimos.",
     expectedRange: "Entre 1,5 e 4 salários mínimos na maior parte dos municípios.",
     limitation:
-      "Só quem tem carteira assinada entra na conta. Em municípios com muita " +
+      "Só quem tem carteira assinada entra na conta — em municípios com muita " +
       "informalidade o valor descreve uma minoria. " + LIMITACAO_AGREGADA,
   },
   lowIncomePopulation: {
@@ -207,41 +193,25 @@ function metadataPadrao(metric: AnalysisMetricDefinition): IndicatorMetadata {
   };
 }
 
-/** Metadados completos de um indicador, com os padrões preenchidos. */
 export function getIndicatorMetadata(id: AnalysisMetricId): IndicatorMetadata {
   const metric = getAnalysisMetric(id);
   return { ...metadataPadrao(metric), ...(ESPECIFICOS[id] ?? {}), id, metric };
 }
 
-/** Todos os indicadores do catálogo, com metadados. Ordem do catálogo. */
 export function listIndicatorMetadata(): IndicatorMetadata[] {
   return ANALYSIS_METRICS.map((metric) => getIndicatorMetadata(metric.id));
 }
 
-/* -------------------------------------------------------------------------
- * Compatibilidade temporal
- * ------------------------------------------------------------------------- */
-
 export type TemporalCompatibility = {
-  /** Ano da eleição analisada. */
   electionYear: number;
-  /** Ano de referência do indicador. */
   indicatorYear: number;
-  /** Distância em anos, com sinal: positivo = indicador posterior à eleição. */
   gap: number;
   level: "mesmo-ano" | "proximo" | "exploratorio";
-  /** Aviso para o relatório; vazio quando os anos coincidem. */
   notice: string;
 };
 
-/** Acima disso a leitura é declarada exploratória. */
 const ANOS_TOLERADOS = 4;
 
-/**
- * Compara o ano da eleição com o do indicador e diz o que o relatório deve
- * declarar: esconder a incompatibilidade faria o texto automático tratar o dado
- * de um ano como se descrevesse o de outro.
- */
 export function getTemporalCompatibility(
   electionYear: number,
   indicator: IndicatorMetadata,

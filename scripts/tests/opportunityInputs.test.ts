@@ -1,10 +1,25 @@
+/**
+ * Insumos da aba de oportunidades: seleção de pleitos, tipos, ressalvas e limiar.
+ *
+ * - Fixtures sintéticos inline: nada lê src/data, nada fica SKIP, roda igual em clone novo.
+ * - A fronteira sob teste é "não achei" x "não pude procurar": tipo com zero municípios
+ *   afirma que a busca aconteceu; tipo sem insumo, que não aconteceu. Disponibilidade é
+ *   conferida contra o DADO carregado (o tipo volta sozinho quando o ETL rodar); o motivo
+ *   diz o que falta e fecha a porta da leitura errada; ausente nunca conta por arrasto.
+ * - Base territorial só de pleito com cobertura estadual; sem nenhum, null (a aba prefere
+ *   não abrir a fingir que abriu); o descarte carrega o número que o motivou.
+ * - Comparação entre cargos é permitida (lift é posição relativa no pleito), mas nunca
+ *   em silêncio; esse aviso e o de ausência de pleito anterior são excludentes.
+ * - O limiar é o configurado (movê-lo depois de ver o resultado é o que o portão
+ *   impede), mas limiar que aprova quase todos sai marcado como pouco seletivo.
+ */
 import assert from "node:assert/strict";
 import test from "node:test";
 import type {
   CandidateContest,
   CandidateDataset,
   CandidateMunicipio,
-} from "../../src/types/candidate.ts";
+} from "../../src/types/candidate/index.ts";
 import type {
   ContestMetrics,
   TerritoryMetrics,
@@ -16,18 +31,6 @@ import {
   selecionarPleitos,
 } from "../../src/utils/opportunityInputs.ts";
 import { classifyTerritory } from "../../src/utils/opportunityTypes.ts";
-
-/**
- * Fixtures SINTÉTICOS, inline — mesma disciplina dos outros testes desta aba:
- * nada aqui lê `src/data`, então nenhum teste fica SKIP antes do
- * `gerar_dados.sh`, e o arquivo roda igual em máquina recém-clonada.
- *
- * O que está sob teste é a fronteira entre "não achei" e "não pude procurar".
- * É a distinção que a aba inteira depende de acertar: um tipo com zero
- * municípios afirma que a busca aconteceu; um tipo sem insumo afirma que ela
- * não aconteceu. Confundir os dois entrega para a campanha uma conclusão que
- * o dado nunca sustentou.
- */
 
 const ESTADO_COM_246 = 246;
 
@@ -133,13 +136,7 @@ function metricas(territorios: TerritoryMetrics[]): ContestMetrics {
   };
 }
 
-// ------------------------------------------------------ seleção de pleitos --
-
 test("pleito de um município só não vira base territorial do estado", () => {
-  // REGRESSÃO do defeito real desta instalação: o snapshot traz TRÊS
-  // candidaturas a Prefeito (um município cada) e UMA a Deputado Federal (246).
-  // A regra antiga — "o cargo com mais pleitos" — elegia Prefeito, e a aba
-  // analisava Goiânia apresentando o resultado como mapa de Goiás.
   const selecao = selecionarPleitos(
     dataset([
       pleito("2024-11-1", 2024, 11, "Prefeito", 1),
@@ -155,8 +152,6 @@ test("pleito de um município só não vira base territorial do estado", () => {
   assert.equal(selecao.atual.electionYear, 2022);
   assert.equal(selecao.anterior, null);
   assert.equal(selecao.descartados.length, 3);
-  // O descarte precisa carregar o número que o motivou: sem isso, a tela diz
-  // "ficou de fora" sem dizer por quê, e ninguém audita a decisão.
   assert.ok(selecao.descartados.every((item) => item.municipiosComVoto === 1));
 });
 
@@ -180,7 +175,6 @@ test("o mesmo cargo tem preferência sobre o pleito mais recente de outro cargo"
   const selecao = selecionarPleitos(
     dataset([
       pleito("2022-6-1", 2022, 6, "Deputado Federal", 246),
-      // Mais recente que o de 2014, porém de outro cargo: não deve vencer.
       pleito("2020-7-1", 2020, 7, "Deputado Estadual", 244),
       pleito("2014-6-1", 2014, 6, "Deputado Federal", 230),
     ]),
@@ -194,9 +188,6 @@ test("o mesmo cargo tem preferência sobre o pleito mais recente de outro cargo"
 });
 
 test("comparação entre cargos acontece, mas sai declarada", () => {
-  // O caso desta instalação: 2022 Deputado Federal contra 2018 Deputado
-  // Estadual. Permitido porque o lift é posição relativa dentro de cada
-  // pleito — e proibido de acontecer em silêncio.
   const selecao = selecionarPleitos(
     dataset([
       pleito("2022-6-1", 2022, 6, "Deputado Federal", 246),
@@ -213,7 +204,6 @@ test("comparação entre cargos acontece, mas sai declarada", () => {
 });
 
 test("sem nenhum pleito de cobertura estadual, a seleção devolve null", () => {
-  // null, não um pleito qualquer: a aba prefere não abrir a fingir que abriu.
   assert.equal(
     selecionarPleitos(
       dataset([pleito("2024-11-1", 2024, 11, "Prefeito", 1)]),
@@ -222,8 +212,6 @@ test("sem nenhum pleito de cobertura estadual, a seleção devolve null", () => 
     null,
   );
 });
-
-// -------------------------------------------------- disponibilidade de tipo --
 
 function insumosDeUmPleitoSo() {
   const selecao = selecionarPleitos(
@@ -244,7 +232,6 @@ test("sem eleição anterior, consolidação e recuperação são incalculáveis
   const insumos = insumosDeUmPleitoSo();
   assert.equal(insumos.consolidacao.disponivel, false);
   assert.equal(insumos.recuperacao.disponivel, false);
-  // O motivo precisa dizer o que falta, não só que falta.
   assert.match(insumos.consolidacao.motivo, /duas eleições/);
 });
 
@@ -256,9 +243,6 @@ test("bloco partidário nulo em todo território torna os dois tipos incalculáv
 });
 
 test("um único território com bloco apurado já libera os tipos partidários", () => {
-  // A verificação é contra o DADO carregado, não contra uma lista fixa de
-  // "tipos suportados": no dia em que o ETL do bloco rodar, os tipos voltam
-  // sozinhos, sem editar código.
   const selecao = selecionarPleitos(
     dataset([pleito("2022-6-1", 2022, 6, "Deputado Federal", 246)]),
     ESTADO_COM_246,
@@ -291,7 +275,6 @@ test("mobilização diz que depende de um ETL que não existe no projeto", () =>
   const insumos = insumosDeUmPleitoSo();
   assert.equal(insumos.mobilizacao.disponivel, false);
   assert.match(insumos.mobilizacao.motivo, /comparecimento/);
-  // A frase precisa fechar a porta da leitura errada explicitamente.
   assert.match(insumos.mobilizacao.motivo, /incalculável/);
 });
 
@@ -316,12 +299,9 @@ test("com âncoras e similaridade, os tipos de perfil ficam disponíveis", () =>
   assert.equal(insumos.expansao.disponivel, true);
   assert.equal(insumos.novaFronteira.disponivel, true);
   assert.equal(insumos.consolidacao.disponivel, true);
-  // Comparecimento continua ausente: 6 de 7, nunca 7 de 7 por arrasto.
   assert.equal(insumos.mobilizacao.disponivel, false);
   assert.equal(contarTiposDisponiveis(insumos), 4);
 });
-
-// --------------------------------------------- propagação da ressalva ------
 
 test("a ressalva de comparação chega aos avisos do território classificado", () => {
   const aviso = "Comparação entre cargos diferentes: teste.";
@@ -340,9 +320,6 @@ test("a ressalva de comparação chega aos avisos do território classificado", 
 });
 
 test("sem pleito anterior, o aviso é o da ausência — não o da comparação", () => {
-  // Os dois avisos são excludentes por construção: não existe comparação
-  // entre cargos quando não existe segundo pleito. Ver os dois juntos seria
-  // sinal de que a seleção passou uma ressalva órfã.
   const classificacao = classifyTerritory({
     ibgeCode: "5200050",
     nome: "Abadia de Goiás",
@@ -360,14 +337,7 @@ test("sem pleito anterior, o aviso é o da ausência — não o da comparação"
   assert.ok(!classificacao.avisos.includes("não deveria aparecer"));
 });
 
-// ------------------------------------------- poder de separação do limiar --
-
 test("limiar que aprova quase todo mundo é marcado como pouco seletivo", () => {
-  // REGRESSÃO da leitura do dado real: com as âncoras desta instalação, a
-  // similaridade de Gower fica entre 66% e 87%, então o corte de 70% aprova
-  // 245 de 246 municípios. O corte continua sendo o configurado — mover
-  // limiar depois de ver o resultado é exatamente o que o portão da Rodada 3
-  // existe para impedir —, mas a tela precisa mostrar que ele não separa.
   const territorios = Array.from({ length: 100 }, (_, indice) =>
     territorio(`52${String(indice).padStart(5, "0")}`, { lift: 1 }),
   );
@@ -432,7 +402,6 @@ test("similaridade ausente sai do denominador, não conta como reprovada", () =>
   }).find((item) => item.rotulo === "Perfil compatível");
 
   assert.ok(perfil !== undefined);
-  // 1 de 1, não 1 de 2: quem não pôde ser medido não reprova.
   assert.equal(perfil.total, 1);
   assert.equal(perfil.passam, 1);
 });

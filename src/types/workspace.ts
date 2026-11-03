@@ -1,3 +1,12 @@
+/**
+ * Tipos da área de trabalho: origem da seleção, camadas, histórico e abas.
+ * - "candidato" em MapLayerId é a camada da aba da candidata (desempenho nominal
+ *   dela no pleito e métrica do painel); fica na união para a troca de camada
+ *   passar por um lugar só, inclusive o rebaixamento para a camada padrão quando
+ *   o dado pedido ainda não foi gerado.
+ * - "ads" e "social" são abas reservadas a módulos ainda sem dado (mídia paga e
+ *   redes sociais): ficam no tipo para barra de abas, uiBus e roteamento.
+ */
 export type SelectionSource =
   | "map"
   | "municipality"
@@ -11,18 +20,9 @@ export type SelectionSource =
   | "selection"
   | "workspace";
 
-/**
- * Camadas que o mapa pode pintar. "candidato" é a da aba da candidata: o
- * desempenho nominal DELA por município, no pleito e na métrica escolhidos
- * naquele painel. Está nesta união para que a troca de camada passe por um
- * lugar só, inclusive o rebaixamento para a camada padrão quando o dado da
- * camada pedida ainda não foi gerado.
- */
 export type MapLayerId =
   | "analysis"
-  | "oportunidades"
   | "emendas"
-  | "desastres"
   | "election"
   | "registration"
   | "spectrum"
@@ -48,22 +48,11 @@ export type SidebarTab =
   | "elections"
   | "candidate"
   | "registrations"
-  // Reservados para módulos ainda sem dado: mídia paga (exportação do
-  // gerenciador de anúncios) e redes sociais (engajamento por lugar). Ficam no
-  // tipo para a barra de abas, o uiBus e o roteamento tratá-los como abas.
   | "ads"
   | "social"
   | "spectrum"
   | "polling"
   | "emendas"
-  /**
-   * O MESMO conteúdo de "emendas", com o recorte da candidatura já fixado.
-   * É aba própria por pertencer ao outro grupo do painel (Campanha, não
-   * Dados) — o componente, o controller e o estado continuam sendo um só.
-   */
-  | "emendasCandidato"
-  | "desastres"
-  | "oportunidades"
   | "selection"
   | "compare"
   | "history";

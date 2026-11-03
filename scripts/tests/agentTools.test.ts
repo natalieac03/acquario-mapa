@@ -1,3 +1,18 @@
+/**
+ * Protege as ferramentas do agente (utils/agent) contra divergir do mapa e do backend.
+ *
+ * - Contrato: o backend lê o MESMO shared/agent-tools.json; tool declarada sem
+ *   implementação no despachante (ou o inverso) reprova a suíte.
+ * - Paridade chat↔mapa: ranking, espectro, resultado de eleição e espectro submunicipal
+ *   repetem os modelos do mapa número a número, só arredondados para leitura.
+ * - Roda sobre os dados reais de src/data (pulado com a base pendente); o "antes do ETL"
+ *   é o mesmo arquivo sem municípios. Dado ausente fica null e entra nos avisos, nunca 0;
+ *   sem a camada submunicipal, a contagem de locais é null com aviso.
+ * - Recorte por município mantém a posição estadual, não a do recorte.
+ * - Cadastros: k-anonimato com limiar mínimo de 5, conferido contra grupos
+ *   município+bairro contados à parte da tool; nunca registro individual nem dado pessoal.
+ * - Argumento inválido, ausente ou de tipo errado devolve ok:false, sem lançar.
+ */
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import test from "node:test";
@@ -18,18 +33,19 @@ import {
   buildAnalysisModel,
   formatAnalysisMetricValue,
   getAnalysisMetricValue,
-} from "../../src/utils/analysis.ts";
-import { CANDIDATA } from "../../src/config/campanha.ts";
+} from "../../src/utils/analysis/index.ts";
 import {
   criarContextoAgente,
   executarFerramenta,
   FERRAMENTAS_AGENTE,
   NOMES_FERRAMENTAS_IMPLEMENTADAS,
   resolverPleito,
-} from "../../src/utils/agentTools.ts";
-import { buildElectionModel } from "../../src/utils/elections.ts";
-import { buildPollingModel } from "../../src/utils/pollingPlaces.ts";
-import { buildSpectrumModel } from "../../src/utils/spectrum.ts";
+} from "../../src/utils/agent/index.ts";
+import { buildElectionModel } from "../../src/utils/elections/index.ts";
+import { buildPollingModel } from "../../src/utils/pollingPlaces/index.ts";
+import { buildSpectrumModel } from "../../src/utils/spectrum/index.ts";
+import { ESTADO } from "../../src/config/estado.ts";
+import { normalizeNeighborhoodKey } from "../../src/utils/registrations/index.ts";
 import { BASE_PENDENTE, INSTRUCAO_GERAR } from "./dadosPendentes.ts";
 
 function loadJson<T>(relative: string): T {
@@ -38,8 +54,12 @@ function loadJson<T>(relative: string): T {
   ) as T;
 }
 
-/** Contexto sobre os dados REAIS de src/data, como os demais testes fazem. */
-function criarContexto(extras: Partial<ContextoAgente> = {}): ContextoAgente {
+type EntradaContexto = Parameters<typeof criarContextoAgente>[0];
+
+function criarContexto(
+  extras: Partial<ContextoAgente> = {},
+  entradas: Partial<EntradaContexto> = {},
+): ContextoAgente {
   const contexto = criarContextoAgente({
     eleitorado: loadJson<ElectorateDataset>("../../src/data/electorate.json"),
     socioeconomico: loadJson<SocioeconomicDataset>(
@@ -56,8 +76,49 @@ function criarContexto(extras: Partial<ContextoAgente> = {}): ContextoAgente {
     cadastros: loadJson<CampaignRegistrationDataset>(
       "../../src/data/campaign-registrations-demo.json",
     ),
+    ...entradas,
   });
   return { ...contexto, ...extras };
+}
+
+function semMunicipios<T extends { metadata: object; municipalities: object }>(dataset: T): T {
+  return { ...dataset, metadata: { ...dataset.metadata, status: "pendente" }, municipalities: {} };
+}
+
+const ELEITORADO = loadJson<ElectorateDataset>("../../src/data/electorate.json").municipalities;
+const CAPITAL = ELEITORADO[ESTADO.capital.codigoIbge];
+const POR_TAMANHO = Object.values(ELEITORADO).sort((a, b) => a.stateRank - b.stateRank);
+const [, SEGUNDO, TERCEIRO, QUARTO] = POR_TAMANHO;
+
+function gruposDeBairro() {
+  const base = loadJson<CampaignRegistrationDataset>(
+    "../../src/data/campaign-registrations-demo.json",
+  );
+  const grupos = new Map<string, { municipio: string; municipalityId: string; total: number }>();
+  for (const registro of base.records) {
+    if (registro.revokedAt !== null) continue;
+    const chave = `${registro.municipalityId}|${normalizeNeighborhoodKey(registro.neighborhood)}`;
+    const atual = grupos.get(chave) ?? {
+      municipio: registro.municipalityName,
+      municipalityId: registro.municipalityId,
+      total: 0,
+    };
+    atual.total += 1;
+    grupos.set(chave, atual);
+  }
+  return [...grupos.values()];
+}
+
+function municipiosSoComGruposPequenos() {
+  const porMunicipio = new Map<string, { municipio: string; totais: number[] }>();
+  for (const grupo of gruposDeBairro()) {
+    const atual = porMunicipio.get(grupo.municipalityId) ?? { municipio: grupo.municipio, totais: [] };
+    atual.totais.push(grupo.total);
+    porMunicipio.set(grupo.municipalityId, atual);
+  }
+  return [...porMunicipio.values()].filter(
+    (item) => item.totais.length >= 2 && item.totais.every((total) => total < 5),
+  );
 }
 
 function exigirOk(resposta: Awaited<ReturnType<typeof executarFerramenta>>) {
@@ -69,10 +130,6 @@ function exigirOk(resposta: Awaited<ReturnType<typeof executarFerramenta>>) {
   if (!resposta.ok) throw new Error("inalcançável");
   return resposta;
 }
-
-// ---------------------------------------------------------------------------
-// Contrato compartilhado com o backend
-// ---------------------------------------------------------------------------
 
 test("contrato compartilhado é íntegro e escrito para o modelo", { skip: BASE_PENDENTE ? INSTRUCAO_GERAR : false }, () => {
   const contrato = loadJson<ContratoFerramentas>("../../shared/agent-tools.json");
@@ -109,9 +166,6 @@ test("contrato compartilhado é íntegro e escrito para o modelo", { skip: BASE_
 });
 
 test("toda tool declarada tem implementação no despachante e vice-versa", { skip: BASE_PENDENTE ? INSTRUCAO_GERAR : false }, () => {
-  // Este teste é o que impede a divergência com o backend, que lê o MESMO
-  // shared/agent-tools.json: acrescentar uma tool lá sem implementar aqui
-  // (ou implementar aqui sem declarar lá) reprova a suíte.
   const contrato = loadJson<ContratoFerramentas>("../../shared/agent-tools.json");
   const declaradas = contrato.tools.map((ferramenta) => ferramenta.name).sort();
   const implementadas = [...NOMES_FERRAMENTAS_IMPLEMENTADAS].sort();
@@ -119,10 +173,6 @@ test("toda tool declarada tem implementação no despachante e vice-versa", { sk
   assert.deepEqual(carregadas, declaradas, "o módulo lê o mesmo arquivo do backend");
   assert.deepEqual(implementadas, declaradas);
 });
-
-// ---------------------------------------------------------------------------
-// Paridade chat ↔ mapa
-// ---------------------------------------------------------------------------
 
 test("paridade chat↔mapa: ranking_indicador repete buildAnalysisModel número a número", { skip: BASE_PENDENTE ? INSTRUCAO_GERAR : false }, async () => {
   const contexto = criarContexto();
@@ -151,9 +201,8 @@ test("paridade chat↔mapa: ranking_indicador repete buildAnalysisModel número 
         const bruto = getAnalysisMetricValue(esperado.municipality, indicador);
         assert.equal(linha.municipio, esperado.municipality.name);
         assert.equal(linha.codigoIbge, esperado.municipality.ibgeCode);
-        assert.equal(linha.posicaoRs, esperado.rank);
+        assert.equal(linha.posicaoEstado, esperado.rank);
         assert.equal(linha.faixa, esperado.band + 1);
-        // O valor da tool é o valor do mapa, só arredondado para leitura.
         assert.equal(
           linha.valor,
           Math.round((bruto as number) * 100) / 100,
@@ -194,7 +243,7 @@ test("paridade chat↔mapa: espectro_municipios repete buildSpectrumModel", { sk
   const arredondar = (valor: number | null) =>
     valor === null ? null : Math.round(valor * 100) / 100;
   assert.equal(resposta.total, modelo.filteredItems.length);
-  assert.equal(resposta.resumo?.indiceRs, arredondar(modelo.stateIndex));
+  assert.equal(resposta.resumo?.indiceEstado, arredondar(modelo.stateIndex));
   assert.equal(resposta.resumo?.ondaSurvey, modelo.wave.year);
   assert.equal(resposta.fonte.pleito, "2022 · Governador · 1º turno");
   resposta.dados.forEach((linha, indice) => {
@@ -204,7 +253,7 @@ test("paridade chat↔mapa: espectro_municipios repete buildSpectrumModel", { sk
     assert.equal(linha.coberturaPct, arredondar(esperado.coveragePct));
     assert.equal(linha.direitaPct, arredondar(esperado.blockSharePct.right));
     assert.equal(linha.votosComNota, esperado.scoredVotes);
-    assert.equal(linha.posicaoRs, esperado.rank);
+    assert.equal(linha.posicaoEstado, esperado.rank);
   });
 });
 
@@ -245,10 +294,6 @@ test("paridade chat↔mapa: resultado_eleicao repete buildElectionModel", { skip
   });
 });
 
-// ---------------------------------------------------------------------------
-// Coerência de cada ferramenta
-// ---------------------------------------------------------------------------
-
 test("ranking_indicador aceita recorte por município mantendo a posição de Goiás", { skip: BASE_PENDENTE ? INSTRUCAO_GERAR : false }, async () => {
   const contexto = criarContexto();
   const resposta = exigirOk(
@@ -256,7 +301,11 @@ test("ranking_indicador aceita recorte por município mantendo a posição de Go
       "ranking_indicador",
       {
         indicador: "electorate",
-        municipios: ["Porto Alegre", "4305108", "santa maria"],
+        municipios: [
+          CAPITAL.name,
+          TERCEIRO.ibgeCode,
+          QUARTO.name.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase(),
+        ],
         limite: 10,
       },
       contexto,
@@ -265,35 +314,37 @@ test("ranking_indicador aceita recorte por município mantendo a posição de Go
   assert.equal(resposta.total, 3);
   assert.deepEqual(
     resposta.dados.map((linha) => linha.municipio),
-    ["Porto Alegre", "Caxias do Sul", "Santa Maria"],
+    [CAPITAL.name, TERCEIRO.name, QUARTO.name],
   );
-  // A posição continua sendo a estadual, não a do recorte.
-  assert.equal(resposta.dados[0].posicaoRs, 1);
-  assert.equal(resposta.dados[2].posicaoRs, 5);
+  assert.equal(resposta.dados[0].posicaoEstado, CAPITAL.stateRank);
+  assert.equal(resposta.dados[2].posicaoEstado, QUARTO.stateRank);
 });
 
 test("perfil_municipio devolve eleitorado, indicadores, espectro e locais", { skip: BASE_PENDENTE ? INSTRUCAO_GERAR : false }, async () => {
   const contexto = criarContexto();
   const resposta = exigirOk(
-    await executarFerramenta("perfil_municipio", { municipio: "porto alegre" }, contexto),
+    await executarFerramenta(
+      "perfil_municipio",
+      { municipio: CAPITAL.name.toLowerCase() },
+      contexto,
+    ),
   );
   assert.equal(resposta.total, 1);
   const perfil = resposta.dados[0] as Record<string, any>;
   const municipio = contexto.municipios.find(
-    (item) => item.ibgeCode === "4314902",
+    (item) => item.ibgeCode === CAPITAL.ibgeCode,
   )!;
-  assert.equal(perfil.municipio, "Porto Alegre");
+  assert.equal(perfil.municipio, CAPITAL.name);
   assert.equal(perfil.eleitorado.total, municipio.electorate);
-  assert.equal(perfil.eleitorado.posicaoRs, municipio.stateRank);
+  assert.equal(perfil.eleitorado.posicaoEstado, municipio.stateRank);
   assert.equal(perfil.indicadores.length, 20);
   const eleitorado = perfil.indicadores.find(
     (item: { id: string }) => item.id === "electorate",
   );
   assert.equal(eleitorado.valor, municipio.electorate);
-  assert.equal(eleitorado.posicaoRs, 1);
+  assert.equal(eleitorado.posicaoEstado, CAPITAL.stateRank);
   assert.ok(perfil.espectro, "o perfil traz o índice do pleito mais recente");
   assert.equal(typeof perfil.espectro.ondaSurvey, "number");
-  // Sem a camada submunicipal gerada, a contagem de locais é null com aviso.
   assert.equal(perfil.locaisVotacao, null);
   assert.ok(
     resposta.avisos.some((aviso) => aviso.includes("locais de votação")),
@@ -306,14 +357,14 @@ test("comparar_municipios põe até três municípios lado a lado", { skip: BASE
   const resposta = exigirOk(
     await executarFerramenta(
       "comparar_municipios",
-      { municipios: ["Porto Alegre", "Pelotas", "Bagé"] },
+      { municipios: [CAPITAL.name, SEGUNDO.name, TERCEIRO.name] },
       contexto,
     ),
   );
   assert.equal(resposta.total, 3);
   assert.deepEqual(
     resposta.dados.map((linha) => (linha as { municipio: string }).municipio),
-    ["Porto Alegre", "Pelotas", "Bagé"],
+    [CAPITAL.name, SEGUNDO.name, TERCEIRO.name],
   );
   for (const linha of resposta.dados as Array<Record<string, any>>) {
     assert.ok(linha.indicadores.length >= 10);
@@ -330,7 +381,7 @@ test("comparar_municipios recusa quando sobra menos de dois municípios reais", 
   const contexto = criarContexto();
   const resposta = await executarFerramenta(
     "comparar_municipios",
-    { municipios: ["Porto Alegre", "Xanadu do Sul 123"] },
+    { municipios: [CAPITAL.name, "Xanadu do Sul 123"] },
     contexto,
   );
   assert.equal(resposta.ok, false);
@@ -340,22 +391,24 @@ test("comparar_municipios recusa quando sobra menos de dois municípios reais", 
 test("resolverPleito entende identificador e texto livre", { skip: BASE_PENDENTE ? INSTRUCAO_GERAR : false }, () => {
   const contexto = criarContexto();
   assert.equal(resolverPleito(contexto.pleitos)!.id, contexto.pleitos[0].id);
-  assert.equal(resolverPleito(contexto.pleitos, "2022-3-2")!.round, 2);
-  assert.equal(
-    resolverPleito(contexto.pleitos, "2022 governador 2º turno")!.officeName,
-    "Governador",
-  );
+  const comSegundoTurno = contexto.pleitos.find((pleito) => pleito.round === 2);
+  assert.ok(comSegundoTurno, "o snapshot precisa ter ao menos um 2º turno");
+  const idCurto = comSegundoTurno.id.replace(/^elections:/, "");
+  assert.equal(resolverPleito(contexto.pleitos, idCurto)!.id, comSegundoTurno.id);
+  const texto = `${comSegundoTurno.electionYear} ${comSegundoTurno.officeName} 2º turno`;
+  const porTexto = resolverPleito(contexto.pleitos, texto)!;
+  assert.equal(porTexto.officeName, comSegundoTurno.officeName);
+  assert.equal(porTexto.round, 2);
   assert.equal(resolverPleito(contexto.pleitos, "1998 prefeito"), null);
 });
 
-// ---------------------------------------------------------------------------
-// Disciplina de nulos e truncamento
-// ---------------------------------------------------------------------------
-
 test("dado ausente continua null e é contado nos avisos, nunca vira zero", { skip: BASE_PENDENTE ? INSTRUCAO_GERAR : false }, async () => {
-  const contexto = criarContexto();
-  // O Censo 2022 (estrutura etária e alfabetização) ainda é placeholder: o
-  // indicador não pode aparecer como 0 em lugar nenhum.
+  const contexto = criarContexto({}, {
+    estruturaEtaria: semMunicipios(
+      loadJson<AgeStructureDataset>("../../src/data/age-structure.json"),
+    ),
+    alfabetizacao: semMunicipios(loadJson<LiteracyDataset>("../../src/data/literacy.json")),
+  });
   const resposta = exigirOk(
     await executarFerramenta(
       "ranking_indicador",
@@ -367,14 +420,14 @@ test("dado ausente continua null e é contado nos avisos, nunca vira zero", { sk
   assert.equal(resposta.dados.length, 0);
   assert.equal(resposta.resumo?.municipiosComDado, 0);
   assert.equal(resposta.resumo?.municipiosSemDado, contexto.municipios.length);
-  assert.equal(resposta.resumo?.medianaRs, null);
+  assert.equal(resposta.resumo?.medianaEstado, null);
   assert.ok(
     resposta.avisos.some((aviso) => aviso.includes("null, nunca zero")),
     "o aviso precisa declarar a ausência de dado",
   );
 
   const perfil = exigirOk(
-    await executarFerramenta("perfil_municipio", { municipio: "Pelotas" }, contexto),
+    await executarFerramenta("perfil_municipio", { municipio: SEGUNDO.name }, contexto),
   );
   const indicadores = (perfil.dados[0] as Record<string, any>).indicadores;
   const alfabetizacao = indicadores.find(
@@ -382,7 +435,7 @@ test("dado ausente continua null e é contado nos avisos, nunca vira zero", { sk
   );
   assert.equal(alfabetizacao.valor, null);
   assert.equal(alfabetizacao.valorFormatado, "Sem dado");
-  assert.equal(alfabetizacao.posicaoRs, null);
+  assert.equal(alfabetizacao.posicaoEstado, null);
 });
 
 test("truncamento é sempre declarado nos avisos", { skip: BASE_PENDENTE ? INSTRUCAO_GERAR : false }, async () => {
@@ -395,10 +448,10 @@ test("truncamento é sempre declarado nos avisos", { skip: BASE_PENDENTE ? INSTR
     ),
   );
   assert.equal(resposta.dados.length, 3);
-  assert.equal(resposta.total, 246);
+  assert.equal(resposta.total, ESTADO.municipios);
   const aviso = resposta.avisos.find((item) => item.includes("truncado"));
   assert.ok(aviso, "truncar em silêncio é proibido");
-  assert.match(aviso!, /494 ficaram de fora/);
+  assert.ok(aviso!.includes(`${ESTADO.municipios - 3} ficaram de fora`), aviso);
 
   const completo = exigirOk(
     await executarFerramenta(
@@ -408,25 +461,26 @@ test("truncamento é sempre declarado nos avisos", { skip: BASE_PENDENTE ? INSTR
     ),
   );
   assert.equal(completo.dados.length, 50);
-  assert.ok(completo.avisos.some((item) => item.includes("447 ficaram de fora")));
+  assert.ok(
+    completo.avisos.some((item) =>
+      item.includes(`${ESTADO.municipios - 50} ficaram de fora`),
+    ),
+  );
 });
-
-// ---------------------------------------------------------------------------
-// Privacidade: k-anonimato
-// ---------------------------------------------------------------------------
 
 test("cadastros_agregados suprime todo grupo com menos de 5 cadastros", { skip: BASE_PENDENTE ? INSTRUCAO_GERAR : false }, async () => {
   const contexto = criarContexto();
-  // Bagé tem dois bairros com 4 cadastros cada na base de demonstração.
+  const [pequeno] = municipiosSoComGruposPequenos();
+  assert.ok(pequeno, "a base de demonstração precisa de um município só com grupos pequenos");
   const resposta = exigirOk(
     await executarFerramenta(
       "cadastros_agregados",
-      { agrupamento: "bairro", municipio: "Bagé" },
+      { agrupamento: "bairro", municipio: pequeno.municipio },
       contexto,
     ),
   );
   assert.equal(resposta.dados.length, 0, "nenhum grupo abaixo do limiar é exibido");
-  assert.equal(resposta.resumo?.gruposSuprimidos, 2);
+  assert.equal(resposta.resumo?.gruposSuprimidos, pequeno.totais.length);
   assert.equal(resposta.resumo?.limiarPrivacidade, 5);
   assert.ok(
     resposta.avisos.some((aviso) => aviso.includes("suprimidos por privacidade")),
@@ -443,8 +497,10 @@ test("cadastros_agregados suprime todo grupo com menos de 5 cadastros", { skip: 
   for (const linha of todos.dados as Array<{ cadastros: number }>) {
     assert.ok(linha.cadastros >= 5, "nenhuma linha pode ficar abaixo do k");
   }
-  assert.equal(todos.resumo?.gruposSuprimidos, 5);
-  // Nunca registro individual nem dado pessoal: só chaves agregadas.
+  assert.equal(
+    todos.resumo?.gruposSuprimidos,
+    gruposDeBairro().filter((grupo) => grupo.total < 5).length,
+  );
   const chaves = new Set(todos.dados.flatMap((linha) => Object.keys(linha)));
   assert.deepEqual(
     [...chaves].sort(),
@@ -484,70 +540,69 @@ test("o limiar de privacidade nunca cai abaixo de cinco, mesmo pedido pela base"
       limiarPrivacidade: 1,
     },
   };
+  const pequenos = municipiosSoComGruposPequenos();
+  const alvo = pequenos[pequenos.length - 1];
+  assert.ok(alvo);
   const resposta = exigirOk(
     await executarFerramenta(
       "cadastros_agregados",
-      { agrupamento: "bairro", municipio: "Erechim" },
+      { agrupamento: "bairro", municipio: alvo.municipio },
       contexto,
     ),
   );
   assert.equal(resposta.resumo?.limiarPrivacidade, 5);
   assert.equal(resposta.dados.length, 0);
-  assert.equal(resposta.resumo?.gruposSuprimidos, 2);
+  assert.equal(resposta.resumo?.gruposSuprimidos, alvo.totais.length);
 });
 
-// ---------------------------------------------------------------------------
-// Camada submunicipal (assíncrona e sob demanda)
-// ---------------------------------------------------------------------------
-
 const LOCAIS_FIXTURE: PollingPlacesDataset = {
-  metadata: { schemaVersion: 1, state: "GO", placeCount: 3 },
+  metadata: { schemaVersion: 1, state: ESTADO.uf, placeCount: 3 },
   places: [
     {
-      id: "88013-1-1015",
-      ibgeCode: "4314902",
-      municipalityName: "Porto Alegre",
+      id: "93734-1-1015",
+      ibgeCode: ESTADO.capital.codigoIbge,
+      municipalityName: ESTADO.capital.nome,
       zone: 1,
       localCode: 1015,
       name: "Escola Centro",
       address: "Rua A, 1",
-      neighborhood: "Centro Histórico",
-      neighborhoodKey: "centro historico",
-      cep: "90010",
-      latitude: -30.03,
-      longitude: -51.23,
+      neighborhood: "Setor Central",
+      neighborhoodKey: "setor central",
+      cep: "74003",
+      latitude: -16.68,
+      longitude: -49.25,
       sectionCount: 10,
       electorate: 4000,
     },
     {
-      id: "88013-1-1016",
-      ibgeCode: "4314902",
-      municipalityName: "Porto Alegre",
+      id: "93734-1-1016",
+      ibgeCode: ESTADO.capital.codigoIbge,
+      municipalityName: ESTADO.capital.nome,
       zone: 1,
       localCode: 1016,
       name: "Escola Centro II",
       address: "Rua B, 2",
-      neighborhood: "Centro Histórico",
-      neighborhoodKey: "centro historico",
-      cep: "90010",
-      latitude: -30.04,
-      longitude: -51.24,
+      neighborhood: "Setor Central",
+      neighborhoodKey: "setor central",
+      cep: "74003",
+      latitude: -16.69,
+      longitude: -49.26,
       sectionCount: 5,
       electorate: 2000,
     },
     {
-      id: "88013-2-2010",
-      ibgeCode: "4314902",
-      municipalityName: "Porto Alegre",
+      id: "93734-2-2010",
+      ibgeCode: ESTADO.capital.codigoIbge,
+      municipalityName: ESTADO.capital.nome,
       zone: 2,
       localCode: 2010,
-      name: "Clube Restinga",
+      name: "Clube Novo Mundo",
       address: "Rua C, 3",
-      neighborhood: "Restinga",
-      neighborhoodKey: "restinga",
-      cep: "91787",
-      latitude: -30.15,
-      longitude: -51.14,
+      neighborhood: "Jardim Novo Mundo",
+      neighborhoodKey: "jardim novo mundo",
+      cep: "74710",
+      latitude: -16.65,
+      longitude: -49.19,
       sectionCount: 8,
       electorate: 3000,
     },
@@ -557,9 +612,9 @@ const LOCAIS_FIXTURE: PollingPlacesDataset = {
 const VOTOS_FIXTURE: PollingVotesDataset = {
   metadata: { schemaVersion: 1, contestId: "2022-1-1" },
   votes: {
-    "88013-1-1015": { PT: 2000, PL: 500 },
-    "88013-1-1016": { PT: 800, PL: 400 },
-    "88013-2-2010": { PT: 300, PL: 1800 },
+    "93734-1-1015": { PT: 2000, PL: 500 },
+    "93734-1-1016": { PT: 800, PL: 400 },
+    "93734-2-2010": { PT: 300, PL: 1800 },
   },
 };
 
@@ -576,7 +631,7 @@ test("espectro_submunicipal avisa quando a camada ainda não foi gerada", { skip
   const resposta = exigirOk(
     await executarFerramenta(
       "espectro_submunicipal",
-      { municipio: "Porto Alegre" },
+      { municipio: ESTADO.capital.nome },
       contexto,
     ),
   );
@@ -594,7 +649,7 @@ test("espectro_submunicipal avisa quando faltam os votos do pleito", { skip: BAS
   const resposta = exigirOk(
     await executarFerramenta(
       "espectro_submunicipal",
-      { municipio: "Porto Alegre", pleito: "2022 governador 2" },
+      { municipio: ESTADO.capital.nome, pleito: "2022-1-2" },
       contexto,
     ),
   );
@@ -611,7 +666,7 @@ test("espectro_submunicipal repete buildPollingModel por bairro e por local", { 
   const bairros = exigirOk(
     await executarFerramenta(
       "espectro_submunicipal",
-      { municipio: "4314902", unidade: "bairro", pleito: "2022-1-1" },
+      { municipio: ESTADO.capital.codigoIbge, unidade: "bairro", pleito: "2022-1-1" },
       contexto,
     ),
   );
@@ -624,7 +679,7 @@ test("espectro_submunicipal repete buildPollingModel por bairro e por local", { 
     state: {
       contestId: pleito.id,
       viewMode: "neighborhoods",
-      municipalityId: "4314902",
+      municipalityId: ESTADO.capital.codigoIbge,
       activeBands: [...ALL_ANALYSIS_BANDS],
       sortDirection: "desc",
     },
@@ -634,8 +689,7 @@ test("espectro_submunicipal repete buildPollingModel por bairro e por local", { 
     bairros.dados.map((linha) => (linha as { nome: string }).nome),
     modelo.filteredUnits.map((unidade) => unidade.name),
   );
-  // Restinga (PL dominante) vem primeiro na ordem "maiores" = mais à direita.
-  assert.equal((bairros.dados[0] as { nome: string }).nome, "Restinga");
+  assert.equal((bairros.dados[0] as { nome: string }).nome, "Jardim Novo Mundo");
   assert.equal(
     (bairros.dados[0] as { indice: number }).indice,
     Math.round((modelo.filteredUnits[0].index as number) * 100) / 100,
@@ -655,7 +709,7 @@ test("espectro_submunicipal repete buildPollingModel por bairro e por local", { 
     await executarFerramenta(
       "espectro_submunicipal",
       {
-        municipio: "Porto Alegre",
+        municipio: ESTADO.capital.nome,
         unidade: "local",
         pleito: "2022-1-1",
         ordem: "menores",
@@ -664,7 +718,6 @@ test("espectro_submunicipal repete buildPollingModel por bairro e por local", { 
     ),
   );
   assert.equal(locais.total, 3);
-  // "menores" = mais à esquerda primeiro: a escola com mais PT lidera.
   assert.equal((locais.dados[0] as { nome: string }).nome, "Escola Centro");
   assert.equal((locais.dados[0] as { zonaEleitoral: number }).zonaEleitoral, 1);
   assert.ok(
@@ -676,7 +729,7 @@ test("espectro_submunicipal repete buildPollingModel por bairro e por local", { 
 test("perfil_municipio conta os locais de votação quando a camada existe", { skip: BASE_PENDENTE ? INSTRUCAO_GERAR : false }, async () => {
   const contexto = contextoComLocais();
   const resposta = exigirOk(
-    await executarFerramenta("perfil_municipio", { municipio: "Porto Alegre" }, contexto),
+    await executarFerramenta("perfil_municipio", { municipio: ESTADO.capital.nome }, contexto),
   );
   const locais = (resposta.dados[0] as Record<string, any>).locaisVotacao;
   assert.equal(locais.total, 3);
@@ -684,10 +737,6 @@ test("perfil_municipio conta os locais de votação quando a camada existe", { s
   assert.equal(locais.eleitoradoNosLocais, 9000);
   assert.equal(locais.secoes, 23);
 });
-
-// ---------------------------------------------------------------------------
-// Despachante: argumento inválido nunca lança
-// ---------------------------------------------------------------------------
 
 test("argumento inválido devolve ok:false sem lançar", { skip: BASE_PENDENTE ? INSTRUCAO_GERAR : false }, async () => {
   const contexto = criarContexto();
@@ -697,10 +746,10 @@ test("argumento inválido devolve ok:false sem lançar", { skip: BASE_PENDENTE ?
     ["ranking_indicador", { indicador: "electorate", limite: 0 }, /no mínimo 1/],
     ["ranking_indicador", { indicador: "electorate", limite: 500 }, /no máximo 50/],
     ["ranking_indicador", { indicador: "electorate", limite: 3.5 }, /inteiro/],
-    ["ranking_indicador", { indicador: "electorate", municipios: "Pelotas" }, /lista/],
+    ["ranking_indicador", { indicador: "electorate", municipios: SEGUNDO.name }, /lista/],
     ["ranking_indicador", { indicador: "electorate", top: 3 }, /não é um argumento aceito/],
     ["perfil_municipio", { municipio: 42 }, /texto/],
-    ["comparar_municipios", { municipios: ["Pelotas"] }, /pelo menos 2 item/],
+    ["comparar_municipios", { municipios: [SEGUNDO.name] }, /pelo menos 2 item/],
     ["comparar_municipios", { municipios: ["a", "b", "c", "d"] }, /no máximo 3 item/],
     ["espectro_submunicipal", { unidade: "quadra" }, /obrigatório|aceita apenas/],
     ["cadastros_agregados", { agrupamento: "cep" }, /aceita apenas/],
@@ -755,11 +804,11 @@ test("toda resposta ok traz fonte com recorte temporal e lista de avisos", { ski
   const contexto = contextoComLocais();
   const chamadas: Array<[string, Record<string, unknown>]> = [
     ["ranking_indicador", { indicador: "gdpPerCapita", limite: 2 }],
-    ["perfil_municipio", { municipio: "Canoas" }],
+    ["perfil_municipio", { municipio: SEGUNDO.name }],
     ["espectro_municipios", { limite: 2 }],
-    ["espectro_submunicipal", { municipio: "Porto Alegre", pleito: "2022-1-1" }],
+    ["espectro_submunicipal", { municipio: ESTADO.capital.nome, pleito: "2022-1-1" }],
     ["resultado_eleicao", { candidato: "13", limite: 2 }],
-    ["comparar_municipios", { municipios: ["Canoas", "Gravataí"] }],
+    ["comparar_municipios", { municipios: [SEGUNDO.name, TERCEIRO.name] }],
     ["cadastros_agregados", { limite: 2 }],
   ];
   for (const [nome, argumentos] of chamadas) {
@@ -775,313 +824,4 @@ test("toda resposta ok traz fonte com recorte temporal e lista de avisos", { ski
     assert.ok(resposta.dados.length <= 50, `${nome}: estourou o teto de linhas`);
     assert.ok(resposta.total >= resposta.dados.length);
   }
-});
-
-// ---------------------------------------------------------------------------
-// emendas_da_candidatura
-//
-// Emenda é a única família de números que não mora em src/data: vem do
-// warehouse, pela API autenticada. O carregador é injetado, e é por isso que
-// dá para testar a EPISTEMOLOGIA aqui — ausência que não vira zero, aviso que
-// carrega o significado, recusa quando as duas linhagens não fecham — sem
-// subir backend nenhum.
-// ---------------------------------------------------------------------------
-
-/** Números reais do warehouse RS para a candidatura, série completa. */
-const EXECUCAO_FIXTURE = {
-  valor_destinado: "86497319.46",
-  valor_desembolsado_uniao: "58578727.08",
-  quantidade_registros: 402,
-  quantidade_emendas_distintas: 108,
-  quantidade_propostas: 402,
-  primeiro_ano: 2010,
-  ultimo_ano: 2026,
-  municipios_alcancados: 164,
-  municipios_sem_desembolso: 35,
-  criterio_rateio: "proporcional_emenda_assinada_por_proposta",
-};
-
-const MUNICIPIOS_FIXTURE = [
-  {
-    cod_municipio_ibge: "4316907",
-    municipio_proponente: "SANTA MARIA",
-    quantidade_emendas: 20,
-    valor_emendas: "7143451.31",
-    valor_destinado_municipal: "7143451.31",
-    valor_supramunicipal_excluido: "0.00",
-    categoria_cartografica: "valor_positivo",
-    sem_desembolso_registrado: false,
-    primeiro_ano: 2012,
-    ultimo_ano: 2026,
-  },
-  {
-    cod_municipio_ibge: "4321857",
-    municipio_proponente: "TRÊS PALMEIRAS",
-    quantidade_emendas: 1,
-    valor_emendas: "0.00",
-    valor_destinado_municipal: "0.00",
-    valor_supramunicipal_excluido: "716000.00",
-    categoria_cartografica: "registro_supramunicipal",
-    sem_desembolso_registrado: true,
-    primeiro_ano: 2019,
-    ultimo_ano: 2019,
-  },
-];
-
-/**
- * Ranking da mart geral. O valor da candidatura BATE com o de autoria — é a
- * condição que a ferramenta confere antes de aceitar comparar.
- */
-const PARLAMENTARES_FIXTURE = [
-  {
-    nome_parlamentar: "BANCADA DO RIO GRANDE DO SUL",
-    tipo_parlamentar: "BANCADA",
-    partido: "SEM PARTIDO ATRIBUIVEL",
-    quantidade_emendas: 255,
-    valor_emendas: "1296066408.62",
-  },
-  {
-    nome_parlamentar: "PAULO PAIM",
-    tipo_parlamentar: "INDIVIDUAL",
-    partido: "PT",
-    quantidade_emendas: 959,
-    valor_emendas: "226771003.30",
-  },
-  {
-    nome_parlamentar: CANDIDATA.nomeCompleto.toUpperCase(),
-    tipo_parlamentar: "INDIVIDUAL",
-    partido: CANDIDATA.partido,
-    quantidade_emendas: 402,
-    valor_emendas: "86497319.46",
-  },
-];
-
-type Sobrescritas = {
-  execucao?: Record<string, unknown>;
-  municipios?: unknown[];
-  parlamentares?: unknown[];
-};
-
-function contextoComEmendas(sobrescritas: Sobrescritas = {}) {
-  return criarContexto({
-    carregarEmendas: async (consulta) => {
-      if (consulta.recorte === "execucao") {
-        return {
-          recorte: "execucao",
-          execucao: {
-            ...EXECUCAO_FIXTURE,
-            ...(sobrescritas.execucao ?? {}),
-          },
-        } as never;
-      }
-      if (consulta.recorte === "municipios") {
-        const itens = sobrescritas.municipios ?? MUNICIPIOS_FIXTURE;
-        return { recorte: "municipios", municipios: itens, total: itens.length } as never;
-      }
-      const itens = sobrescritas.parlamentares ?? PARLAMENTARES_FIXTURE;
-      return { recorte: "parlamentares", parlamentares: itens, total: itens.length } as never;
-    },
-  });
-}
-
-test("emendas: recorte total traz destinado, desembolsado e as duas contagens", { skip: BASE_PENDENTE ? INSTRUCAO_GERAR : false }, async () => {
-  const resposta = exigirOk(
-    await executarFerramenta(
-      "emendas_da_candidatura",
-      { recorte: "total", anoMinimo: 2010 },
-      contextoComEmendas(),
-    ),
-  );
-  const linha = resposta.dados[0] as Record<string, unknown>;
-  assert.equal(linha.valorDestinado, 86497319.46);
-  assert.equal(linha.valorDesembolsadoUniao, 58578727.08);
-  // As duas contagens saem separadas e nomeadas: 402 registros não são 108
-  // emendas, e responder "402 emendas" seria falso.
-  assert.equal(linha.registros, 402);
-  assert.equal(linha.emendasDistintas, 108);
-  assert.equal(linha.municipiosAlcancados, 164);
-  assert.equal(linha.municipiosSemDesembolsoRegistrado, 35);
-  assert.equal(linha.criterioRateio, "proporcional_emenda_assinada_por_proposta");
-
-  const avisos = resposta.avisos.join(" ");
-  assert.match(avisos, /desembolsado pela União/);
-  assert.match(avisos, /Destinado não é executado/);
-  assert.match(avisos, /35 dos 164 municípios/);
-  assert.match(avisos, /rateado/, "o critério de rateio precisa estar dito");
-  // O aviso cita "recebido" e "aplicado" só para PROIBI-LOS. O que o teste
-  // cobra é que a proibição esteja lá, escrita, e não que as palavras sumam.
-  assert.match(
-    avisos,
-    /nem 'recebido', nem 'aplicado'/,
-    "o aviso precisa proibir o vocabulário errado com todas as letras",
-  );
-});
-
-test("emendas: janela sem registro devolve ausência declarada, nunca zero", { skip: BASE_PENDENTE ? INSTRUCAO_GERAR : false }, async () => {
-  const contexto = contextoComEmendas({
-    execucao: {
-      valor_destinado: "0.00",
-      valor_desembolsado_uniao: "0.00",
-      quantidade_registros: 0,
-      quantidade_emendas_distintas: 0,
-      quantidade_propostas: 0,
-      primeiro_ano: null,
-      ultimo_ano: null,
-      municipios_alcancados: 0,
-      municipios_sem_desembolso: 0,
-    },
-  });
-  const resposta = exigirOk(
-    await executarFerramenta(
-      "emendas_da_candidatura",
-      { recorte: "total", anoMinimo: 2029 },
-      contexto,
-    ),
-  );
-  assert.equal(resposta.total, 0);
-  assert.equal(resposta.dados.length, 0);
-  assert.equal(resposta.resumo?.temEmendaNoRecorte, false);
-  assert.ok(
-    resposta.avisos.some((aviso) => aviso.includes("ausência de registro NESTA janela")),
-    "a ausência precisa dizer que é da janela, não da vida inteira",
-  );
-});
-
-test("emendas: município fora do recorte não vira R$ 0", { skip: BASE_PENDENTE ? INSTRUCAO_GERAR : false }, async () => {
-  const resposta = exigirOk(
-    await executarFerramenta(
-      "emendas_da_candidatura",
-      { recorte: "municipio", municipio: "Gravataí", anoMinimo: 2010 },
-      contextoComEmendas(),
-    ),
-  );
-  assert.equal(resposta.dados.length, 0);
-  assert.equal(resposta.resumo?.temEmendaNoRecorte, false);
-  assert.ok(
-    resposta.avisos.some((aviso) => aviso.includes("não escreva R$ 0".toLowerCase()) ||
-      aviso.includes("Não escreva R$ 0")),
-    "precisa proibir o zero explicitamente",
-  );
-});
-
-test("emendas: município no recorte separa municipal de supramunicipal", { skip: BASE_PENDENTE ? INSTRUCAO_GERAR : false }, async () => {
-  const resposta = exigirOk(
-    await executarFerramenta(
-      "emendas_da_candidatura",
-      { recorte: "municipio", municipio: "Três Palmeiras", anoMinimo: 2010 },
-      contextoComEmendas(),
-    ),
-  );
-  const linha = resposta.dados[0] as Record<string, unknown>;
-  // Zero municipal COM 716 mil supramunicipais: os dois campos existem
-  // separados justamente para ninguém somá-los.
-  assert.equal(linha.valorDestinadoMunicipal, 0);
-  assert.equal(linha.valorSupramunicipalExcluido, 716000);
-  assert.equal(linha.categoriaCartografica, "registro_supramunicipal");
-  assert.match(resposta.avisos.join(" "), /valorSupramunicipalExcluido/);
-});
-
-test("emendas: comparação só sai quando as duas linhagens fecham", { skip: BASE_PENDENTE ? INSTRUCAO_GERAR : false }, async () => {
-  const ok = exigirOk(
-    await executarFerramenta(
-      "emendas_da_candidatura",
-      { recorte: "parlamentares", anoMinimo: 2010, limite: 2 },
-      contextoComEmendas(),
-    ),
-  );
-  // Truncado em 2, mas a linha da candidatura entra assim mesmo: ranking de
-  // comparação sem a pessoa comparada não compara nada.
-  assert.ok(
-    (ok.dados as Array<Record<string, unknown>>).some((linha) => linha.eACandidatura),
-    "a linha da candidatura precisa sobreviver ao truncamento",
-  );
-  assert.equal(ok.resumo?.posicaoGeral, 3);
-  assert.equal(ok.resumo?.posicaoEntreIndividuais, 2);
-  const avisos = ok.avisos.join(" ");
-  assert.match(avisos, /BANCADA/, "o erro de categoria precisa estar avisado");
-  assert.match(avisos, /não tem coluna de desembolso/);
-
-  // Mart geral divergindo da autoria: a ferramenta RECUSA em vez de entregar
-  // uma posição que parece comparável e não é.
-  const divergente = await executarFerramenta(
-    "emendas_da_candidatura",
-    { recorte: "parlamentares", anoMinimo: 2010 },
-    contextoComEmendas({
-      parlamentares: PARLAMENTARES_FIXTURE.map((item) =>
-        item.tipo_parlamentar === "INDIVIDUAL" &&
-        item.nome_parlamentar === CANDIDATA.nomeCompleto.toUpperCase()
-          ? { ...item, valor_emendas: "99999999.99" }
-          : item,
-      ),
-    }),
-  );
-  assert.equal(divergente.ok, false);
-  if (!divergente.ok) {
-    assert.match(divergente.motivo, /Recuso a comparação direta/);
-    assert.match(divergente.motivo, /duas medidas distintas/);
-  }
-});
-
-test("emendas: falha de consulta não vira 'o dado não existe'", { skip: BASE_PENDENTE ? INSTRUCAO_GERAR : false }, async () => {
-  const contexto = criarContexto({
-    carregarEmendas: async () => {
-      throw new Error("Warehouse Transferegov indisponível.");
-    },
-  });
-  const resposta = await executarFerramenta(
-    "emendas_da_candidatura",
-    { recorte: "total" },
-    contexto,
-  );
-  assert.equal(resposta.ok, false);
-  if (!resposta.ok) {
-    assert.match(resposta.motivo, /Warehouse Transferegov indisponível/);
-    assert.match(resposta.motivo, /NÃO ausência do dado/);
-  }
-});
-
-test("emendas: sem carregador injetado a resposta é pendência, não zero", { skip: BASE_PENDENTE ? INSTRUCAO_GERAR : false }, async () => {
-  // Fora do navegador o import preguiçoso do cliente HTTP falha; o contrato é
-  // que isso vire motivo legível, nunca exceção nem lista vazia silenciosa.
-  const resposta = await executarFerramenta(
-    "emendas_da_candidatura",
-    { recorte: "total" },
-    criarContexto(),
-  );
-  assert.equal(resposta.ok, false);
-  if (!resposta.ok) {
-    assert.match(resposta.motivo, /NÃO ausência do dado/);
-  }
-});
-
-test("emendas: recorte municipal não oferece número de desembolso para inventar", { skip: BASE_PENDENTE ? INSTRUCAO_GERAR : false }, async () => {
-  // Regressão de um erro observado com o modelo real: com um booleano
-  // `semDesembolsoRegistrado: false` na linha, ele escreveu "desembolsado
-  // pela União R$ 3.115.304,70, 100% do destinado" — copiou o valor
-  // destinado e chamou de desembolso. Desembolso é rateado por autor e por
-  // proposta; no grão municipal ele não existe. A linha não pode conter nada
-  // que se pareça com esse número, e o aviso precisa proibir a conversão.
-  const resposta = exigirOk(
-    await executarFerramenta(
-      "emendas_da_candidatura",
-      { recorte: "municipios", anoMinimo: 2010 },
-      contextoComEmendas(),
-    ),
-  );
-  for (const linha of resposta.dados as Array<Record<string, unknown>>) {
-    assert.equal(
-      typeof linha.desembolso,
-      "string",
-      "o indicador de desembolso precisa ser frase, não booleano",
-    );
-    for (const [campo, valor] of Object.entries(linha)) {
-      assert.ok(
-        !(/desembols/i.test(campo) && typeof valor === "number"),
-        `${campo} é numérico e fala de desembolso — convite a inventar valor`,
-      );
-    }
-  }
-  const avisos = resposta.avisos.join(" ");
-  assert.match(avisos, /NÃO TEM VALOR DE DESEMBOLSO/);
-  assert.match(avisos, /NUNCA escreva valor ou porcentagem de desembolso/);
 });

@@ -1,4 +1,9 @@
-import { useCallback, useEffect, useState } from "react";
+/**
+ * Filtros persistidos da análise de cadastros. Origem e status nunca ficam
+ * vazios (desmarcar o último é ignorado); sem município, bairro e CEP zeram.
+ */
+import { useCallback } from "react";
+import { usePersistentState } from "./usePersistentState";
 import type { AnalysisBand, AnalysisSortDirection } from "../types/analysis";
 import type {
   RegistrationFollowUpStatus,
@@ -10,30 +15,15 @@ import {
   getDefaultRegistrationState,
   sanitizeRegistrationState,
   toggleRegistrationBand,
-} from "../utils/registrations";
-import { ALL_ANALYSIS_BANDS } from "../utils/analysis";
-
-const STORAGE_KEY = "acqr:registration-analysis:v1";
-
-function readState() {
-  if (typeof window === "undefined") return null;
-  try {
-    return JSON.parse(window.localStorage.getItem(STORAGE_KEY) ?? "null") as unknown;
-  } catch {
-    return null;
-  }
-}
+} from "../utils/registrations/index.ts";
+import { ALL_ANALYSIS_BANDS } from "../utils/analysis/index.ts";
 
 export function useRegistrationAnalysis() {
-  const [state, setState] = useState(() => sanitizeRegistrationState(readState()));
+  const [state, setState] = usePersistentState(
+    "registration-analysis:v1",
+    sanitizeRegistrationState,
+  );
 
-  useEffect(() => {
-    try {
-      window.localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
-    } catch {
-      // O filtro continua válido durante a sessão.
-    }
-  }, [state]);
 
   const toggleSource = useCallback((source: RegistrationSource) => {
     setState((current) => {
@@ -42,7 +32,7 @@ export function useRegistrationAnalysis() {
         : [...current.sources, source];
       return sources.length > 0 ? { ...current, sources } : current;
     });
-  }, []);
+  }, [setState]);
 
   const toggleStatus = useCallback((status: RegistrationFollowUpStatus) => {
     setState((current) => {
@@ -51,7 +41,7 @@ export function useRegistrationAnalysis() {
         : [...current.statuses, status];
       return statuses.length > 0 ? { ...current, statuses } : current;
     });
-  }, []);
+  }, [setState]);
 
   return {
     state,

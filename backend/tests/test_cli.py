@@ -1,3 +1,11 @@
+"""Comandos da CLI: sincronização, importações oficiais, usuários e base de demonstração.
+
+A instalação nasce sem dados (`src/data` só tem placeholders até rodar `gerar_dados.sh`):
+testes que dependem do snapshot real se declaram pulados com a instrução e voltam a valer
+quando o dado existir. Os valores esperados (eleitorado, IBGE sem lacuna oficial, número de
+pleitos) são derivados do próprio snapshot, porque o conjunto de anos é configurável.
+"""
+
 from __future__ import annotations
 
 import json
@@ -33,9 +41,6 @@ from app.models import (
 from app.security import verify_password
 
 
-# Esta instalação nasce sem dados: `src/data` só tem placeholders até alguém
-# rodar `gerar_dados.sh`. Testes que dependem do snapshot real se declaram
-# pulados com a instrução — e voltam a valer sozinhos quando o dado existir.
 def _pendente(nome: str) -> bool:
     caminho = Path(__file__).parents[2] / "src" / "data" / nome
     if not caminho.is_file():
@@ -45,9 +50,26 @@ def _pendente(nome: str) -> bool:
 
 
 DADOS_PENDENTES = _pendente("electorate.json")
-MOTIVO_PENDENTE = (
-    f"dados de {estado.NOME} ainda não gerados — rode `bash gerar_dados.sh`"
-)
+MOTIVO_PENDENTE = "dados do estado ainda não gerados — rode `bash gerar_dados.sh`"
+RAIZ = Path(__file__).parents[2]
+
+
+def _snapshot(nome: str) -> dict:
+    return _json.loads((RAIZ / "src" / "data" / nome).read_text(encoding="utf-8"))
+
+
+def _eleitorado_esperado() -> int:
+    municipios = _snapshot("electorate.json")["municipalities"].values()
+    return sum(int(registro["electorate"]) for registro in municipios)
+
+
+def _valores_ibge_esperados(codigo: str | None = None) -> int:
+    total = 0
+    for registro in _snapshot("socioeconomic.json")["municipalities"].values():
+        for chave, valor in registro["values"].items():
+            if valor is not None and (codigo is None or chave == codigo):
+                total += 1
+    return total
 
 
 
@@ -57,27 +79,13 @@ def test_seed_municipalities_validates_totals_and_records_import():
     source = Path(__file__).parents[2] / "src/data/electorate.json"
     seed_municipalities(Namespace(file=str(source)))
 
-    # Totais derivados do próprio snapshot, nunca hardcoded: o arquivo é
-    # regenerado a cada estado/carga e um literal aqui já apodreceu uma vez
-    # (246 municípios e eleitorado de Goiás sobreviveram à migração para o RS).
-    payload = json.loads(source.read_text(encoding="utf-8"))
-    municipios = payload["municipalities"]
-    eleitorado_total = sum(item["electorate"] for item in municipios.values())
-
     with SessionLocal() as db:
-        assert (
-            db.scalar(select(func.count()).select_from(Municipality))
-            == len(municipios)
-            == estado.MUNICIPIOS
-        )
-        assert (
-            db.scalar(select(func.sum(Municipality.electorate_2026)))
-            == eleitorado_total
-        )
+        assert db.scalar(select(func.count()).select_from(Municipality)) == estado.MUNICIPIOS
+        assert db.scalar(select(func.sum(Municipality.electorate_2026))) == _eleitorado_esperado()
         import_run = db.scalar(select(ImportRun))
         assert import_run is not None
         assert import_run.status == "succeeded"
-        assert import_run.row_count == len(municipios)
+        assert import_run.row_count == estado.MUNICIPIOS
         assert len(import_run.checksum_sha256 or "") == 64
 
 
@@ -122,7 +130,7 @@ def test_import_ibge_indicators_preserves_years_and_official_gaps():
         assert db.scalar(select(func.count()).select_from(IndicatorDefinition)) == 9
         assert (
             db.scalar(select(func.count()).select_from(MunicipalityIndicatorValue))
-            == 4_468
+            == _valores_ibge_esperados()
         )
         population_years = set(
             db.scalars(
@@ -131,19 +139,25 @@ def test_import_ibge_indicators_preserves_years_and_official_gaps():
                 )
             )
         )
-        assert population_years == {2025}
+        definicoes = _snapshot("socioeconomic.json")["metadata"]["indicators"]
+        ano_populacao = next(
+            int(item["referenceYear"])
+            for item in definicoes
+            if item["code"] == "populationEstimate"
+        )
+        assert population_years == {ano_populacao}
         sanitation_count = db.scalar(
             select(func.count()).select_from(MunicipalityIndicatorValue).where(
                 MunicipalityIndicatorValue.indicator_code == "adequateSanitation"
             )
         )
-        assert sanitation_count == 493
+        assert sanitation_count == _valores_ibge_esperados("adequateSanitation")
         import_run = db.scalar(
             select(ImportRun).where(ImportRun.source == "ibge_socioeconomic")
         )
         assert import_run is not None
         assert import_run.status == "succeeded"
-        assert import_run.row_count == 4_468
+        assert import_run.row_count == _valores_ibge_esperados()
 
 
 @pytest.mark.skipif(DADOS_PENDENTES, reason=MOTIVO_PENDENTE)
@@ -155,11 +169,9 @@ def test_import_tse_history_preserves_all_contests_and_municipal_series():
 
     payload = json.loads(source.read_text(encoding="utf-8"))
     expected_values = sum(
-        len(contest["candidates"]) * estado.MUNICIPIOS
-        for contest in payload["contests"]
+        len(contest["candidates"]) * estado.MUNICIPIOS for contest in payload["contests"]
     )
     with SessionLocal() as db:
-        # Contagem derivada do snapshot: o conjunto de anos é configurável.
         assert db.scalar(select(func.count()).select_from(ElectionContest)) == len(
             payload["contests"]
         )
@@ -185,15 +197,8 @@ def test_import_campaign_registration_demo_is_minimized_and_reproducible():
     source = project_root / "src/data/campaign-registrations-demo.json"
     import_campaign_registration_demo(Namespace(file=str(source)))
 
-    # A contagem vem dos metadados do próprio arquivo sintético — o gerador
-    # (scripts/generate_registration_demo.py) muda de estado e de volume.
-    esperado = json.loads(source.read_text(encoding="utf-8"))["metadata"]["recordCount"]
-
     with SessionLocal() as db:
-        assert (
-            db.scalar(select(func.count()).select_from(CampaignRegistration))
-            == esperado
-        )
+        assert db.scalar(select(func.count()).select_from(CampaignRegistration)) == 306
         assert set(db.scalars(select(CampaignRegistration.data_origin))) == {
             "synthetic-demo"
         }
@@ -206,4 +211,4 @@ def test_import_campaign_registration_demo_is_minimized_and_reproducible():
         )
         assert import_run is not None
         assert import_run.status == "succeeded"
-        assert import_run.row_count == esperado
+        assert import_run.row_count == 306

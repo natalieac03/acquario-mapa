@@ -28,36 +28,49 @@ humana — casar a pessoa errada seria o pior erro possível aqui, e silencioso.
 Uso típico (depois de baixar os pacotes com o gerar_dados.sh):
 
     python3 scripts/process_candidato_foco.py \\
-        --nome "CANDIDATA EXEMPLO" \\
+        --nome "ADRIANA ACCORSI" \\
         --sections-dir dados_tse/secoes \\
         --candidates-dir dados_tse/candidaturas \\
         --places-dir dados_tse/locais \\
         --anos 2014 2016 2018 2020 2022 2024
 """
 
+# Uma passada só pela votação (dezenas de milhões de linhas). Invariantes:
+# - Casa pelo NOME COMPLETO normalizado (nome de urna se repete), imprime tudo o
+#   que casou e deduplica por SQ_CANDIDATO; homônimos no mesmo cargo e ano param
+#   o script até --partido/--sq desempatar: nunca escolher em silêncio.
+# - Chave do voto decidida por ARQUIVO, não por linha (misturar partiria a pessoa
+#   em duas chaves): SQ_CANDIDATO quando existe (SQ vazio/negativo é branco/nulo);
+#   nos pacotes até 2014, cargo + unidade eleitoral + número, pois o número
+#   sozinho repete ("13" para Prefeito em cada cidade). 95 a 98 são branco, nulo
+#   e anulado; sem SG_UE a unidade é a UF ou, nos cargos 11 e 13, o município; só
+#   SG_UE numérico passa por normalize_code. O alvo entra pelas duas chaves.
+# - Locais: chave (município, zona, seção, turno), turno 0 se o cadastro não diz;
+#   placeId com zfill(5) para casar com o cadastro de process_tse_sections.py.
+# - Ano com candidatura e zero voto vira ALERTA com diagnóstico. Taxa sem
+#   denominador é None, não 0; a posição no município conta só quem teve voto;
+#   OFFICES cobre todo cargo possível, mas sai só o que a pessoa disputou.
+
 from __future__ import annotations
 
 import argparse
-import csv
-import io
 import json
 import sys
 import unicodedata
 from collections import defaultdict
+from dataclasses import dataclass, field
 from datetime import UTC, datetime
 from pathlib import Path
-from typing import Any, BinaryIO
+from typing import Any
 from zipfile import ZipFile
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from estado import MUNICIPIOS, UF  # noqa: E402
+from tse_io import csv_reader, write_json_atomic  # noqa: E402
 
 SCHEMA_VERSION = 1
-SOURCE_ENCODING = "latin-1"
 ORDINARY_ELECTION_TYPE = 2
 
-# Códigos de cargo do TSE. Cobrimos todos os que uma trajetória estadual pode
-# ter; o script só materializa os que a pessoa realmente disputou.
 OFFICES = {
     1: "Presidente",
     3: "Governador",
@@ -69,22 +82,12 @@ OFFICES = {
     13: "Vereador",
 }
 
-# Marcadores de "sem informação" do TSE.
 MISSING_MARKERS = {"", "#NULO#", "#NULO", "#NE#", "#NE", "#NI#", "NA", "N/A", "NULL"}
 
 CANDIDATES_URL = "https://cdn.tse.jus.br/estatistica/sead/odsele/consulta_cand"
 SECTIONS_URL = "https://dadosabertos.tse.jus.br/dataset/"
 
-# Quantos municípios entram no cálculo de concentração exibido no resumo.
 TOPO_CONCENTRACAO = (5, 10, 20)
-
-
-# ----------------------------------------------------------------------------
-# Utilidades de leitura (mesmo dialeto CSV do TSE usado nos demais scripts)
-# ----------------------------------------------------------------------------
-def open_csv(raw: BinaryIO) -> csv.DictReader:
-    text = io.TextIOWrapper(raw, encoding=SOURCE_ENCODING, newline="")
-    return csv.DictReader(text, delimiter=";", quotechar='"')
 
 
 def clean_label(value: str | None) -> str:
@@ -105,7 +108,6 @@ def parse_int(value: str | None, campo: str, linha: int) -> int:
 
 
 def normalizar(texto: str) -> str:
-    """Maiúsculas sem acento e sem espaço duplicado, para casar nomes do TSE."""
     decomposto = unicodedata.normalize("NFD", texto)
     sem_acento = "".join(c for c in decomposto if not unicodedata.combining(c))
     return " ".join(sem_acento.upper().split())
@@ -124,9 +126,6 @@ def membros_csv(archive: ZipFile, prefixo: str) -> list[str]:
     ]
 
 
-# ----------------------------------------------------------------------------
-# Correspondência TSE -> IBGE
-# ----------------------------------------------------------------------------
 def carregar_municipios(
     caminho: Path, esperados: int = MUNICIPIOS
 ) -> tuple[dict[str, str], dict[str, str]]:
@@ -153,18 +152,9 @@ def carregar_municipios(
     return tse_para_ibge, nomes
 
 
-# ----------------------------------------------------------------------------
-# Identificação da candidatura
-# ----------------------------------------------------------------------------
 def localizar_candidaturas(
     caminho: Path, ano: int, nome_alvo: str
 ) -> list[dict[str, Any]]:
-    """Todas as candidaturas da pessoa naquele ano (normalmente uma).
-
-    Casamos por NOME COMPLETO normalizado, não por nome de urna: nome de urna
-    se repete entre pessoas diferentes com facilidade. Devolvemos tudo o que
-    casou para o operador conferir na saída — nunca escolhemos em silêncio.
-    """
     alvo = normalizar(nome_alvo)
     encontrados: list[dict[str, Any]] = []
     with ZipFile(caminho) as archive:
@@ -173,7 +163,7 @@ def localizar_candidaturas(
             raise RuntimeError(f"Nenhum CSV consulta_cand_{ano}_*.csv em {caminho.name}.")
         for membro in membros:
             with archive.open(membro) as raw:
-                leitor = open_csv(raw)
+                leitor = csv_reader(raw)
                 campos = set(leitor.fieldnames or [])
                 if "NM_CANDIDATO" not in campos:
                     continue
@@ -192,10 +182,6 @@ def localizar_candidaturas(
                     encontrados.append(
                         {
                             "sqCandidato": clean_label(linha.get("SQ_CANDIDATO")),
-                            # Unidade eleitoral: "GO" nos cargos estaduais e
-                            # federais, código TSE do município nos municipais.
-                            # É o que impede o número de urna de virar chave
-                            # ambígua — "13" para Prefeito existe em 246 cidades.
                             "sgUe": normalizar_ue(linha.get("SG_UE")),
                             "nomeCompleto": clean_label(linha.get("NM_CANDIDATO")),
                             "nomeUrna": clean_label(linha.get("NM_URNA_CANDIDATO")),
@@ -210,7 +196,6 @@ def localizar_candidaturas(
                             "electionYear": ano,
                         }
                     )
-    # Deduplica por SQ_CANDIDATO (o cadastro repete a pessoa por turno/arquivo).
     por_sq: dict[str, dict[str, Any]] = {}
     for registro in encontrados:
         chave = registro["sqCandidato"]
@@ -219,20 +204,16 @@ def localizar_candidaturas(
     return list(por_sq.values())
 
 
-# ----------------------------------------------------------------------------
-# Cadastro de locais de votação (opcional, por ano)
-# ----------------------------------------------------------------------------
 def carregar_locais(
     caminho: Path, tse_para_ibge: dict[str, str]
 ) -> dict[tuple[str, int, int, int], dict[str, Any]]:
-    """(municipio, zona, secao, turno) -> local. Turno 0 quando o cadastro não informa."""
     indice: dict[tuple[str, int, int, int], dict[str, Any]] = {}
     with ZipFile(caminho) as archive:
         csvs = [n for n in archive.namelist() if n.lower().endswith(".csv")]
         if not csvs:
             raise RuntimeError(f"Nenhum CSV em {caminho.name}.")
         with archive.open(csvs[0]) as raw:
-            leitor = open_csv(raw)
+            leitor = csv_reader(raw)
             campos = set(leitor.fieldnames or [])
             col_bairro = next(
                 (c for c in ("NM_BAIRRO", "DS_BAIRRO") if c in campos), None
@@ -258,12 +239,6 @@ def carregar_locais(
                     continue
                 bairro = clean_label(linha.get(col_bairro)) if col_bairro else ""
                 indice[chave] = {
-                    # Zero à esquerda preservado (zfill 5) para casar com o
-                    # cadastro que o process_tse_sections.py grava. O
-                    # normalize_code deste script REMOVE zeros à esquerda —
-                    # ótimo para as chaves internas, fatal aqui: "9373-1-1015"
-                    # nunca casaria com "09373-1-1015" do cadastro, e o mapa de
-                    # votos dela por local sairia zerado sem dar erro.
                     "placeId": f"{tse.zfill(5)}-{zona}-{local}",
                     "ibgeCode": ibge,
                     "nome": clean_label(linha.get("NM_LOCAL_VOTACAO")),
@@ -273,59 +248,72 @@ def carregar_locais(
     return indice
 
 
-# ----------------------------------------------------------------------------
-# Apuração por seção
-# ----------------------------------------------------------------------------
 def normalizar_ue(valor: str | None) -> str:
-    """SG_UE é 'GO' nos cargos estaduais e código de município nos municipais.
-
-    Só o código numérico passa por normalize_code — comparar '09373' com '9373'
-    como se fossem unidades diferentes reintroduziria, calada, a divergência que
-    a chave existe para evitar.
-    """
     bruto = clean_label(valor).upper()
     return normalize_code(bruto) if bruto.isdigit() else bruto
 
 
 def chave_por_numero(cargo: int, sg_ue: str, numero: str) -> str:
-    """Identidade de candidatura sem SQ_CANDIDATO: cargo + unidade + número.
-
-    Os pacotes antigos de votação por seção (2014 e anteriores) identificam quem
-    recebeu o voto só por NR_VOTAVEL. Dentro de um cargo e de uma unidade
-    eleitoral o número é único — é literalmente o que a pessoa digita na urna —
-    então serve de chave. O que NÃO serve é o número sozinho: "13" para Prefeito
-    é o PT de cada uma das 246 cidades, e somar tudo daria um total inflado com
-    cara de verdade.
-    """
     return f"ue:{normalizar_ue(sg_ue)}|{cargo}|{numero.lstrip('0') or '0'}"
 
 
-def apurar(
-    caminho: Path,
-    ano: int,
-    alvos_por_sq: dict[str, dict[str, Any]],
-    tse_para_ibge: dict[str, str],
-    locais: dict[tuple[str, int, int, int], dict[str, Any]] | None,
-) -> tuple[dict[str, dict[str, Any]], dict[str, Any]]:
-    """Percorre a votação por seção uma única vez, acumulando tudo que interessa.
+Locais = dict[tuple[str, int, int, int], dict[str, Any]]
 
-    Um passe só porque estes arquivos têm dezenas de milhões de linhas: reler
-    para cada métrica multiplicaria o tempo de processamento por nada.
 
-    Devolve (pleitos, diagnóstico). O diagnóstico existe porque um ano que sai
-    com zero voto precisa dizer POR QUE saiu com zero — antes disso o ano
-    simplesmente sumia do resumo em silêncio, que é o pior desfecho possível.
-    """
-    pleitos: dict[str, dict[str, Any]] = {}
-    diagnostico: dict[str, Any] = {
-        "estrategias": set(),
-        "linhasLidas": 0,
-        "linhasNominais": 0,
-        "colunasSemIdentificacao": [],
+def _novo_pleito(ano: int, cargo: int, turno: int) -> dict[str, Any]:
+    chave = f"{ano}-{cargo}-{turno}"
+    return {
+        "id": chave,
+        "electionYear": ano,
+        "officeCode": cargo,
+        "officeName": OFFICES.get(cargo, str(cargo)),
+        "round": turno,
+        "validosPorMunicipio": defaultdict(int),
+        "partidoPorMunicipio": defaultdict(int),
+        "porCandidatura": defaultdict(lambda: defaultdict(int)),
+        "totalPorCandidatura": defaultdict(int),
+        "focoPorMunicipio": defaultdict(int),
+        "focoPorLocal": defaultdict(int),
+        "focoPorBairro": defaultdict(lambda: defaultdict(int)),
+        "focoTotal": 0,
+        "secoesSemLocal": 0,
+        "datasEleicao": set(),
     }
 
-    # A candidatura em foco pode ser encontrada por qualquer uma das duas
-    # chaves; cada arquivo usa uma só, então não há risco de contar duas vezes.
+
+@dataclass
+class Apuracao:
+    ano: int
+    tse_para_ibge: dict[str, str]
+    locais: Locais | None
+    chaves_alvo: dict[str, dict[str, Any]]
+    partidos_foco: set[str]
+    pleitos: dict[str, dict[str, Any]] = field(default_factory=dict)
+    diagnostico: dict[str, Any] = field(
+        default_factory=lambda: {
+            "estrategias": set(),
+            "linhasLidas": 0,
+            "linhasNominais": 0,
+            "colunasSemIdentificacao": [],
+        }
+    )
+
+    def pleito(self, cargo: int, turno: int) -> dict[str, Any]:
+        chave = f"{self.ano}-{cargo}-{turno}"
+        if chave not in self.pleitos:
+            self.pleitos[chave] = _novo_pleito(self.ano, cargo, turno)
+        return self.pleitos[chave]
+
+
+@dataclass
+class ArquivoDeVotos:
+    estrategia: str
+    col_partido: str | None
+    col_numero: str | None
+    col_ue: str | None
+
+
+def _chaves_alvo(alvos_por_sq: dict[str, dict[str, Any]]) -> dict[str, dict[str, Any]]:
     chaves_alvo: dict[str, dict[str, Any]] = {}
     for sq, alvo in alvos_por_sq.items():
         if sq:
@@ -334,144 +322,159 @@ def apurar(
             chaves_alvo[
                 chave_por_numero(alvo["officeCode"], alvo["sgUe"], alvo["numero"])
             ] = alvo
+    return chaves_alvo
 
-    def pleito(cargo: int, turno: int) -> dict[str, Any]:
-        chave = f"{ano}-{cargo}-{turno}"
-        if chave not in pleitos:
-            pleitos[chave] = {
-                "id": chave,
-                "electionYear": ano,
-                "officeCode": cargo,
-                "officeName": OFFICES.get(cargo, str(cargo)),
-                "round": turno,
-                # denominadores por município
-                "validosPorMunicipio": defaultdict(int),
-                "partidoPorMunicipio": defaultdict(int),
-                # votos de cada candidatura, para ranking
-                "porCandidatura": defaultdict(lambda: defaultdict(int)),
-                "totalPorCandidatura": defaultdict(int),
-                # a candidatura em foco
-                "focoPorMunicipio": defaultdict(int),
-                "focoPorLocal": defaultdict(int),
-                "focoPorBairro": defaultdict(lambda: defaultdict(int)),
-                "focoTotal": 0,
-                "secoesSemLocal": 0,
-                "datasEleicao": set(),
-            }
-        return pleitos[chave]
 
-    partidos_foco = {alvo["partido"] for alvo in alvos_por_sq.values()}
-
+def apurar(
+    caminho: Path,
+    ano: int,
+    alvos_por_sq: dict[str, dict[str, Any]],
+    tse_para_ibge: dict[str, str],
+    locais: Locais | None,
+) -> tuple[dict[str, dict[str, Any]], dict[str, Any]]:
+    apuracao = Apuracao(
+        ano,
+        tse_para_ibge,
+        locais,
+        _chaves_alvo(alvos_por_sq),
+        {alvo["partido"] for alvo in alvos_por_sq.values()},
+    )
     with ZipFile(caminho) as archive:
         membros = membros_csv(archive, f"votacao_secao_{ano}_")
         if not membros:
             raise RuntimeError(f"Nenhum CSV votacao_secao_{ano}_*.csv em {caminho.name}.")
         for membro in membros:
             with archive.open(membro) as raw:
-                leitor = open_csv(raw)
-                campos = set(leitor.fieldnames or [])
-                col_partido = next(
-                    (c for c in ("SG_PARTIDO", "SG_PARTIDO_VOTAVEL") if c in campos),
-                    None,
-                )
-                # A estratégia de identificação é decidida por ARQUIVO, não por
-                # linha: misturar as duas dentro do mesmo pacote partiria os
-                # votos de uma pessoa em duas chaves e estragaria o ranking.
-                col_numero = next(
-                    (c for c in ("NR_VOTAVEL", "NR_CANDIDATO") if c in campos), None
-                )
-                if "SQ_CANDIDATO" in campos:
-                    estrategia = "SQ_CANDIDATO"
-                elif col_numero:
-                    estrategia = f"{col_numero} + SG_UE (pacote antigo, sem SQ)"
-                else:
-                    diagnostico["colunasSemIdentificacao"].append(membro)
+                leitor = csv_reader(raw)
+                arquivo = _arquivo_de_votos(set(leitor.fieldnames or []), membro, apuracao)
+                if arquivo is None:
                     continue
-                diagnostico["estrategias"].add(estrategia)
-                col_ue = "SG_UE" if "SG_UE" in campos else None
-
                 for numero, linha in enumerate(leitor, start=2):
-                    diagnostico["linhasLidas"] += 1
-                    if clean_label(linha.get("SG_UF")).upper() != UF:
-                        continue
-                    if (
-                        parse_int(linha.get("CD_TIPO_ELEICAO"), "CD_TIPO_ELEICAO", numero)
-                        != ORDINARY_ELECTION_TYPE
-                    ):
-                        continue
-                    cargo = parse_int(linha.get("CD_CARGO"), "CD_CARGO", numero)
-                    if cargo not in OFFICES:
-                        continue
-                    tse = normalize_code(linha.get("CD_MUNICIPIO"))
-                    ibge = tse_para_ibge.get(tse)
-                    if not ibge:
-                        continue
-
-                    if estrategia == "SQ_CANDIDATO":
-                        sq = clean_label(linha.get("SQ_CANDIDATO"))
-                        if not sq or sq.startswith("-"):
-                            continue  # branco, nulo e agregados não nominais
-                        chave_voto = f"sq:{sq}"
-                    else:
-                        bruto = clean_label(linha.get(col_numero))
-                        if not bruto or bruto.startswith("-"):
-                            continue
-                        votavel = parse_int(bruto, col_numero, numero)
-                        # 95 a 98 nunca são número de candidatura: são os códigos
-                        # de branco, nulo e anulado sob judice.
-                        if votavel <= 0 or 95 <= votavel <= 98:
-                            continue
-                        # Sem SG_UE não dá para desambiguar cargo municipal
-                        # nenhum; o município da própria linha é a unidade.
-                        ue = clean_label(linha.get(col_ue)).upper() if col_ue else ""
-                        if not ue:
-                            ue = UF if cargo not in {11, 13} else tse
-                        chave_voto = chave_por_numero(cargo, ue, str(votavel))
-
-                    votos = parse_int(linha.get("QT_VOTOS"), "QT_VOTOS", numero)
-                    if votos <= 0:
-                        continue
-                    diagnostico["linhasNominais"] += 1
-                    turno = parse_int(linha.get("NR_TURNO"), "NR_TURNO", numero)
-                    atual = pleito(cargo, turno)
-                    atual["datasEleicao"].add(clean_label(linha.get("DT_ELEICAO")))
-                    atual["validosPorMunicipio"][ibge] += votos
-                    atual["porCandidatura"][chave_voto][ibge] += votos
-                    atual["totalPorCandidatura"][chave_voto] += votos
-
-                    if col_partido:
-                        sigla = clean_label(linha.get(col_partido)).upper()
-                        if sigla and sigla in partidos_foco:
-                            atual["partidoPorMunicipio"][ibge] += votos
-
-                    if chave_voto not in chaves_alvo:
-                        continue
-
-                    # --- daqui para baixo, só a candidatura em foco ---
-                    atual["focoPorMunicipio"][ibge] += votos
-                    atual["focoTotal"] += votos
-                    if locais is None:
-                        continue
-                    zona = parse_int(linha.get("NR_ZONA"), "NR_ZONA", numero)
-                    secao = parse_int(linha.get("NR_SECAO"), "NR_SECAO", numero)
-                    local = locais.get((tse, zona, secao, turno)) or locais.get(
-                        (tse, zona, secao, 0)
-                    )
-                    if local is None:
-                        atual["secoesSemLocal"] += votos
-                        continue
-                    atual["focoPorLocal"][local["placeId"]] += votos
-                    if local["bairroChave"]:
-                        atual["focoPorBairro"][local["ibgeCode"]][
-                            local["bairroChave"]
-                        ] += votos
-
-    return pleitos, diagnostico
+                    apuracao.diagnostico["linhasLidas"] += 1
+                    _apurar_linha(linha, numero, arquivo, apuracao)
+    return apuracao.pleitos, apuracao.diagnostico
 
 
-# ----------------------------------------------------------------------------
-# Consolidação
-# ----------------------------------------------------------------------------
+def _arquivo_de_votos(campos: set[str], membro: str, apuracao: Apuracao) -> ArquivoDeVotos | None:
+    col_partido = next(
+        (c for c in ("SG_PARTIDO", "SG_PARTIDO_VOTAVEL") if c in campos),
+        None,
+    )
+    col_numero = next(
+        (c for c in ("NR_VOTAVEL", "NR_CANDIDATO") if c in campos), None
+    )
+    if "SQ_CANDIDATO" in campos:
+        estrategia = "SQ_CANDIDATO"
+    elif col_numero:
+        estrategia = f"{col_numero} + SG_UE (pacote antigo, sem SQ)"
+    else:
+        apuracao.diagnostico["colunasSemIdentificacao"].append(membro)
+        return None
+    apuracao.diagnostico["estrategias"].add(estrategia)
+    col_ue = "SG_UE" if "SG_UE" in campos else None
+    return ArquivoDeVotos(estrategia, col_partido, col_numero, col_ue)
+
+
+def _origem_da_linha(
+    linha: dict[str, str], numero: int, tse_para_ibge: dict[str, str]
+) -> tuple[int, str, str] | None:
+    if clean_label(linha.get("SG_UF")).upper() != UF:
+        return None
+    if (
+        parse_int(linha.get("CD_TIPO_ELEICAO"), "CD_TIPO_ELEICAO", numero)
+        != ORDINARY_ELECTION_TYPE
+    ):
+        return None
+    cargo = parse_int(linha.get("CD_CARGO"), "CD_CARGO", numero)
+    if cargo not in OFFICES:
+        return None
+    tse = normalize_code(linha.get("CD_MUNICIPIO"))
+    ibge = tse_para_ibge.get(tse)
+    if not ibge:
+        return None
+    return cargo, tse, ibge
+
+
+def _chave_do_voto(
+    linha: dict[str, str], numero: int, arquivo: ArquivoDeVotos, origem: tuple[int, str, str]
+) -> str | None:
+    cargo, tse, _ = origem
+    if arquivo.estrategia == "SQ_CANDIDATO":
+        sq = clean_label(linha.get("SQ_CANDIDATO"))
+        if not sq or sq.startswith("-"):
+            return None
+        return f"sq:{sq}"
+    bruto = clean_label(linha.get(arquivo.col_numero))
+    if not bruto or bruto.startswith("-"):
+        return None
+    votavel = parse_int(bruto, arquivo.col_numero, numero)
+    if votavel <= 0 or 95 <= votavel <= 98:
+        return None
+    ue = clean_label(linha.get(arquivo.col_ue)).upper() if arquivo.col_ue else ""
+    if not ue:
+        ue = UF if cargo not in {11, 13} else tse
+    return chave_por_numero(cargo, ue, str(votavel))
+
+
+def _apurar_linha(
+    linha: dict[str, str], numero: int, arquivo: ArquivoDeVotos, apuracao: Apuracao
+) -> None:
+    origem = _origem_da_linha(linha, numero, apuracao.tse_para_ibge)
+    if origem is None:
+        return
+    chave_voto = _chave_do_voto(linha, numero, arquivo, origem)
+    if chave_voto is None:
+        return
+    cargo, tse, ibge = origem
+    votos = parse_int(linha.get("QT_VOTOS"), "QT_VOTOS", numero)
+    if votos <= 0:
+        return
+    apuracao.diagnostico["linhasNominais"] += 1
+    turno = parse_int(linha.get("NR_TURNO"), "NR_TURNO", numero)
+    atual = apuracao.pleito(cargo, turno)
+    atual["datasEleicao"].add(clean_label(linha.get("DT_ELEICAO")))
+    atual["validosPorMunicipio"][ibge] += votos
+    atual["porCandidatura"][chave_voto][ibge] += votos
+    atual["totalPorCandidatura"][chave_voto] += votos
+
+    if arquivo.col_partido:
+        sigla = clean_label(linha.get(arquivo.col_partido)).upper()
+        if sigla and sigla in apuracao.partidos_foco:
+            atual["partidoPorMunicipio"][ibge] += votos
+
+    if chave_voto not in apuracao.chaves_alvo:
+        return
+
+    atual["focoPorMunicipio"][ibge] += votos
+    atual["focoTotal"] += votos
+    if apuracao.locais is not None:
+        _somar_foco_no_local(linha, numero, (atual, apuracao.locais), (tse, turno, votos))
+
+
+def _somar_foco_no_local(
+    linha: dict[str, str],
+    numero: int,
+    destino: tuple[dict[str, Any], Locais],
+    voto: tuple[str, int, int],
+) -> None:
+    atual, locais = destino
+    tse, turno, votos = voto
+    zona = parse_int(linha.get("NR_ZONA"), "NR_ZONA", numero)
+    secao = parse_int(linha.get("NR_SECAO"), "NR_SECAO", numero)
+    local = locais.get((tse, zona, secao, turno)) or locais.get(
+        (tse, zona, secao, 0)
+    )
+    if local is None:
+        atual["secoesSemLocal"] += votos
+        return
+    atual["focoPorLocal"][local["placeId"]] += votos
+    if local["bairroChave"]:
+        atual["focoPorBairro"][local["ibgeCode"]][
+            local["bairroChave"]
+        ] += votos
+
+
+
 def consolidar(
     pleito: dict[str, Any],
     alvo: dict[str, Any],
@@ -481,16 +484,12 @@ def consolidar(
     if pleito["focoTotal"] <= 0:
         return None
 
-    # A chave dela no acumulador depende do formato do pacote daquele ano: SQ
-    # quando o arquivo traz SQ_CANDIDATO, número de urna + unidade quando não.
-    # Aqui aceitamos as duas e usamos a que de fato apareceu.
     chaves_dela = {f"sq:{alvo['sqCandidato']}"}
     if alvo.get("sgUe") and alvo.get("numero"):
         chaves_dela.add(
             chave_por_numero(alvo["officeCode"], alvo["sgUe"], alvo["numero"])
         )
 
-    # posição estadual entre todas as candidaturas do mesmo cargo/turno
     ordenadas = sorted(
         pleito["totalPorCandidatura"].items(), key=lambda item: -item[1]
     )
@@ -503,7 +502,6 @@ def consolidar(
     for ibge, votos in sorted(pleito["focoPorMunicipio"].items()):
         validos = pleito["validosPorMunicipio"].get(ibge, 0)
         partido = pleito["partidoPorMunicipio"].get(ibge, 0)
-        # posição dela entre as candidaturas COM VOTO naquele município
         no_municipio = sorted(
             (
                 (chave, mapa.get(ibge, 0))
@@ -524,7 +522,6 @@ def consolidar(
             "nome": nomes.get(ibge, ""),
             "votos": votos,
             "validos": validos,
-            # None e não 0: sem denominador a taxa não existe, não é zero.
             "percentualValidos": round(votos / validos * 100, 4) if validos else None,
             "votosDoPartido": partido or None,
             "percentualDoPartido": (
@@ -534,7 +531,6 @@ def consolidar(
             "candidaturasComVoto": len(no_municipio),
         }
 
-    # concentração: fatia da votação vinda dos N maiores municípios
     ordenados = sorted(
         (dados["votos"] for dados in municipios.values()), reverse=True
     )
@@ -586,13 +582,7 @@ def consolidar(
 
 
 def escrever(payload: dict[str, Any], destino: Path) -> None:
-    destino.parent.mkdir(parents=True, exist_ok=True)
-    temporario = destino.with_suffix(destino.suffix + ".tmp")
-    temporario.write_text(
-        json.dumps(payload, ensure_ascii=False, separators=(",", ":")) + "\n",
-        encoding="utf-8",
-    )
-    temporario.replace(destino)
+    write_json_atomic(payload, destino)
 
 
 def parse_args() -> argparse.Namespace:
@@ -638,155 +628,190 @@ def parse_args() -> argparse.Namespace:
     return parser.parse_args()
 
 
-def main() -> None:
-    args = parse_args()
-    tse_para_ibge, nomes = carregar_municipios(
-        args.electorate_file.resolve(), args.expected_municipalities
+@dataclass
+class Resultado:
+    todos: list[dict[str, Any]] = field(default_factory=list)
+    anos_sem_dado: list[str] = field(default_factory=list)
+    anos_sem_locais: list[int] = field(default_factory=list)
+
+
+def _candidaturas_do_ano(
+    args: argparse.Namespace, ano: int, cadastro: Path
+) -> list[dict[str, Any]]:
+    candidaturas = localizar_candidaturas(cadastro, ano, args.nome)
+    if args.sq:
+        candidaturas = [c for c in candidaturas if c["sqCandidato"] in set(args.sq)]
+    elif args.partido:
+        alvo_partido = args.partido.strip().upper()
+        candidaturas = [c for c in candidaturas if c["partido"] == alvo_partido]
+    return candidaturas
+
+
+def _exigir_desempate(
+    args: argparse.Namespace, ano: int, candidaturas: list[dict[str, Any]]
+) -> None:
+    por_cargo: dict[int, list[dict[str, Any]]] = defaultdict(list)
+    for candidatura in candidaturas:
+        por_cargo[candidatura["officeCode"]].append(candidatura)
+    ambiguos = {
+        cargo: lista for cargo, lista in por_cargo.items() if len(lista) > 1
+    }
+    if not ambiguos:
+        return
+    linhas = [
+        f"Mais de uma candidatura com o nome {args.nome!r} em {ano}:"
+    ]
+    for cargo, lista in sorted(ambiguos.items()):
+        for candidatura in lista:
+            linhas.append(
+                f"  {OFFICES.get(cargo, cargo)}: SQ={candidatura['sqCandidato']} "
+                f"· {candidatura['partido']} {candidatura['numero']} "
+                f"· urna {candidatura['nomeUrna']!r}"
+            )
+    linhas.append(
+        "São pessoas diferentes. Desempate com --partido SIGLA ou "
+        "--sq SQ_CANDIDATO [SQ_CANDIDATO ...]."
+    )
+    raise SystemExit("\n".join(linhas))
+
+
+def _locais_do_ano(
+    args: argparse.Namespace, ano: int, tse_para_ibge: dict[str, str], resultado: Resultado
+) -> Locais | None:
+    if not args.places_dir:
+        return None
+    arquivo_locais = args.places_dir / f"eleitorado_local_votacao_{ano}.zip"
+    if not arquivo_locais.is_file():
+        resultado.anos_sem_locais.append(ano)
+        return None
+    locais = carregar_locais(arquivo_locais, tse_para_ibge)
+    print(f"  cadastro de locais: {len(locais):,} seções mapeadas")
+    return locais
+
+
+def _avisar_identificacao(diagnostico: dict[str, Any]) -> list[str]:
+    estrategias = sorted(diagnostico["estrategias"])
+    if estrategias and estrategias != ["SQ_CANDIDATO"]:
+        print(f"  identificação da candidatura: {', '.join(estrategias)}")
+    if diagnostico["colunasSemIdentificacao"]:
+        print(
+            "  ALERTA: sem SQ_CANDIDATO nem número de urna em "
+            f"{', '.join(diagnostico['colunasSemIdentificacao'])} — "
+            "esses arquivos ficaram de fora."
+        )
+    return estrategias
+
+
+def _consolidar_ano(
+    pleitos: dict[str, dict[str, Any]],
+    candidaturas: list[dict[str, Any]],
+    referencias: tuple[dict[str, str], Locais | None],
+    resultado: Resultado,
+) -> int:
+    nomes, locais = referencias
+    pleitos_do_ano = 0
+    for pleito in pleitos.values():
+        alvo = next(
+            (
+                c
+                for c in candidaturas
+                if c["officeCode"] == pleito["officeCode"]
+            ),
+            None,
+        )
+        if alvo is None:
+            continue
+        consolidado = consolidar(pleito, alvo, nomes, locais)
+        if consolidado is None:
+            continue
+        resultado.todos.append(consolidado)
+        pleitos_do_ano += 1
+        print(
+            f"  {consolidado['id']} {consolidado['officeName']} "
+            f"turno {consolidado['round']}: {consolidado['votosNoEstado']:,} votos "
+            f"· {consolidado['municipiosComVoto']} municípios "
+            f"· {consolidado['posicaoNoEstado']}º no estado "
+            f"· top5 = {consolidado['concentracaoPercentual']['top5']}%"
+            + (
+                f" · {len(consolidado['locais'] or {})} locais"
+                if consolidado["temRecorteSubmunicipal"]
+                else ""
+            )
+        )
+    return pleitos_do_ano
+
+
+def _avisar_ano_vazio(
+    ano: int,
+    secoes: Path,
+    candidaturas: list[dict[str, Any]],
+    leitura: tuple[dict[str, Any], list[str]],
+) -> str:
+    diagnostico, estrategias = leitura
+    cargos = ", ".join(sorted({c["officeName"] for c in candidaturas}))
+    print(
+        f"  ALERTA: nenhum voto casou em {ano}. "
+        f"{diagnostico['linhasLidas']:,} linhas lidas, "
+        f"{diagnostico['linhasNominais']:,} nominais de {UF}. "
+        f"Chave usada: {', '.join(estrategias) or 'nenhuma'}."
+    )
+    for candidatura in candidaturas:
+        print(
+            f"    procurado: SQ={candidatura['sqCandidato']} · "
+            f"UE={candidatura['sgUe']} · nº {candidatura['numero']} · "
+            f"cargo {candidatura['officeCode']}"
+        )
+    return (
+        f"{ano} (candidatura de {cargos} localizada no cadastro, mas "
+        f"nenhum voto casou com ela em {secoes.name})"
     )
 
-    slug = args.slug or normalizar(args.nome).lower().replace(" ", "-")
-    todos: list[dict[str, Any]] = []
-    anos_sem_dado: list[str] = []
-    anos_sem_locais: list[int] = []
 
-    for ano in sorted(set(args.anos)):
-        cadastro = args.candidates_dir / f"consulta_cand_{ano}.zip"
-        secoes = args.sections_dir / f"votacao_secao_{ano}_{UF}.zip"
-        if not cadastro.is_file():
-            anos_sem_dado.append(f"{ano} (falta {cadastro.name})")
-            continue
-        if not secoes.is_file():
-            anos_sem_dado.append(f"{ano} (falta {secoes.name})")
-            continue
+def _processar_ano(
+    args: argparse.Namespace,
+    ano: int,
+    municipios: tuple[dict[str, str], dict[str, str]],
+    resultado: Resultado,
+) -> None:
+    tse_para_ibge, nomes = municipios
+    cadastro = args.candidates_dir / f"consulta_cand_{ano}.zip"
+    secoes = args.sections_dir / f"votacao_secao_{ano}_{UF}.zip"
+    if not cadastro.is_file():
+        resultado.anos_sem_dado.append(f"{ano} (falta {cadastro.name})")
+        return
+    if not secoes.is_file():
+        resultado.anos_sem_dado.append(f"{ano} (falta {secoes.name})")
+        return
 
-        candidaturas = localizar_candidaturas(cadastro, ano, args.nome)
-        if args.sq:
-            candidaturas = [c for c in candidaturas if c["sqCandidato"] in set(args.sq)]
-        elif args.partido:
-            alvo_partido = args.partido.strip().upper()
-            candidaturas = [c for c in candidaturas if c["partido"] == alvo_partido]
-        if not candidaturas:
-            anos_sem_dado.append(f"{ano} (sem candidatura registrada para o nome)")
-            continue
+    candidaturas = _candidaturas_do_ano(args, ano, cadastro)
+    if not candidaturas:
+        resultado.anos_sem_dado.append(f"{ano} (sem candidatura registrada para o nome)")
+        return
+    _exigir_desempate(args, ano, candidaturas)
 
-        # Homônimos disputando o MESMO cargo no MESMO ano são pessoas diferentes.
-        # Somá-los produziria um total inflado com cara de verdade — então o
-        # script para e exige desempate, em vez de escolher por conta própria.
-        por_cargo: dict[int, list[dict[str, Any]]] = defaultdict(list)
-        for candidatura in candidaturas:
-            por_cargo[candidatura["officeCode"]].append(candidatura)
-        ambiguos = {
-            cargo: lista for cargo, lista in por_cargo.items() if len(lista) > 1
-        }
-        if ambiguos:
-            linhas = [
-                f"Mais de uma candidatura com o nome {args.nome!r} em {ano}:"
-            ]
-            for cargo, lista in sorted(ambiguos.items()):
-                for candidatura in lista:
-                    linhas.append(
-                        f"  {OFFICES.get(cargo, cargo)}: SQ={candidatura['sqCandidato']} "
-                        f"· {candidatura['partido']} {candidatura['numero']} "
-                        f"· urna {candidatura['nomeUrna']!r}"
-                    )
-            linhas.append(
-                "São pessoas diferentes. Desempate com --partido SIGLA ou "
-                "--sq SQ_CANDIDATO [SQ_CANDIDATO ...]."
-            )
-            raise SystemExit("\n".join(linhas))
-
-        print(f"\n=== {ano} ===")
-        for candidatura in candidaturas:
-            print(
-                f"  candidatura: {candidatura['nomeCompleto']} "
-                f"({candidatura['nomeUrna']}, {candidatura['partido']} "
-                f"{candidatura['numero']}) · {candidatura['officeName']} "
-                f"· {candidatura['resultado'] or 'situação não informada'}"
-            )
-
-        locais = None
-        if args.places_dir:
-            arquivo_locais = args.places_dir / f"eleitorado_local_votacao_{ano}.zip"
-            if arquivo_locais.is_file():
-                locais = carregar_locais(arquivo_locais, tse_para_ibge)
-                print(f"  cadastro de locais: {len(locais):,} seções mapeadas")
-            else:
-                anos_sem_locais.append(ano)
-
-        alvos_por_sq = {c["sqCandidato"]: c for c in candidaturas}
-        pleitos, diagnostico = apurar(
-            secoes, ano, alvos_por_sq, tse_para_ibge, locais
-        )
-        estrategias = sorted(diagnostico["estrategias"])
-        if estrategias and estrategias != ["SQ_CANDIDATO"]:
-            print(f"  identificação da candidatura: {', '.join(estrategias)}")
-        if diagnostico["colunasSemIdentificacao"]:
-            print(
-                "  ALERTA: sem SQ_CANDIDATO nem número de urna em "
-                f"{', '.join(diagnostico['colunasSemIdentificacao'])} — "
-                "esses arquivos ficaram de fora."
-            )
-
-        pleitos_do_ano = 0
-        for pleito in pleitos.values():
-            alvo = next(
-                (
-                    c
-                    for c in candidaturas
-                    if c["officeCode"] == pleito["officeCode"]
-                ),
-                None,
-            )
-            if alvo is None:
-                continue
-            consolidado = consolidar(pleito, alvo, nomes, locais)
-            if consolidado is None:
-                continue
-            todos.append(consolidado)
-            pleitos_do_ano += 1
-            print(
-                f"  {consolidado['id']} {consolidado['officeName']} "
-                f"turno {consolidado['round']}: {consolidado['votosNoEstado']:,} votos "
-                f"· {consolidado['municipiosComVoto']} municípios "
-                f"· {consolidado['posicaoNoEstado']}º no estado "
-                f"· top5 = {consolidado['concentracaoPercentual']['top5']}%"
-                + (
-                    f" · {len(consolidado['locais'] or {})} locais"
-                    if consolidado["temRecorteSubmunicipal"]
-                    else ""
-                )
-            )
-
-        # Ano com candidatura registrada e nenhum voto casado é sintoma, não
-        # resultado. Antes isto sumia do resumo sem uma linha sequer — foi
-        # exatamente o que aconteceu com 2014 na primeira geração de Goiás.
-        if pleitos_do_ano == 0:
-            cargos = ", ".join(sorted({c["officeName"] for c in candidaturas}))
-            anos_sem_dado.append(
-                f"{ano} (candidatura de {cargos} localizada no cadastro, mas "
-                f"nenhum voto casou com ela em {secoes.name})"
-            )
-            print(
-                f"  ALERTA: nenhum voto casou em {ano}. "
-                f"{diagnostico['linhasLidas']:,} linhas lidas, "
-                f"{diagnostico['linhasNominais']:,} nominais de {UF}. "
-                f"Chave usada: {', '.join(estrategias) or 'nenhuma'}."
-            )
-            for candidatura in candidaturas:
-                print(
-                    f"    procurado: SQ={candidatura['sqCandidato']} · "
-                    f"UE={candidatura['sgUe']} · nº {candidatura['numero']} · "
-                    f"cargo {candidatura['officeCode']}"
-                )
-
-    if not todos:
-        raise SystemExit(
-            "Nenhuma votação encontrada. Confira o --nome exatamente como o TSE "
-            "registra e se os pacotes dos anos pedidos estão nas pastas informadas."
+    print(f"\n=== {ano} ===")
+    for candidatura in candidaturas:
+        print(
+            f"  candidatura: {candidatura['nomeCompleto']} "
+            f"({candidatura['nomeUrna']}, {candidatura['partido']} "
+            f"{candidatura['numero']}) · {candidatura['officeName']} "
+            f"· {candidatura['resultado'] or 'situação não informada'}"
         )
 
-    todos.sort(key=lambda p: (-p["electionYear"], p["officeCode"], p["round"]))
-    payload = {
+    locais = _locais_do_ano(args, ano, tse_para_ibge, resultado)
+    alvos_por_sq = {c["sqCandidato"]: c for c in candidaturas}
+    pleitos, diagnostico = apurar(
+        secoes, ano, alvos_por_sq, tse_para_ibge, locais
+    )
+    estrategias = _avisar_identificacao(diagnostico)
+    if _consolidar_ano(pleitos, candidaturas, (nomes, locais), resultado) == 0:
+        aviso = _avisar_ano_vazio(ano, secoes, candidaturas, (diagnostico, estrategias))
+        resultado.anos_sem_dado.append(aviso)
+
+
+def _montar_payload(args: argparse.Namespace, slug: str, resultado: Resultado) -> dict[str, Any]:
+    todos = resultado.todos
+    return {
         "metadata": {
             "schemaVersion": SCHEMA_VERSION,
             "state": UF,
@@ -796,8 +821,8 @@ def main() -> None:
             "pleitos": len(todos),
             "anos": sorted({p["electionYear"] for p in todos}),
             "cargos": sorted({p["officeName"] for p in todos}),
-            "anosSemDado": anos_sem_dado,
-            "anosSemCadastroDeLocais": anos_sem_locais,
+            "anosSemDado": resultado.anos_sem_dado,
+            "anosSemCadastroDeLocais": resultado.anos_sem_locais,
             "source": "Tribunal Superior Eleitoral — Dados Abertos",
             "sourceUrl": SECTIONS_URL,
             "candidatesUrl": CANDIDATES_URL,
@@ -806,23 +831,45 @@ def main() -> None:
         "contests": todos,
     }
 
+
+def _resumo_final(payload: dict[str, Any], resultado: Resultado) -> None:
+    print(f"\nResumo: {len(resultado.todos)} pleitos, anos {payload['metadata']['anos']}.")
+    if resultado.anos_sem_dado:
+        print("ALERTA: anos sem dado processado:")
+        for aviso in resultado.anos_sem_dado:
+            print(f"  - {aviso}")
+    if resultado.anos_sem_locais:
+        print(
+            f"ALERTA: sem cadastro de locais em {resultado.anos_sem_locais} — esses anos saem "
+            "só com recorte municipal, sem bairro."
+        )
+
+
+def main() -> None:
+    args = parse_args()
+    municipios = carregar_municipios(
+        args.electorate_file.resolve(), args.expected_municipalities
+    )
+    slug = args.slug or normalizar(args.nome).lower().replace(" ", "-")
+    resultado = Resultado()
+    for ano in sorted(set(args.anos)):
+        _processar_ano(args, ano, municipios, resultado)
+
+    if not resultado.todos:
+        raise SystemExit(
+            "Nenhuma votação encontrada. Confira o --nome exatamente como o TSE "
+            "registra e se os pacotes dos anos pedidos estão nas pastas informadas."
+        )
+
+    resultado.todos.sort(key=lambda p: (-p["electionYear"], p["officeCode"], p["round"]))
+    payload = _montar_payload(args, slug, resultado)
     destino = args.output_dir.resolve() / f"{slug}.json"
     if args.dry_run:
         print(f"\n--dry-run: nada gravado (seria {destino}).")
     else:
         escrever(payload, destino)
         print(f"\nJSON gerado: {destino}")
-
-    print(f"\nResumo: {len(todos)} pleitos, anos {payload['metadata']['anos']}.")
-    if anos_sem_dado:
-        print("ALERTA: anos sem dado processado:")
-        for aviso in anos_sem_dado:
-            print(f"  - {aviso}")
-    if anos_sem_locais:
-        print(
-            f"ALERTA: sem cadastro de locais em {anos_sem_locais} — esses anos saem "
-            "só com recorte municipal, sem bairro."
-        )
+    _resumo_final(payload, resultado)
 
 
 if __name__ == "__main__":

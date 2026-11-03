@@ -1,20 +1,20 @@
+/**
+ * Guarda de procedência dos snapshots (conferirProcedencia): só passa o estado
+ * desta instalação, sem distinguir caixa; outro estado é recusado com o nome do
+ * arquivo na mensagem; placeholder pendente e metadata sem estado passam.
+ *
+ * - OUTRO_ESTADO é derivado, nunca escrito à mão: fixar uma sigla criaria o
+ *   resíduo que a guarda caça, e no dia em que a instalação fosse aquele estado o
+ *   teste ficaria verde por engano.
+ * - Os testes montam metadados na mão e não são pulados quando src/data ainda é
+ *   placeholder: a guarda precisa valer desde o primeiro dia da instalação.
+ */
 import assert from "node:assert/strict";
 import test from "node:test";
 import { ESTADO } from "../../src/config/estado.ts";
 import { conferirProcedencia } from "../../src/utils/snapshotGuard.ts";
 
-/**
- * Uma UF que NUNCA é a desta instalação — derivada, não escrita à mão. Fixar
- * uma sigla aqui criaria o resíduo que a guarda existe para caçar, e no dia em
- * que a instalação fosse aquele estado o teste ficaria verde por engano.
- */
 const OUTRO_ESTADO = ESTADO.uf.toUpperCase() === "RO" ? "AC" : "RO";
-
-/**
- * Estes testes não dependem de dado gerado: eles montam metadados na mão. Por
- * isso não são pulados junto com o resto quando `src/data/` ainda é
- * placeholder — a guarda precisa valer desde o primeiro dia da instalação.
- */
 
 test("snapshot do estado desta instalação passa", () => {
   assert.doesNotThrow(() =>

@@ -1,3 +1,4 @@
+/** Tipos do usuário autenticado como a API os devolve (campos em snake_case). */
 export type UserRole = "admin" | "coordinator" | "analyst" | "field";
 
 export type AuthenticatedUser = {

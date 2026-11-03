@@ -1,3 +1,11 @@
+"""Warehouse Transferegov: gate de aprovação, consultas, erros e busca.
+
+Pelo menos um teste entra por HTTP (Settings -> get_warehouse -> rota), não construindo o
+TransferegovWarehouse direto. A base territorial viaja no resumo: é o rótulo da interface.
+500: mensagem genérica e id da requisição, traceback completo no log com o mesmo id.
+503: o detalhe só sai em desenvolvimento e nunca na vitrine pública; vai sempre ao log.
+"""
+
 from __future__ import annotations
 
 import json
@@ -115,7 +123,6 @@ def test_reads_summary_and_metadata(warehouse_path: Path) -> None:
     resumo = warehouse.resumo()
     assert resumo["municipios"] == 2
     assert resumo["propostas"] == 15
-    # A base territorial viaja no resumo: é o rótulo que a interface deve usar.
     assert resumo["base_territorial"] == "proponente"
     metadados = warehouse.metadados()
     assert metadados[0]["base_territorial"] == "proponente"
@@ -155,24 +162,17 @@ def test_filters_proposals_and_joins_convention_territory(warehouse_path: Path) 
 
 
 def test_rotas_http_leem_a_configuracao_do_settings(warehouse_path):
-    """Regressão do AttributeError que derrubava TODAS as rotas com 500.
-
-    O Settings não declarava `transferegov_duckdb_path`; o .env estava
-    correto e era ignorado, e `get_warehouse` explodia na resolução de
-    dependência — antes de qualquer _safe_call. Passou meses invisível
-    porque nenhum teste entrava por HTTP: todos construíam o
-    TransferegovWarehouse diretamente. Este entra pela porta da frente:
-    HTTP -> Settings -> get_warehouse -> rota.
-    """
     from fastapi.testclient import TestClient
 
     from app.config import Settings, get_settings
     from app.dependencies import get_auth_context
     from app.main import create_app
+    from app.public_demo import get_reader_context
 
 
     app = create_app()
     app.dependency_overrides[get_auth_context] = lambda: object()
+    app.dependency_overrides[get_reader_context] = lambda: object()
     app.dependency_overrides[get_settings] = lambda: Settings(
         transferegov_duckdb_path=warehouse_path,
         transferegov_require_approved=True,
@@ -186,3 +186,128 @@ def test_rotas_http_leem_a_configuracao_do_settings(warehouse_path):
     resposta = client.get("/api/v1/transferegov/resumo")
     assert resposta.status_code == 200, resposta.text
     assert resposta.json()["base_territorial"] == "proponente"
+
+
+def test_erro_inesperado_nao_vaza_detalhe_e_devolve_o_request_id(
+    warehouse_path, monkeypatch, caplog
+):
+    from fastapi.testclient import TestClient
+
+    from app.config import Settings, get_settings
+    from app.dependencies import get_auth_context
+    from app.main import create_app
+    from app.public_demo import get_reader_context
+    from app.transferegov import TransferegovWarehouse
+
+    segredo = "SELECT * FROM interno WHERE caminho='/srv/segredo/acquario.duckdb'"
+
+    def explodir(self):
+        raise RuntimeError(segredo)
+
+    monkeypatch.setattr(TransferegovWarehouse, "resumo", explodir)
+    app = create_app()
+    app.dependency_overrides[get_auth_context] = lambda: object()
+    app.dependency_overrides[get_reader_context] = lambda: object()
+    app.dependency_overrides[get_settings] = lambda: Settings(
+        transferegov_duckdb_path=warehouse_path,
+        transferegov_require_approved=True,
+    )
+
+    with caplog.at_level("ERROR"):
+        resposta = TestClient(app, raise_server_exceptions=False).get(
+            "/api/v1/transferegov/resumo"
+        )
+
+    assert resposta.status_code == 500
+    detalhe = resposta.json()["detail"]
+    request_id = resposta.headers["X-Request-ID"]
+    assert detalhe == (
+        f"Erro interno ao consultar o warehouse. Código da requisição: {request_id}."
+    )
+    assert "SELECT" not in detalhe and "RuntimeError" not in detalhe
+    registro = next(r for r in caplog.records if "Erro inesperado" in r.getMessage())
+    assert request_id in registro.getMessage()
+    assert registro.exc_info is not None
+    assert segredo in str(registro.exc_info[1])
+
+
+def _status_com(settings_kwargs, tmp_path):
+    from fastapi.testclient import TestClient
+
+    from app.config import Settings, get_settings
+    from app.dependencies import get_auth_context
+    from app.main import create_app
+    from app.public_demo import get_reader_context
+
+    app = create_app()
+    app.dependency_overrides[get_auth_context] = lambda: object()
+    app.dependency_overrides[get_reader_context] = lambda: object()
+    app.dependency_overrides[get_settings] = lambda: Settings(
+        transferegov_duckdb_path=tmp_path / "srv" / "acquario_go.duckdb",
+        **settings_kwargs,
+    )
+    return TestClient(app).get("/api/v1/transferegov/status")
+
+
+@pytest.mark.parametrize(
+    "ambiente",
+    [
+        {"app_env": "production"},
+        {"app_env": "test"},
+        {"app_env": "development", "public_demo": True, "auth_required": True},
+    ],
+    ids=["producao", "teste", "public-demo"],
+)
+def test_503_do_warehouse_nao_revela_caminho(ambiente, tmp_path, caplog):
+    with caplog.at_level("ERROR"):
+        resposta = _status_com(ambiente, tmp_path)
+    assert resposta.status_code == 503
+    detalhe = resposta.json()["detail"]
+    assert detalhe == "Warehouse Transferegov indisponível nesta instalação."
+    assert "/" not in detalhe and ".duckdb" not in detalhe
+    assert any(str(tmp_path) in registro.getMessage() for registro in caplog.records)
+
+
+def test_503_em_desenvolvimento_mantem_a_dica(tmp_path):
+    resposta = _status_com({"app_env": "development"}, tmp_path)
+    assert resposta.status_code == 503
+    detalhe = resposta.json()["detail"]
+    assert "TRANSFEREGOV_DUCKDB_PATH" in detalhe
+    assert ".duckdb" in detalhe
+
+
+def test_503_em_desenvolvimento_aponta_pasta_em_vez_de_arquivo(tmp_path):
+    from fastapi.testclient import TestClient
+
+    from app.config import Settings, get_settings
+    from app.dependencies import get_auth_context
+    from app.main import create_app
+    from app.public_demo import get_reader_context
+
+    app = create_app()
+    app.dependency_overrides[get_auth_context] = lambda: object()
+    app.dependency_overrides[get_reader_context] = lambda: object()
+    app.dependency_overrides[get_settings] = lambda: Settings(
+        app_env="development", transferegov_duckdb_path=tmp_path
+    )
+    detalhe = TestClient(app).get("/api/v1/transferegov/status").json()["detail"]
+    assert "aponta para uma pasta" in detalhe
+
+
+@pytest.mark.parametrize("termo", ["goiania", "GOIÂNIA", "goiânia"])
+def test_busca_do_warehouse_ignora_acento(termo, warehouse_path):
+    resultado = TransferegovWarehouse(warehouse_path).municipios(
+        q=termo, offset=0, limit=10, sort_by="municipio", order="asc"
+    )
+    assert [item["municipio_proponente"] for item in resultado["items"]] == ["Goiânia"]
+
+
+@pytest.mark.parametrize("termo", ["100%", "%", "_"])
+def test_busca_do_warehouse_trata_porcento_como_texto(termo, warehouse_path):
+    warehouse = TransferegovWarehouse(warehouse_path)
+    municipios = warehouse.municipios(q=termo, offset=0, limit=10, sort_by="municipio", order="asc")
+    assert municipios["total"] == 0
+    propostas = warehouse.propostas(
+        ibge_code=None, ano=None, situacao=None, q=termo, offset=0, limit=10
+    )
+    assert propostas["total"] == 0

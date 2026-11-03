@@ -1,10 +1,10 @@
-import { PlugZap, Share2, TriangleAlert } from "lucide-react";
-
 /**
  * Aba "Redes": espaço reservado para o módulo de redes sociais (engajamento por
- * lugar). Como a aba de anúncios, ainda sem props: não há fonte de dado
- * conectada, e nenhum número ou gráfico de exemplo é inventado aqui.
+ * lugar). Como a aba de anúncios, ainda sem props: não há fonte de dado conectada, e
+ * nenhum número ou gráfico de exemplo é inventado aqui.
  */
+import { PlugZap, Share2, TriangleAlert } from "lucide-react";
+
 export function SocialMediaPanel() {
   return (
     <div className="sidebar-view" role="tabpanel" id="sidebar-social-panel">

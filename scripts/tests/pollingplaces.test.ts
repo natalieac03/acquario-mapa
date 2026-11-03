@@ -1,3 +1,18 @@
+/**
+ * Protege o modelo da camada de locais de votação no índice ideológico (a medida padrão, já
+ * que nenhum teste escolhe sigla): aritmética do índice, agregação, bolhas, estado, leitura
+ * defensiva e exportações. As notas de PT e PL são as da onda de 2022 (a de 2024 a reusa).
+ * - Votos sem nota ficam fora do numerador E do denominador; local sem voto com nota fica sem
+ *   índice, sem faixa, fora do ranking e do CSV, e a bolha leva a cor de "sem dado".
+ * - Bairro, município e resumo são média ponderada (votos somados antes do índice), nunca média
+ *   de médias. Chave de bairro ignora acento, caixa e espaços; a grafia exibida é a mais
+ *   frequente, e no empate a do local com mais eleitores.
+ * - Local sem coordenada conta no bairro mas não vira bolha nem entra no centroide. Área da
+ *   bolha é proporcional ao eleitorado; o teto de bolhas corta só o desenho, nunca o índice.
+ * - Agregado municipal cobre todos os municípios mesmo com filtro (é o que o PNG desenha).
+ * - Arquivos ausentes ou placeholder pendente não quebram a camada; coordenada inválida vira
+ *   null, jamais 0 (0,0 fica no Golfo da Guiné). Testes pulam quando a base está pendente.
+ */
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import test from "node:test";
@@ -9,7 +24,7 @@ import type {
   PartySpectrumRegistry,
   SpectrumSourceContest,
 } from "../../src/types/spectrum.ts";
-import { buildPollingMapExport } from "../../src/utils/mapExport.ts";
+import { buildPollingMapExport } from "../../src/utils/mapExport/index.ts";
 import {
   buildPollingModel,
   createPollingCsv,
@@ -22,8 +37,9 @@ import {
   parsePollingPlacesDataset,
   parsePollingVotesDataset,
   sanitizePollingState,
-} from "../../src/utils/pollingPlaces.ts";
-import { buildPartySpectrumIndex } from "../../src/utils/spectrum.ts";
+} from "../../src/utils/pollingPlaces/index.ts";
+import { buildPartySpectrumIndex } from "../../src/utils/spectrum/index.ts";
+import { ESTADO } from "../../src/config/estado.ts";
 import { BASE_PENDENTE, INSTRUCAO_GERAR } from "./dadosPendentes.ts";
 
 function loadJson<T>(relative: string): T {
@@ -37,14 +53,9 @@ const registry = loadJson<PartySpectrumRegistry>(
 );
 const index = buildPartySpectrumIndex(registry);
 
-// Notas da onda de 2022 usadas à mão nos cálculos deste arquivo.
 const PT_SCORE = 2.68;
 const PL_SCORE = 8.8;
 
-// Vereador só para dar um pleito ao modelo: a métrica não vem do cargo. Como
-// nenhum teste deste arquivo escolhe sigla, a camada fica no índice ideológico,
-// que é o padrão. A onda de 2024 é a de 2022 no registro, então as notas usadas
-// à mão acima continuam valendo.
 const contest: SpectrumSourceContest = {
   id: "parties:2024-13-1",
   electionYear: 2024,
@@ -59,64 +70,59 @@ const contest: SpectrumSourceContest = {
 
 function place(overrides: Partial<PollingPlace> & { id: string }): PollingPlace {
   return {
-    ibgeCode: "4314902",
-    municipalityName: "Porto Alegre",
+    ibgeCode: "5208707",
+    municipalityName: "Goiânia",
     zone: 1,
     localCode: 1015,
     name: `Local ${overrides.id}`,
     address: "Rua Exemplo, 100",
-    neighborhood: "Centro Histórico",
-    neighborhoodKey: "centro historico",
-    cep: "90010",
-    latitude: -30.03,
-    longitude: -51.23,
+    neighborhood: "Setor Universitário",
+    neighborhoodKey: "setor universitario",
+    cep: "74605",
+    latitude: -16.68,
+    longitude: -49.25,
     sectionCount: 10,
     electorate: 1000,
     ...overrides,
   };
 }
 
-// Bairro com dois locais de tamanhos MUITO diferentes: é o caso em que média
-// de médias e média ponderada divergem.
 const bigPlace = place({
-  id: "88013-1-1015",
+  id: "93734-1-1015",
   name: "Escola Grande",
   electorate: 4000,
-  latitude: -30.03,
-  longitude: -51.23,
+  latitude: -16.68,
+  longitude: -49.25,
 });
-// Mesmo bairro escrito com acento e caixa diferentes, e SEM coordenada.
 const smallPlace = place({
-  id: "88013-1-1023",
+  id: "93734-1-1023",
   name: "Clube Pequeno",
-  neighborhood: "CENTRO HISTÓRICO",
-  neighborhoodKey: "  CENTRO  HISTÓRICO ",
+  neighborhood: "SETOR UNIVERSITÁRIO",
+  neighborhoodKey: "  SETOR  UNIVERSITÁRIO ",
   electorate: 400,
   latitude: null,
   longitude: null,
 });
-// Local sem nenhum voto em partido com nota.
 const unscoredPlace = place({
-  id: "88013-2-2001",
+  id: "93734-2-2001",
   name: "Ginásio Sem Nota",
-  neighborhood: "Cidade Baixa",
-  neighborhoodKey: "cidade baixa",
+  neighborhood: "Setor Bueno",
+  neighborhoodKey: "setor bueno",
   zone: 2,
   electorate: 900,
-  latitude: -30.04,
-  longitude: -51.22,
+  latitude: -16.69,
+  longitude: -49.24,
 });
-// Outro município, para o filtro e o agregado municipal.
 const otherPlace = place({
-  id: "87890-3-1001",
-  ibgeCode: "4305108",
-  municipalityName: "Caxias do Sul",
-  name: "Escola Caxias",
+  id: "92215-3-1001",
+  ibgeCode: "5201108",
+  municipalityName: "Anápolis",
+  name: "Escola Anápolis",
   neighborhood: "Centro",
   neighborhoodKey: "centro",
   electorate: 2000,
-  latitude: -29.16,
-  longitude: -51.17,
+  latitude: -16.33,
+  longitude: -48.95,
 });
 
 const places = [bigPlace, smallPlace, unscoredPlace, otherPlace];
@@ -145,7 +151,6 @@ function buildModel(overrides: Partial<PollingState> = {}) {
 test("índice do local de votação confere com a aritmética feita à mão", { skip: BASE_PENDENTE ? INSTRUCAO_GERAR : false }, () => {
   const model = buildModel();
   const big = model.units.find((unit) => unit.id === bigPlace.id)!;
-  // (900 × 2,68 + 100 × 8,80) / 1000 = 3,292
   assert.ok(Math.abs((big.index as number) - 3.292) < 1e-9);
   assert.equal(big.totalVotes, 1000);
   assert.equal(big.scoredVotes, 1000);
@@ -156,11 +161,9 @@ test("índice do local de votação confere com a aritmética feita à mão", { 
   assert.equal(big.leadingPartyCode, "PT");
 
   const small = model.units.find((unit) => unit.id === smallPlace.id)!;
-  // (10 × 2,68 + 90 × 8,80) / 100 = 8,188
   assert.ok(Math.abs((small.index as number) - 8.188) < 1e-9);
   assert.equal(small.leadingPartyCode, "PL");
 
-  // Votos sem nota ficam fora do numerador E do denominador do índice.
   const unscored = model.units.find((unit) => unit.id === unscoredPlace.id)!;
   assert.equal(unscored.index, null);
   assert.equal(unscored.totalVotes, 400);
@@ -172,14 +175,12 @@ test("índice do local de votação confere com a aritmética feita à mão", { 
 test("agregação por bairro é média ponderada, não média de médias", { skip: BASE_PENDENTE ? INSTRUCAO_GERAR : false }, () => {
   const model = buildModel({ viewMode: "neighborhoods" });
   const centro = model.units.find(
-    (unit) => unit.id === "4314902|centro historico",
+    (unit) => unit.id === "5208707|setor universitario",
   )!;
-  // Votos somados ANTES do índice: PT 910 e PL 190 em 1.100 votos.
   const weighted = (910 * PT_SCORE + 190 * PL_SCORE) / 1100;
   const meanOfMeans = (3.292 + 8.188) / 2;
   assert.ok(Math.abs((centro.index as number) - weighted) < 1e-9);
   assert.ok(Math.abs(weighted - 3.737_090_909_090_909) < 1e-9);
-  // A prova: a média das médias daria 5,74 — quase dois pontos acima.
   assert.ok(Math.abs(meanOfMeans - 5.74) < 1e-9);
   assert.ok(Math.abs((centro.index as number) - meanOfMeans) > 1.5);
   assert.equal(centro.totalVotes, 1100);
@@ -188,9 +189,8 @@ test("agregação por bairro é média ponderada, não média de médias", { ski
   assert.equal(centro.electorate, 4400);
   assert.equal(centro.sectionCount, 20);
 
-  // O mesmo princípio vale para o agregado municipal e para o resumo.
   const municipality = model.municipalityAggregates.find(
-    (item) => item.ibgeCode === "4314902",
+    (item) => item.ibgeCode === "5208707",
   )!;
   const municipalWeighted = (910 * PT_SCORE + 190 * PL_SCORE) / 1100;
   assert.ok(Math.abs((municipality.index as number) - municipalWeighted) < 1e-9);
@@ -207,12 +207,10 @@ test("local sem voto com nota fica sem índice e fora do ranking", { skip: BASE_
   assert.equal(model.missingIndexCount, 1);
   assert.ok(!model.filteredUnits.some((unit) => unit.id === unscoredPlace.id));
   assert.ok(model.filteredUnits.every((unit) => unit.index !== null));
-  // Sem índice não entra em nenhuma faixa: a soma das faixas ignora o local.
   assert.equal(
     model.bandCounts.reduce((total, count) => total + count, 0),
     model.units.length - 1,
   );
-  // A bolha existe (o local tem coordenada), mas com a cor de "sem dado".
   const bubble = model.bubbles.find((item) => item.id === unscoredPlace.id)!;
   assert.equal(bubble.value, null);
   assert.equal(bubble.focused, false);
@@ -235,47 +233,42 @@ test("local sem coordenada fica fora das bolhas e dentro do bairro", { skip: BAS
     state: buildState({ viewMode: "neighborhoods" }),
   });
   const centro = neighborhoods.units.find(
-    (unit) => unit.id === "4314902|centro historico",
+    (unit) => unit.id === "5208707|setor universitario",
   )!;
-  // O local sem coordenada conta no índice e no eleitorado do bairro…
   assert.equal(centro.placeCount, 2);
   assert.equal(centro.mappedPlaceCount, 1);
-  // …e o centroide usa apenas os locais geocodificados.
-  assert.equal(centro.latitude, -30.03);
-  assert.equal(centro.longitude, -51.23);
+  assert.equal(centro.latitude, -16.68);
+  assert.equal(centro.longitude, -49.25);
   const bubble = neighborhoods.bubbles.find((item) => item.id === centro.id)!;
   assert.equal(bubble.kind, "neighborhood");
   assert.equal(bubble.placeCount, 2);
 });
 
 test("chave de bairro casa com acento e caixa diferentes", { skip: BASE_PENDENTE ? INSTRUCAO_GERAR : false }, () => {
-  assert.equal(getPollingNeighborhoodKey(bigPlace), "centro historico");
-  assert.equal(getPollingNeighborhoodKey(smallPlace), "centro historico");
-  // Sem `neighborhoodKey` no arquivo, a chave sai do nome do bairro.
+  assert.equal(getPollingNeighborhoodKey(bigPlace), "setor universitario");
+  assert.equal(getPollingNeighborhoodKey(smallPlace), "setor universitario");
   assert.equal(
     getPollingNeighborhoodKey(
-      place({ id: "x", neighborhood: "CENTRO  Histórico", neighborhoodKey: "" }),
+      place({ id: "x", neighborhood: "SETOR  Universitário", neighborhoodKey: "" }),
     ),
-    "centro historico",
+    "setor universitario",
   );
   const model = buildModel({ viewMode: "neighborhoods" });
   const ids = model.units.map((unit) => unit.id).sort();
   assert.deepEqual(ids, [
-    "4305108|centro",
-    "4314902|centro historico",
-    "4314902|cidade baixa",
+    "5201108|centro",
+    "5208707|setor bueno",
+    "5208707|setor universitario",
   ]);
-  // Grafia de exibição: a mais frequente entre os locais do bairro; no
-  // empate, a grafia do local com mais eleitores (a Escola Grande).
   const centro = model.units.find(
-    (unit) => unit.id === "4314902|centro historico",
+    (unit) => unit.id === "5208707|setor universitario",
   )!;
-  assert.equal(centro.neighborhood, "Centro Histórico");
+  assert.equal(centro.neighborhood, "Setor Universitário");
 });
 
 test("filtro por município recorta unidades, bolhas e resumo", { skip: BASE_PENDENTE ? INSTRUCAO_GERAR : false }, () => {
-  const model = buildModel({ municipalityId: "4305108" });
-  assert.equal(model.municipalityName, "Caxias do Sul");
+  const model = buildModel({ municipalityId: "5201108" });
+  assert.equal(model.municipalityName, "Anápolis");
   assert.equal(model.units.length, 1);
   assert.equal(model.bubbles.length, 1);
   assert.equal(model.summary.placeCount, 1);
@@ -283,8 +276,6 @@ test("filtro por município recorta unidades, bolhas e resumo", { skip: BASE_PEN
   const expected = (200 * PT_SCORE + 800 * PL_SCORE) / 1000;
   assert.ok(Math.abs((model.summary.index as number) - expected) < 1e-9);
   assert.equal(model.summary.block, "right");
-  // O agregado municipal continua cobrindo todos os municípios (é o que o
-  // export em PNG desenha), mesmo com o recorte ativo.
   assert.equal(model.municipalityAggregates.length, 2);
   assert.equal(model.availableMunicipalities.length, 2);
 });
@@ -301,7 +292,6 @@ test("ranking ordena pelo índice e respeita as faixas em foco", { skip: BASE_PE
     ascending.filteredUnits.map((unit) => unit.id),
     [bigPlace.id, otherPlace.id, smallPlace.id],
   );
-  // Uma única faixa em foco deixa as demais fora da lista, nunca zeradas.
   const single = buildModel({ activeBands: [0] });
   assert.ok(single.filteredUnits.every((unit) => unit.band === 0));
   assert.equal(single.units.length, model.units.length);
@@ -311,10 +301,8 @@ test("área da bolha é proporcional ao eleitorado (raio pela raiz quadrada)", {
   const big = getPollingBubbleRadius(10_000, 10_000, 5, 34);
   const quarter = getPollingBubbleRadius(2_500, 10_000, 5, 34);
   assert.ok(Math.abs(big - 34) < 1e-9);
-  // Um quarto do eleitorado => metade do raio => um quarto da área.
   assert.ok(Math.abs(quarter - 17) < 1e-9);
   assert.ok(Math.abs(big ** 2 / quarter ** 2 - 4) < 1e-9);
-  // Piso de legibilidade e ausência de eleitorado não geram raio inválido.
   assert.equal(getPollingBubbleRadius(1, 10_000, 5, 34), 5);
   assert.equal(getPollingBubbleRadius(0, 10_000, 5, 34), 5);
   assert.equal(getPollingBubbleRadius(100, 0, 5, 34), 5);
@@ -330,11 +318,9 @@ test("teto de bolhas tira do desenho as menores, nunca do índice", { skip: BASE
     state: buildState(),
     maxBubbles: 1,
   });
-  // Três locais têm coordenada; só a maior por eleitorado é desenhada.
   assert.equal(model.bubbles.length, 1);
   assert.equal(model.bubbles[0].id, bigPlace.id);
   assert.equal(model.hiddenBubbleCount, 2);
-  // Ranking, resumo e faixas seguem sobre TODAS as unidades do recorte.
   assert.equal(model.units.length, 4);
   assert.equal(model.filteredUnits.length, 3);
   assert.equal(buildModel().hiddenBubbleCount, 0);
@@ -384,17 +370,16 @@ test("ausência dos arquivos não quebra a camada", { skip: BASE_PENDENTE ? INST
   assert.equal(parsePollingVotesDataset(null), null);
   assert.equal(parsePollingVotesDataset({ votes: [] }), null);
 
-  // Placeholder versionado no repositório: válido, vazio e marcado pendente.
-  const placeholder = parsePollingPlacesDataset(
-    loadJson("../../src/data/polling/places.json"),
-  );
+  const placeholder = parsePollingPlacesDataset({
+    metadata: { schemaVersion: 1, state: ESTADO.uf, placeCount: 0, status: "pendente" },
+    places: [],
+  });
   assert.ok(placeholder);
   assert.equal(placeholder.places.length, 0);
   assert.equal(placeholder.metadata.status, "pendente");
   assert.equal(isPollingPlacesDatasetPending(placeholder), true);
   assert.equal(isPollingPlacesDatasetPending(null), true);
 
-  // Sem locais e sem votos o modelo existe, zerado e sem índice — nunca joga.
   const empty = buildPollingModel({
     places: [],
     votes: null,
@@ -412,7 +397,6 @@ test("ausência dos arquivos não quebra a camada", { skip: BASE_PENDENTE ? INST
   assert.deepEqual(empty.bandCounts, [0, 0, 0, 0, 0]);
   assert.equal(createPollingCsv(empty).trim().split("\n").length, 1);
 
-  // Locais presentes e votos ausentes: todo local fica SEM índice, não zero.
   const withoutVotes = buildPollingModel({
     places,
     votes: null,
@@ -432,9 +416,9 @@ test("leitura defensiva descarta registros fora do contrato", { skip: BASE_PENDE
   const dataset = parsePollingPlacesDataset({
     metadata: { schemaVersion: 1, placeCount: 3, status: "ok" },
     places: [
-      { id: "1-1-1", ibgeCode: "4314902", latitude: -30, longitude: -51 },
-      { id: "sem-ibge", ibgeCode: "43" },
-      { ibgeCode: "4314902" },
+      { id: "1-1-1", ibgeCode: "5208707", latitude: -16, longitude: -49 },
+      { id: "sem-ibge", ibgeCode: "52" },
+      { ibgeCode: "5208707" },
       "lixo",
     ],
   });
@@ -443,14 +427,13 @@ test("leitura defensiva descarta registros fora do contrato", { skip: BASE_PENDE
   assert.equal(dataset.places[0].electorate, 0);
   assert.equal(dataset.places[0].neighborhood, "Bairro não informado");
 
-  // Coordenada inválida vira null, jamais 0 (0,0 fica no Golfo da Guiné).
   const broken = parsePollingPlacesDataset({
     metadata: { schemaVersion: 1, placeCount: 1 },
     places: [
       {
         id: "2-2-2",
-        ibgeCode: "4314902",
-        latitude: "-30,03",
+        ibgeCode: "5208707",
+        latitude: "-16,68",
         longitude: null,
       },
     ],
@@ -470,19 +453,17 @@ test("CSV traz uma linha por unidade em foco e índice vazio quando null", { ski
   const csv = createPollingCsv(buildModel());
   const lines = csv.trim().split("\n");
   assert.equal(lines.length, 4);
-  // trim() já removeu o BOM que createCsv escreve no início do arquivo.
   assert.ok(lines[0].startsWith('"pleito";"onda_survey";"codigo_ibge"'));
   assert.ok(lines[0].includes("indice_ideologico"));
   assert.ok(lines.some((line) => line.includes("Escola Grande")));
-  // O local sem índice não entra no CSV do recorte em foco.
   assert.ok(!csv.includes("Ginásio Sem Nota"));
   assert.equal(
     getPollingCsvFilename(buildModel()),
-    "locais-votacao-go-2024-13-1.csv",
+    `locais-votacao-${ESTADO.uf.toLowerCase()}-2024-13-1.csv`,
   );
   assert.equal(
-    getPollingCsvFilename(buildModel({ viewMode: "neighborhoods", municipalityId: "4314902" })),
-    "bairros-votacao-4314902-2024-13-1.csv",
+    getPollingCsvFilename(buildModel({ viewMode: "neighborhoods", municipalityId: "5208707" })),
+    "bairros-votacao-5208707-2024-13-1.csv",
   );
   const neighborhoodCsv = createPollingCsv(
     buildModel({ viewMode: "neighborhoods" }),
@@ -493,10 +474,10 @@ test("CSV traz uma linha por unidade em foco e índice vazio quando null", { ski
 test("export em PNG pinta o município pelo agregado dos seus locais", { skip: BASE_PENDENTE ? INSTRUCAO_GERAR : false }, () => {
   const model = buildModel();
   const data = buildPollingMapExport(model);
-  const portoAlegre = data.styleById.get("4314902")!;
+  const capital = data.styleById.get("5208707")!;
   const weighted = (910 * PT_SCORE + 190 * PL_SCORE) / 1100;
-  assert.equal(portoAlegre.name, "Porto Alegre");
-  assert.ok(portoAlegre.valueLabel.startsWith("3,7"));
+  assert.equal(capital.name, "Goiânia");
+  assert.ok(capital.valueLabel.startsWith("3,7"));
   assert.ok(Math.abs(weighted - 3.737_090_909_090_909) < 1e-9);
   assert.ok(data.subtitle.includes("agregado por município"));
   assert.equal(data.legend.length, 5);

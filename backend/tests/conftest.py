@@ -1,3 +1,11 @@
+"""Fixtures comuns: banco de teste, cliente HTTP e usuário admin.
+
+Nenhum teste fala com o OpenRouter de verdade: OPENROUTER_API_KEY é zerada antes de importar
+o app, para uma chave do shell não ligar o agente nem gastar crédito; quem precisa do agente
+usa chave falsa e troca o transporte (test_agent.ligar_agente). O estado em memória do
+agente (limites, cache do contrato) é limpo entre testes para não vazar de um para outro.
+"""
+
 from __future__ import annotations
 
 import os
@@ -7,12 +15,14 @@ os.environ["DATABASE_URL"] = "sqlite:///./acqr_test.db"
 os.environ["SESSION_SECRET"] = "test-session-secret-with-at-least-32-characters"
 os.environ["COOKIE_SECURE"] = "false"
 os.environ["ALLOWED_HOSTS"] = "testserver,localhost,127.0.0.1"
+os.environ["OPENROUTER_API_KEY"] = ""
 # O app vem sem login; os testes de autenticação precisam dele ligado.
 os.environ["AUTH_REQUIRED"] = "true"
 
 import pytest
 from fastapi.testclient import TestClient
 
+from app.api.routes import agent
 from app.database import Base, SessionLocal, engine
 from app.main import app
 from app.models import User
@@ -27,6 +37,9 @@ def reset_database():
     Base.metadata.drop_all(engine)
     Base.metadata.create_all(engine)
     login_throttle._attempts.clear()
+    agent.agent_throttle.clear()
+    agent.agent_daily_cap.clear()
+    agent.limpar_cache_de_ferramentas()
     yield
     Base.metadata.drop_all(engine)
 

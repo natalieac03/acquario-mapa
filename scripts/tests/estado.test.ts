@@ -1,48 +1,40 @@
+/**
+ * Estado fixo no código e paridade da configuração de estado.
+ *
+ * - Varre src/ atrás da sigla ou do nome do estado configurado soltos entre aspas
+ *   (ESTADO.uf em qualquer caixa, ESTADO.nome); só entre aspas, para palavras como
+ *   "errors" não darem falso positivo. Comentários são
+ *   tirados antes (texto explicativo pode citar o problema). Exceção é dado com motivo
+ *   (PERMITIDOS). Falhou? Não relaxe a regra: use STATE_UF de src/utils/state.ts.
+ * - Nenhum desses resquícios quebra build, tipo ou lint: falham em silêncio.
+ * - O nome normalizado (o que a busca compara) é o rótulo sem acento e minúsculo.
+ * - O arquivo de locais carregado é montado de STATE_UF: trocar a constante sem
+ *   regerar os dados é apontado aqui; sem pasta de dados ou sem ETL, nada a conferir.
+ * - src/config/estado.ts, scripts/estado.py e backend/app/estado.py (gerados pelo
+ *   aplicador do conf) dizem a mesma coisa, e a capital pertence ao estado.
+ */
 import assert from "node:assert/strict";
 import { readdirSync, readFileSync, statSync } from "node:fs";
 import { join } from "node:path";
 import test from "node:test";
+import { ESTADO } from "../../src/config/estado.ts";
+import { casa, semMotivo, type Excecao } from "./excecoes.ts";
 import {
   STATE_LABEL,
   STATE_NAME_NORMALIZED,
   STATE_UF,
   STATE_UF_UPPER,
 } from "../../src/utils/state.ts";
-import { ESTADO } from "../../src/config/estado.ts";
-
-/**
- * Guarda contra o resquício que já apareceu CINCO vezes neste projeto.
- *
- * A plataforma nasceu para o Rio Grande do Sul e foi apontada para Goiás. Cada
- * "rs" que sobrou falhou em silêncio, e cada um custou uma rodada inteira de
- * depuração com a usuária:
- *
- *   1. `candidate_members` lia `consulta_cand_AAAA_rs.csv` — carregava o
- *      cadastro do estado errado sem dar erro;
- *   2. `STATE_IBGE_CODE = "43"` comparava a soma municipal de Goiás com o
- *      total do Rio Grande do Sul;
- *   3. o histórico exigia 2º turno de governador, que houve no RS e não em
- *      Goiás;
- *   4. `loadPollingPlaces("rs")` procurava `places-rs.json`: a camada de
- *      locais dizia "não gerado" com 2.566 locais prontos no disco;
- *   5. a busca por endereço só aceitava "rs"/"rio grande do sul" e descartava
- *      endereço de Goiás.
- *
- * Nenhum deles quebrava o build, o tipo ou o lint — por isso este teste existe
- * e varre o código-fonte procurando a sigla solta. Se ele falhar, não relaxe a
- * regra: troque o valor por `STATE_UF` de `src/utils/state.ts`.
- */
 
 const RAIZ = new URL("../../src", import.meta.url).pathname;
 
-/** Onde é legítimo o texto "rs" aparecer, e por quê. */
-const PERMITIDOS = new Set([
-  // O próprio arquivo que documenta o problema.
-  "utils/state.ts",
-  // A ÚNICA fonte legítima da sigla: gerado do campanha.conf. Todo o resto do
-  // código lê daqui — é exatamente essa centralização que o teste protege.
-  "config/estado.ts",
-]);
+const PERMITIDOS: readonly Excecao[] = [
+  { arquivo: "config/estado.ts", motivo: "É a fonte: gerado do campanha.conf com a sigla e o nome do estado." },
+];
+
+test("toda exceção da varredura de siglas tem motivo", () => {
+  assert.deepEqual(semMotivo({ PERMITIDOS }), []);
+});
 
 function arquivosFonte(pasta: string, prefixo = ""): string[] {
   const encontrados: string[] = [];
@@ -58,37 +50,20 @@ function arquivosFonte(pasta: string, prefixo = ""): string[] {
   return encontrados;
 }
 
-/** Tira comentários: o texto explicativo pode (e deve) citar o problema. */
 function semComentarios(codigo: string): string {
   return codigo
     .replace(/\/\*[\s\S]*?\*\//g, "")
     .replace(/(^|[^:])\/\/.*$/gm, "$1");
 }
 
-/**
- * As 26 UFs + DF. O varredor procura QUALQUER sigla presa no código, não a de
- * um estado específico: a versão anterior deste teste proibia só "rs" porque
- * nasceu quando a plataforma foi apontada do Rio Grande do Sul para Goiás —
- * e, apontada de volta, ela passava a acusar o valor CERTO e a ignorar o
- * errado. Um guarda que só protege numa direção é pior que nenhum, porque dá
- * sensação de cobertura.
- */
-const UFS = [
-  "ac", "al", "ap", "am", "ba", "ce", "df", "es", "go", "ma", "mt", "ms",
-  "mg", "pa", "pb", "pr", "pe", "pi", "rj", "rn", "rs", "ro", "rr", "sc",
-  "sp", "se", "to",
-];
-
 test("nenhuma sigla de estado solta no código-fonte", () => {
   const suspeitos: string[] = [];
-  // Só sigla entre aspas: `_rs.csv` em texto de comentário já foi filtrado, e
-  // palavras que contêm a sigla (como "errors") não dão falso positivo.
-  const padrao = new RegExp(
-    `["'\`](${UFS.join("|")}|${UFS.map((uf) => uf.toUpperCase()).join("|")})["'\`]`,
-  );
+  const escapar = (texto: string) => texto.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+  const nomes = [ESTADO.uf, ESTADO.uf.toLowerCase(), ESTADO.nome, ESTADO.nome.toLowerCase()];
+  const padrao = new RegExp(`["'\`](${nomes.map(escapar).join("|")})["'\`]`);
 
   for (const relativo of arquivosFonte(RAIZ)) {
-    if (PERMITIDOS.has(relativo)) continue;
+    if (casa(PERMITIDOS, relativo)) continue;
     const codigo = semComentarios(
       readFileSync(join(RAIZ, relativo), "utf8"),
     );
@@ -107,13 +82,9 @@ test("nenhuma sigla de estado solta no código-fonte", () => {
 });
 
 test("as constantes de estado são coerentes entre si", () => {
-  // Derivado do campanha.conf via estado.ts — nunca de um literal. Com o
-  // literal, este teste falhava na primeira instalação de outro estado e
-  // dizia que o valor CORRETO estava errado.
   assert.equal(STATE_UF, ESTADO.uf.toLowerCase());
   assert.equal(STATE_UF_UPPER, STATE_UF.toUpperCase());
   assert.equal(STATE_LABEL, ESTADO.nome);
-  // O nome normalizado é o que a busca compara: sem acento e minúsculo.
   assert.equal(
     STATE_NAME_NORMALIZED,
     STATE_LABEL.normalize("NFD")
@@ -123,9 +94,6 @@ test("as constantes de estado são coerentes entre si", () => {
 });
 
 test("o arquivo de locais que o app carrega é o do estado configurado", () => {
-  // O nome do arquivo é montado a partir de STATE_UF; se alguém trocar a
-  // constante sem regerar os dados, este teste aponta a inconsistência antes
-  // de a camada dizer "ainda não gerado" com o arquivo certo do lado.
   const esperado = `places-${STATE_UF}.json`;
   const pasta = new URL("../../src/data/polling", import.meta.url).pathname;
   let existentes: string[] = [];
@@ -134,11 +102,59 @@ test("o arquivo de locais que o app carrega é o do estado configurado", () => {
       nome.startsWith("places-"),
     );
   } catch {
-    return; // sem a pasta de dados não há o que conferir
+    return;
   }
-  if (existentes.length === 0) return; // ETL ainda não rodou
+  if (existentes.length === 0) return;
   assert.ok(
     existentes.includes(esperado),
     `O app vai procurar ${esperado}, mas em src/data/polling existe: ${existentes.join(", ")}`,
   );
+});
+
+type EstadoPython = {
+  uf: string;
+  codigoIbge: string;
+  municipios: number;
+  capitalNome: string;
+  capitalIbge: string;
+  cepFaixas: Array<[number, number]>;
+};
+
+function lerEstadoPython(relativo: string): EstadoPython {
+  const texto = readFileSync(new URL(`../../${relativo}`, import.meta.url), "utf8");
+  const valor = (nome: string) => {
+    const achado = texto.match(new RegExp(`^${nome}: Final\\[[^\\]]+\\] = (.+)$`, "m"));
+    assert.ok(achado, `${relativo}: ${nome} ausente`);
+    return achado[1].trim();
+  };
+  const literal = (nome: string) => JSON.parse(valor(nome)) as string;
+  const bloco = texto.match(/^CEP_FAIXAS: [^=]+= \(\n([\s\S]*?)\n\)/m);
+  assert.ok(bloco, `${relativo}: CEP_FAIXAS ausente`);
+  const cepFaixas = [...bloco[1].matchAll(/\(([\d_]+), ([\d_]+)\)/g)].map(
+    ([, inicio, fim]) => [Number(inicio.replaceAll("_", "")), Number(fim.replaceAll("_", ""))] as [number, number],
+  );
+  return {
+    uf: literal("UF"),
+    codigoIbge: literal("CODIGO_IBGE"),
+    municipios: Number(valor("MUNICIPIOS")),
+    capitalNome: literal("CAPITAL_NOME"),
+    capitalIbge: literal("CAPITAL_IBGE"),
+    cepFaixas,
+  };
+}
+
+test("estado.ts, scripts/estado.py e backend/app/estado.py dizem a mesma coisa", async () => {
+  const { ESTADO } = await import("../../src/config/estado.ts");
+  const esperado: EstadoPython = {
+    uf: ESTADO.uf,
+    codigoIbge: ESTADO.codigoIbge,
+    municipios: ESTADO.municipios,
+    capitalNome: ESTADO.capital.nome,
+    capitalIbge: ESTADO.capital.codigoIbge,
+    cepFaixas: ESTADO.cepFaixas.map(([inicio, fim]) => [inicio, fim] as [number, number]),
+  };
+  for (const arquivo of ["scripts/estado.py", "backend/app/estado.py"]) {
+    assert.deepEqual(lerEstadoPython(arquivo), esperado, arquivo);
+  }
+  assert.ok(esperado.capitalIbge.startsWith(esperado.codigoIbge));
 });

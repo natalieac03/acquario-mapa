@@ -1,3 +1,5 @@
+"""Leitura paginada do log de auditoria (só admin)."""
+
 from __future__ import annotations
 
 from typing import Annotated

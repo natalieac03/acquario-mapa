@@ -1,3 +1,9 @@
+"""Modelos SQLAlchemy: usuários, sessões, municípios, indicadores, eleições, cadastros.
+
+Municipality.name_search é o nome sem acento e em caixa única, para a busca ("goiania" acha
+Goiânia); é derivado de `name` pelo @validates e nunca gravado à parte.
+"""
+
 from __future__ import annotations
 
 from datetime import UTC, date, datetime
@@ -16,8 +22,10 @@ from sqlalchemy import (
     Text,
     UniqueConstraint,
 )
-from sqlalchemy.orm import Mapped, mapped_column, relationship
+from sqlalchemy.orm import Mapped, mapped_column, relationship, validates
 
+from . import estado
+from .busca import normalizar_busca
 from .database import Base
 
 USER_ROLES = ("admin", "coordinator", "analyst", "field")
@@ -77,13 +85,19 @@ class Municipality(Base):
     ibge_code: Mapped[str] = mapped_column(String(7), primary_key=True)
     tse_code: Mapped[str | None] = mapped_column(String(8), unique=True)
     name: Mapped[str] = mapped_column(String(160), index=True)
-    uf: Mapped[str] = mapped_column(String(2), default="GO")
+    name_search: Mapped[str | None] = mapped_column(String(160), index=True)
+    uf: Mapped[str] = mapped_column(String(2), default=estado.UF)
     electorate_2026: Mapped[int] = mapped_column(Integer, default=0)
     state_rank: Mapped[int | None] = mapped_column(Integer)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
     updated_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), default=utcnow, onupdate=utcnow
     )
+
+    @validates("name")
+    def _sincronizar_name_search(self, _chave: str, valor: str) -> str:
+        self.name_search = normalizar_busca(valor)
+        return valor
 
 
 class IndicatorDefinition(Base):

@@ -1,14 +1,20 @@
+/**
+ * Emendas parlamentares federais destinadas ao estado, lidas da API.
+ *
+ * - O hook NÃO calcula nada: os totais vêm prontos das marts materializadas do
+ *   warehouse (`api.emendas_*`, com gate a cada build). Quem soma é o motor, nunca
+ *   a tela; trocar de janela é requisição nova, nada é recortado no navegador.
+ * - O resumo separa valor com partido, sem partido atribuível (bancada, comissão,
+ *   relator geral), não identificado (individual sem par confiável no TSE) e
+ *   atribuído por casamento automático ainda sem revisão. SEM_LEGENDA são
+ *   categorias que existem de propósito e nunca são filtradas fora.
+ * - Janela padrão 2018 (duas últimas legislaturas, melhor cobertura do TSE para a
+ *   atribuição); o warehouse guarda desde 2010. anoMin vai a TODAS as consultas,
+ *   senão o total do cabeçalho não fecha com as barras. Com municipioIbge, só
+ *   partidos e parlamentares são municipais: o município é visto contra o estado.
+ */
 import { useCallback, useEffect, useState } from "react";
 import { apiRequest } from "../auth/api";
-
-/**
- * Emendas parlamentares federais destinadas ao estado.
- *
- * Este hook NÃO calcula nada. Todos os totais vêm prontos das marts do
- * warehouse (`api.emendas_*`), que são materializadas e passam por gate a
- * cada build. É a mesma regra do agente de dados: quem soma é o motor, nunca
- * a tela — duas somas independentes divergem no dia em que uma das duas muda.
- */
 
 export type EmendasResumo = {
   quantidade_emendas: number;
@@ -17,13 +23,9 @@ export type EmendasResumo = {
   primeiro_ano: number | null;
   ultimo_ano: number | null;
   valor_total: number;
-  /** Parcela com legenda identificada. */
   valor_com_partido: number;
-  /** Bancada, comissão e relator geral: não pertencem a partido nenhum. */
   valor_sem_partido_atribuivel: number;
-  /** Individuais sem correspondência confiável no cadastro do TSE. */
   valor_nao_identificado: number;
-  /** Atribuído por casamento automático, ainda sem revisão humana. */
   valor_atribuido_sem_revisao: number;
 };
 
@@ -58,7 +60,6 @@ export type EmendaParlamentar = {
 
 type Pagina<T> = { items: T[]; total: number };
 
-/** Categorias que existem de propósito e nunca devem ser filtradas fora. */
 export const SEM_LEGENDA = new Set(["SEM PARTIDO ATRIBUIVEL", "NAO IDENTIFICADO"]);
 
 export const ROTULO_CATEGORIA: Record<string, string> = {
@@ -88,15 +89,6 @@ const INICIAL: Estado = {
   parlamentares: [],
 };
 
-/**
- * Janelas temporais oferecidas na aba.
- *
- * O warehouse guarda a série inteira desde 2010; o padrão da campanha é 2018
- * (as duas últimas legislaturas), que é também onde o dado do TSE que
- * alimenta a atribuição partidária tem melhor cobertura. Trocar de janela é
- * uma requisição nova — nada é recortado no navegador, porque quem soma
- * precisa ser sempre o mesmo motor.
- */
 export const JANELAS = [
   { id: "2018", rotulo: "Desde 2018", anoMin: 2018 },
   { id: "2023", rotulo: "Legislatura atual", anoMin: 2023 },
@@ -105,14 +97,6 @@ export const JANELAS = [
 
 export type JanelaId = (typeof JANELAS)[number]["id"];
 
-/**
- * @param municipioIbge quando presente, partidos e parlamentares vêm do
- *   recorte municipal; o resumo e o ranking continuam estaduais, porque a
- *   tela mostra o município SEMPRE contra o total do estado.
- * @param anoMin piso do recorte temporal, repassado a TODAS as consultas —
- *   se uma delas ficasse de fora, o total do cabeçalho deixaria de fechar
- *   com a soma das barras logo abaixo.
- */
 export function useEmendas(municipioIbge: string | null, anoMin: number) {
   const [estado, setEstado] = useState<Estado>(INICIAL);
 

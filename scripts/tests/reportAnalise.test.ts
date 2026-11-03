@@ -1,3 +1,18 @@
+/**
+ * Motor de análise do relatório, com payloads sintéticos inline e nenhum teste pulado: os snapshots
+ * de src/data podem ser placeholders e o motor tem de ser verificável antes de gerar_dados.sh.
+ * Fixture: eleitorado fixo de 100 mil deixa o % feminino exato; percentual null = sem denominador.
+ * 1. O filtro da tela não limita o relatório: buildReportDataset nem aceita filtro; o destaque só
+ *    reordena (o resto na ordem do catálogo) e escolhe as tabelas de detalhe; destaque sem dado não
+ *    cria nem remove capítulo; estatística, quadro municipal, resumo e omissões ficam idênticos.
+ * 2. Ausência nunca vira zero: indicador sem amostra ou sem campo bruto no insumo vira omissão
+ *    declarada (nunca 0% com variância zero entrando em correlação); município sem denominador sai
+ *    da análise contado, mas seus votos seguem na concentração; eleitorado pendente declara tudo.
+ * 3. Vocabulário: sem causa/impacto/influência/preferência/determinou/provocou, buscado sem acento e
+ *    com fronteira de palavra ("causalidade" da ressalva não dispara); a varredura se autotesta.
+ * 4. Aritmética: Spearman por posto médio (a fórmula abreviada só vale sem empate), cortes e critério
+ *    publicados, rótulo de quadrante neutro, atípico só por resíduo, aviso de defasagem temporal.
+ */
 import assert from "node:assert/strict";
 import test from "node:test";
 import type {
@@ -5,7 +20,7 @@ import type {
   CandidateDataset,
   CandidateMunicipio,
   StatsIndicatorSource,
-} from "../../src/types/candidate.ts";
+} from "../../src/types/candidate/index.ts";
 import type { AnalysisMetricId } from "../../src/types/analysis.ts";
 import {
   buildReportDataset,
@@ -22,32 +37,11 @@ import {
   spearman,
   RESSALVA_CAUSALIDADE,
   RESSALVA_DADO_AGREGADO,
-} from "../../src/utils/reportAnalysis.ts";
-import { buildContestReport } from "../../src/utils/reportStats.ts";
-import type { ReportDocument } from "../../src/utils/reportModel.ts";
-import { PEARSON_MIN_N } from "../../src/utils/candidateStats.ts";
-
-/**
- * MOTOR DE ANÁLISE DO RELATÓRIO — payloads SINTÉTICOS inline, nenhum teste
- * pulado. Os snapshots de `src/data` são placeholders nesta instalação, e o
- * motor precisa ser verificável antes de qualquer `gerar_dados.sh`.
- *
- * O que estes testes protegem, em ordem de gravidade:
- *
- * 1. O FILTRO DA TELA NÃO LIMITA O RELATÓRIO. É o defeito que motivou o
- *    motor: com "Mulheres" selecionado, o PDF saía com um cruzamento só e
- *    aparência de completo. O primeiro teste do arquivo trava isso;
- * 2. ausência nunca vira zero: município sem denominador fica fora, contado,
- *    e indicador sem dado vira omissão declarada — nunca some da lista;
- * 3. vocabulário: nenhum texto gerado diz causa, impacto, influência,
- *    preferência, determinou ou provocou;
- * 4. a aritmética declarada: Spearman com empates, cortes da classificação,
- *    quadrantes pela mediana, compatibilidade temporal propagada.
- */
-
-/* -------------------------------------------------------------------------
- * Fixtures sintéticos
- * ------------------------------------------------------------------------- */
+} from "../../src/utils/reportAnalysis/index.ts";
+import { buildContestReport } from "../../src/utils/reportStats/index.ts";
+import type { ReportDocument } from "../../src/utils/reportModel/index.ts";
+import { PEARSON_MIN_N } from "../../src/utils/candidateStats/index.ts";
+import { ESTADO } from "../../src/config/estado.ts";
 
 function municipio(
   nome: string,
@@ -67,15 +61,10 @@ function municipio(
   };
 }
 
-/** Código IBGE sintético do estado configurado, estável por índice. */
 function ibgeSintetico(indice: number): string {
   return `5200${String(indice).padStart(3, "0")}`;
 }
 
-/**
- * Pleito com `quantidade` municípios. `percentuais` define o % dos válidos de
- * cada um (null = município sem denominador apurado).
- */
 function contest(input: {
   quantidade: number;
   percentuais?: Array<number | null>;
@@ -144,14 +133,6 @@ function candidateDataset(contests: CandidateContest[]): CandidateDataset {
   };
 }
 
-/**
- * Snapshot territorial sintético.
- *
- * `femininoPct` é exato por construção (eleitorado fixo em 100 mil), o que
- * permite conferir mediana e quadrantes na mão. `alfabetizados` cobre só os
- * primeiros `coberturaLiteracia` municípios — é o caso do indicador sem dado
- * suficiente.
- */
 function fonte(input: {
   quantidade: number;
   femininoPct?: number[];
@@ -215,7 +196,6 @@ function fonte(input: {
   };
 }
 
-/** Universo padrão: 12 municípios, associação positiva entre feminino e voto. */
 function universoPadrao(): {
   contest: CandidateContest;
   dataset: ReportDataset;
@@ -232,16 +212,10 @@ function universoPadrao(): {
   };
 }
 
-/* -------------------------------------------------------------------------
- * 1. O filtro da tela não limita o relatório
- * ------------------------------------------------------------------------- */
-
 test("o mesmo reportDataset sai idêntico com activeViewFilter diferente", () => {
   const { contest: alvo } = universoPadrao();
   const source = fonte({ quantidade: 12, comSocioeconomico: true });
 
-  // O universo é montado DUAS vezes, do zero, sem que nada da tela participe:
-  // a assinatura de buildReportDataset nem sequer aceita um filtro.
   const primeiro = buildReportDataset({ contest: alvo, source });
   const segundo = buildReportDataset({ contest: alvo, source });
   assert.deepEqual(primeiro, segundo);
@@ -256,12 +230,9 @@ test("o mesmo reportDataset sai idêntico com activeViewFilter diferente", () =>
   });
   const semFiltro = buildReportAnalysis({ dataset: primeiro });
 
-  // 1. O conjunto de municípios é o mesmo, byte a byte.
   assert.deepEqual(comFeminino.dataset, comPib.dataset);
   assert.deepEqual(comFeminino.dataset, semFiltro.dataset);
 
-  // 2. O conjunto de indicadores analisados é o mesmo — o filtro não exclui
-  //    ninguém. Só a ORDEM muda.
   const ids = (analise: typeof comFeminino) =>
     analise.indicadores.map((item) => item.indicator.id);
   assert.deepEqual([...ids(comFeminino)].sort(), [...ids(comPib)].sort());
@@ -270,7 +241,6 @@ test("o mesmo reportDataset sai idêntico com activeViewFilter diferente", () =>
   assert.equal(ids(comPib)[0], "gdpPerCapita");
   assert.notDeepEqual(ids(comFeminino), ids(comPib));
 
-  // 3. A ESTATÍSTICA de cada indicador é idêntica nas duas montagens.
   for (const item of comFeminino.indicadores) {
     const par = comPib.indicadores.find(
       (outro) => outro.indicator.id === item.indicator.id,
@@ -284,7 +254,6 @@ test("o mesmo reportDataset sai idêntico com activeViewFilter diferente", () =>
     assert.equal(par.interpretacao, item.interpretacao);
   }
 
-  // 4. E o resumo, a concentração e as omissões também não mudam.
   assert.deepEqual(comFeminino.resumo, comPib.resumo);
   assert.deepEqual(comFeminino.concentracao, comPib.concentracao);
   assert.deepEqual(comFeminino.omissoes, comPib.omissoes);
@@ -315,8 +284,6 @@ test("o documento do pleito traz TODOS os cruzamentos, seja qual for o filtro", 
   const cruzamentos = (doc: ReportDocument) =>
     doc.tables.filter((tabela) => tabela.id.startsWith("cruzamento-"));
 
-  // O documento com "Mulheres" em destaque NÃO tem só o cruzamento feminino:
-  // era exatamente esse o defeito.
   assert.ok(cruzamentos(comFeminino).length > 1);
   assert.deepEqual(
     cruzamentos(comFeminino)
@@ -327,7 +294,6 @@ test("o documento do pleito traz TODOS os cruzamentos, seja qual for o filtro", 
       .sort(),
   );
 
-  // E as LINHAS de cada cruzamento são as mesmas nos dois documentos.
   for (const tabela of cruzamentos(comFeminino)) {
     const par = cruzamentos(comPib).find((outra) => outra.id === tabela.id);
     assert.ok(par);
@@ -335,13 +301,11 @@ test("o documento do pleito traz TODOS os cruzamentos, seja qual for o filtro", 
     assert.deepEqual(par.rows, tabela.rows);
   }
 
-  // O quadro municipal também é idêntico: ele não herda métrica da tela.
   const quadro = (doc: ReportDocument) =>
     doc.tables.find((tabela) => tabela.id === "municipios");
   assert.deepEqual(quadro(comPib)?.rows, quadro(comFeminino)?.rows);
   assert.equal(quadro(comFeminino)?.rows.length, 12);
 
-  // O destaque muda só qual indicador ganha as tabelas de detalhe.
   assert.ok(comFeminino.tables.some((tabela) => tabela.id === "quadrantes-female"));
   assert.ok(comPib.tables.some((tabela) => tabela.id === "quadrantes-gdpPerCapita"));
 });
@@ -355,27 +319,20 @@ test("orderIndicators põe o destaque na frente e mantém a ordem do catálogo",
   );
   assert.equal(comDestaque[0], "literacyRate15Plus");
   assert.deepEqual([...comDestaque].sort(), [...semDestaque].sort());
-  // Tirando o destaque, a ordem continua sendo a do catálogo.
   assert.deepEqual(
     comDestaque.filter((id) => id !== "literacyRate15Plus"),
     semDestaque.filter((id) => id !== "literacyRate15Plus"),
   );
-  // Destaque sem dado no recorte não inventa capítulo nem remove nenhum.
   const inexistente = orderIndicators(disponiveis, "occupiedPopulation").map(
     (item) => item.id,
   );
   assert.deepEqual(inexistente, semDestaque);
 });
 
-/* -------------------------------------------------------------------------
- * 2. Ausência nunca vira zero
- * ------------------------------------------------------------------------- */
-
 test("indicador sem dado suficiente vira omissão declarada, não some", () => {
   const alvo = contest({ quantidade: 12 });
   const dataset = buildReportDataset({
     contest: alvo,
-    // Alfabetização cobre 3 dos 12 municípios: abaixo do mínimo de amostra.
     source: fonte({ quantidade: 12, coberturaLiteracia: 3 }),
   });
 
@@ -393,8 +350,6 @@ test("indicador sem dado suficiente vira omissão declarada, não some", () => {
     new RegExp(`mínimo de ${PEARSON_MIN_N}`),
   );
 
-  // O indicador continua listado no dataset (nada é escondido) e aparece nas
-  // omissões declaradas do relatório.
   assert.ok(dataset.indicadores.some((item) => item.id === "literacyRate15Plus"));
   const analise = buildReportAnalysis({ dataset });
   assert.ok(
@@ -424,7 +379,6 @@ test("indicador do IBGE sem snapshot não entra valendo zero", () => {
   const pibSem = semIbge.indicadores.find((item) => item.id === "gdpPerCapita");
   assert.equal(pibSem?.disponivel, false);
   assert.equal(pibSem?.cobertura, 0);
-  // Todos os municípios ficam com null — nenhum com 0.
   for (const municipioLinha of semIbge.municipios) {
     assert.equal(municipioLinha.indicadores.gdpPerCapita, null);
     assert.equal(municipioLinha.indicadores.populationDensity, null);
@@ -434,7 +388,6 @@ test("indicador do IBGE sem snapshot não entra valendo zero", () => {
   const pibCom = comIbge.indicadores.find((item) => item.id === "gdpPerCapita");
   assert.equal(pibCom?.disponivel, true);
   assert.equal(comIbge.municipios[0].indicadores.gdpPerCapita !== null, true);
-  // Renda, população e urbanização (densidade) chegam ao relatório.
   const analise = buildReportAnalysis({ dataset: comIbge });
   const analisados = analise.indicadores.map((item) => item.indicator.id);
   for (const id of [
@@ -448,9 +401,6 @@ test("indicador do IBGE sem snapshot não entra valendo zero", () => {
 });
 
 test("campo bruto ausente no snapshot não vira indicador zerado", () => {
-  // O insumo não traz biometria, deficiência, nome social nem zonas: esses
-  // indicadores NÃO podem sair com 0% em todos os municípios (o que seria um
-  // dado sintético com variância zero entrando em correlação).
   const alvo = contest({ quantidade: 12 });
   const dataset = buildReportDataset({
     contest: alvo,
@@ -476,7 +426,6 @@ test("município sem denominador fica fora da análise — e nunca vira zero", (
     { length: 12 },
     (_, indice) => 1 + indice * 0.4,
   );
-  // Dois municípios sem total de válidos apurado.
   percentuais[3] = null;
   percentuais[7] = null;
   const alvo = contest({ quantidade: 12, percentuais });
@@ -493,7 +442,6 @@ test("município sem denominador fica fora da análise — e nunca vira zero", (
     assert.match(exclusao.descricao, /não entra como zero/);
   }
 
-  // O percentual continua null no conjunto — jamais 0.
   const excluido = dataset.municipios.find(
     (linha) => linha.ibgeCode === ibgeSintetico(3),
   );
@@ -507,7 +455,6 @@ test("município sem denominador fica fora da análise — e nunca vira zero", (
   assert.ok(feminino);
   if (!feminino) return;
 
-  // n é o dos municípios COM denominador; os dois excluídos não entram.
   assert.equal(feminino.correlacao.n, 10);
   const soma = (feminino.grupos?.grupos ?? []).reduce(
     (total, grupo) => total + grupo.municipios,
@@ -522,11 +469,9 @@ test("município sem denominador fica fora da análise — e nunca vira zero", (
     10,
   );
 
-  // A nota do relatório declara quantos ficaram fora e por quê.
   assert.match(analise.notaExclusoes, /2 de 12/);
   assert.equal(analise.municipiosExcluidos, 2);
 
-  // Mas os votos deles seguem contados: a concentração usa os 12.
   assert.equal(analise.concentracao.municipios, 12);
 });
 
@@ -542,20 +487,10 @@ test("snapshot do eleitorado pendente deixa TODOS os indicadores declarados", ()
   for (const item of dataset.indicadores) {
     assert.match(item.motivoIndisponibilidade ?? "", /gerar_dados\.sh/);
   }
-  // O universo de VOTOS continua completo: o que falta é o dado territorial.
   assert.equal(dataset.municipios.length, 12);
   assert.equal(dataset.eleitoradoCoberto, null);
 });
 
-/* -------------------------------------------------------------------------
- * 3. Vocabulário proibido
- * ------------------------------------------------------------------------- */
-
-/**
- * Termos banidos do texto automático. O padrão é sobre o texto SEM acento e
- * em minúsculas, com fronteira de palavra: "causalidade" (que aparece na
- * ressalva obrigatória) não pode disparar o alarme de "causa".
- */
 const PROIBIDOS: Array<{ termo: string; padrao: RegExp }> = [
   { termo: "causa", padrao: /\bcausa(?:s|r|ram|va|do|dor|dora|ndo)?\b/ },
   { termo: "causou", padrao: /\bcausou\b/ },
@@ -585,7 +520,6 @@ function encontrarProibidos(textos: string[]): string[] {
 }
 
 test("a varredura de vocabulário pega o que precisa pegar", () => {
-  // Se o padrão quebrar, este teste falha ANTES do de baixo passar em falso.
   assert.equal(
     encontrarProibidos([
       "O indicador causa o resultado",
@@ -597,7 +531,6 @@ test("a varredura de vocabulário pega o que precisa pegar", () => {
     ]).length,
     6,
   );
-  // E não pode confundir "causalidade", que é palavra da ressalva obrigatória.
   assert.deepEqual(encontrarProibidos([RESSALVA_CAUSALIDADE]), []);
 });
 
@@ -618,7 +551,6 @@ test("nenhum texto gerado usa o vocabulário proibido", () => {
   });
   assert.deepEqual(encontrarProibidos(collectAnalysisTexts(analise)), []);
 
-  // E o documento inteiro: títulos, subtítulos, notas, omissões e cartões.
   const doc = buildContestReport({
     dataset: candidateDataset([alvo]),
     contest: alvo,
@@ -653,19 +585,13 @@ test("toda análise carrega as duas ressalvas obrigatórias", () => {
   for (const item of analise.indicadores) {
     assert.ok(item.ressalvas.includes(RESSALVA_CAUSALIDADE));
     assert.ok(item.ressalvas.includes(RESSALVA_DADO_AGREGADO));
-    // A limitação conhecida do indicador acompanha a análise.
     assert.ok(item.ressalvas.includes(item.indicator.limitation));
   }
 });
 
-/* -------------------------------------------------------------------------
- * 4. Aritmética declarada
- * ------------------------------------------------------------------------- */
-
 test("postos empatados recebem o posto médio", () => {
   assert.deepEqual(postosComEmpate([10, 20, 20, 30]), [1, 2.5, 2.5, 4]);
   assert.deepEqual(postosComEmpate([5, 5, 5]), [2, 2, 2]);
-  // A ordem de leitura não pode decidir quem fica na frente num empate.
   assert.deepEqual(postosComEmpate([2, 1, 2]), [2.5, 1, 2.5]);
 });
 
@@ -680,12 +606,9 @@ test("Spearman trata empates por posto médio, não pela fórmula abreviada", ()
   const coeficiente = spearman(pontos);
   assert.ok(coeficiente !== null);
   if (coeficiente === null) return;
-  // Pearson sobre os postos [1..5] e [1,5;1,5;3;4,5;4,5] = 9/√90.
   assert.ok(Math.abs(coeficiente - 9 / Math.sqrt(90)) < 1e-12);
-  // A fórmula 1-6Σd²/n(n²-1), que só vale sem empate, daria 0,95.
   assert.ok(Math.abs(coeficiente - 0.95) > 1e-3);
 
-  // Sem empate, as duas definições coincidem.
   const semEmpate = spearman([
     { x: 1, y: 1 },
     { x: 2, y: 2 },
@@ -693,7 +616,6 @@ test("Spearman trata empates por posto médio, não pela fórmula abreviada", ()
   ]);
   assert.equal(semEmpate, 1);
 
-  // Monotônico: o coeficiente de postos não muda com transformação log.
   const cru = [
     { x: 10, y: 1 },
     { x: 100, y: 3 },
@@ -725,11 +647,9 @@ test("a classificação respeita os cortes declarados", () => {
     assert.equal(classificacao.direction, direcao, `direção de ${coeficiente}`);
     assert.equal(classificacao.strength, intensidade, `força de ${coeficiente}`);
   }
-  // Sem coeficiente não há classificação inventada.
   const semDado = classifyAssociation(null);
   assert.equal(semDado.direction, "sem associação clara");
   assert.equal(semDado.coeficiente, null);
-  // O critério é publicado junto, sempre.
   assert.match(classifyAssociation(0.5).criterio, /Spearman/);
 });
 
@@ -742,13 +662,11 @@ test("comparação de grupos corta pela mediana e mede dispersão", () => {
   assert.ok(feminino?.grupos);
   if (!feminino?.grupos) return;
 
-  // 12 municípios, feminino de 48,0% a 50,2% em passos de 0,2 -> mediana 49,1.
   assert.ok(Math.abs(feminino.grupos.corte - 49.1) < 1e-9);
   const [acima, abaixo] = feminino.grupos.grupos;
   assert.equal(acima.municipios, 6);
   assert.equal(abaixo.municipios, 6);
   assert.equal(acima.eleitoradoCoberto, 600_000);
-  // Percentuais 1,0…5,4 em passos de 0,4: mediana do grupo alto 4,4; do baixo 2,0.
   assert.ok(Math.abs((acima.medianaPctValidos ?? 0) - 4.4) < 1e-9);
   assert.ok(Math.abs((abaixo.medianaPctValidos ?? 0) - 2.0) < 1e-9);
   assert.ok(Math.abs((feminino.grupos.diferencaMediana ?? 0) - 2.4) < 1e-9);
@@ -758,7 +676,6 @@ test("comparação de grupos corta pela mediana e mede dispersão", () => {
 });
 
 test("quadrantes saem das medianas dos dois eixos e param em 5 exemplos", () => {
-  // Indicador crescente, votação em zigue-zague: cada quadrante com 3.
   const percentuais = [10, 11, 12, 1, 2, 3, 13, 14, 15, 4, 5, 6];
   const alvo = contest({ quantidade: 12, percentuais });
   const dataset = buildReportDataset({
@@ -776,13 +693,10 @@ test("quadrantes saem das medianas dos dois eixos e param em 5 exemplos", () => 
   assert.equal(feminino.quadrantes.medianaPercentualValidos, 8);
   for (const quadrante of feminino.quadrantes.quadrantes) {
     assert.equal(quadrante.municipios, 3, quadrante.label);
-    // Nome NEUTRO: descreve o corte, não uma decisão de campanha.
     assert.match(quadrante.label, /mediana/);
     assert.doesNotMatch(quadrante.label, /oportunidade|ameaça|prioridade/i);
   }
 
-  // Com associação monotônica, dois quadrantes ficam com 6 municípios — e a
-  // lista de exemplos para em 5.
   const { dataset: monotonico } = universoPadrao();
   const monotonica = buildReportAnalysis({ dataset: monotonico });
   const quadrantes = monotonica.indicadores.find(
@@ -800,7 +714,6 @@ test("quadrantes saem das medianas dos dois eixos e param em 5 exemplos", () => 
 
 test("municípios atípicos usam o resíduo padronizado declarado", () => {
   const percentuais = Array.from({ length: 12 }, (_, indice) => 1 + indice * 0.4);
-  // Um município muito acima da tendência: é o que a lista precisa achar.
   percentuais[6] = 40;
   const alvo = contest({ quantidade: 12, percentuais });
   const dataset = buildReportDataset({
@@ -820,7 +733,6 @@ test("municípios atípicos usam o resíduo padronizado declarado", () => {
   assert.ok(Math.abs(atipicos.municipios[0].residuoPadronizado) > 2);
   assert.match(atipicos.criterio, /desvios padrão dos resíduos/);
 
-  // Sem afastamento, a lista é vazia — e não um "top N" inventado.
   const { dataset: comportado } = universoPadrao();
   const semAtipicos = buildReportAnalysis({ dataset: comportado }).indicadores.find(
     (item) => item.indicator.id === "female",
@@ -829,7 +741,6 @@ test("municípios atípicos usam o resíduo padronizado declarado", () => {
 });
 
 test("compatibilidade temporal é propagada para cada indicador", () => {
-  // Eleição de 2010 contra indicador do eleitorado de 2026: leitura exploratória.
   const antigo = contest({
     quantidade: 12,
     percentuais: Array.from({ length: 12 }, (_, indice) => 1 + indice * 0.4),
@@ -851,7 +762,6 @@ test("compatibilidade temporal é propagada para cada indicador", () => {
   assert.equal(feminino.compatibilidade.level, "exploratorio");
   assert.ok(feminino.ressalvas.includes(feminino.compatibilidade.notice));
 
-  // O aviso chega ao documento, junto da tabela do cruzamento.
   const doc = buildContestReport({
     dataset: candidateDataset([antigo]),
     contest: antigo,
@@ -861,7 +771,6 @@ test("compatibilidade temporal é propagada para cada indicador", () => {
   const tabela = doc.tables.find((item) => item.id === "cruzamento-female");
   assert.ok(tabela?.notes?.includes(feminino.compatibilidade.notice));
 
-  // Eleição no mesmo ano do indicador: nada a avisar, e nada inventado.
   const mesmoAno = contest({
     quantidade: 12,
     percentuais: Array.from({ length: 12 }, (_, indice) => 1 + indice * 0.4),
@@ -897,7 +806,6 @@ test("concentração acumula sobre todos os municípios com voto", () => {
       1e-9,
   );
   assert.equal(concentracao.top20Pct, 100);
-  // 500 de 1000 votos: o primeiro município já reúne metade.
   assert.equal(concentracao.municipiosParaMetade, 1);
   assert.ok(Math.abs(concentracao.pontos[11].acumuladoPct - 100) < 1e-9);
 });
@@ -909,13 +817,12 @@ test("o resumo executivo tem no máximo quatro frases, só de número apurado", 
   assert.ok(analise.resumo.frases.length <= 4);
   const texto = analise.resumo.frases.join(" ");
   assert.match(texto, /Eleição de 2022/);
-  assert.match(texto, /municípios de Goiás/);
+  assert.ok(texto.includes(`municípios ${ESTADO.de}`), texto);
   assert.match(texto, /indicadores territoriais/);
   assert.deepEqual(encontrarProibidos(analise.resumo.frases), []);
 });
 
 test("interpretação sem amostra diz que não há coeficiente, em vez de inventar", () => {
-  // Cinco municípios: abaixo do mínimo de amostra.
   const alvo = contest({ quantidade: 5, percentuais: [1, 2, 3, 4, 5] });
   const dataset = buildReportDataset({
     contest: alvo,

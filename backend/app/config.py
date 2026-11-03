@@ -1,3 +1,21 @@
+"""Configuração da API (pydantic-settings) e travas de produção.
+
+O pydantic-settings só lê variável que o modelo declara: campo novo do .env precisa existir
+aqui (TRANSFEREGOV_* inclusive). AUTH_REQUIRED e PUBLIC_DEMO têm par VITE_* no frontend, com
+o mesmo valor. Padrão: SEM login (AUTH_REQUIRED=false, ALLOW_OPEN_INSTANCE=true), toda
+requisição vale como demonstracao@local, "coordinator"; para voltar a exigir login, defina
+AUTH_REQUIRED=true (e VITE_AUTH_REQUIRED=true). ALLOW_OPEN_INSTANCE=false recusa produção
+aberta. PUBLIC_DEMO é vitrine sem usuário (allowlist em public_demo.py) e não combina com
+AUTH_REQUIRED=false em ambiente nenhum. A chave do HMAC
+de cadastro é separada do SESSION_SECRET, para trocar este sem quebrar a deduplicação. Em
+produção, segredos exigem 48+ caracteres e nada de texto de exemplo ("gere_uma" etc.).
+Agente: chave opcional (sem ela só /agent/chat dá 503; agent_enabled é derivado); string
+vazia vale como ausente. AGENT_MODEL é o botão de custo e exige tool calling. Os tetos por
+pedido controlam custo: estourou, a conversa é cortada, não recusada. Limite por usuário,
+por IP no demo (30/h, uns 8 a 15 perguntas), teto diário global em memória (zera no restart;
+para teto rígido, limite o crédito da chave no OpenRouter).
+"""
+
 from __future__ import annotations
 
 from functools import lru_cache
@@ -23,20 +41,8 @@ class Settings(BaseSettings):
     api_prefix: str = "/api/v1"
     database_url: str = "sqlite:///./acqr_dev.db"
 
-    # --- Transferegov (warehouse analítico DuckDB, somente leitura) ---------
-    # Estes DOIS campos precisam existir AQUI para o .env valer alguma coisa:
-    # o pydantic-settings só lê variáveis que o modelo declara. Foi a lição
-    # cara deste bug — TRANSFEREGOV_DUCKDB_PATH estava certíssimo no .env, e
-    # a rota caía com AttributeError porque o Settings nunca soube do campo.
-    # Ninguém percebeu por meses porque as rotas do Transferegov nunca haviam
-    # sido chamadas por HTTP: os testes construíam o warehouse diretamente,
-    # por cima da configuração. O teste de regressão em test_transferegov.py
-    # agora entra pela porta da frente.
     transferegov_duckdb_path: Path | None = None
     transferegov_require_approved: bool = True
-    # Produto independente: nunca compartilha caminho ou conexão com Transferegov.
-    desastres_duckdb_path: Path | None = None
-    desastres_require_approved: bool = True
     session_secret: str = Field(
         default="development-only-change-this-session-secret-32-chars",
         min_length=32,
@@ -51,52 +57,41 @@ class Settings(BaseSettings):
     login_max_attempts: int = Field(default=5, ge=3, le=20)
     login_window_minutes: int = Field(default=15, ge=1, le=120)
 
-    # Padrão: SEM login (AUTH_REQUIRED=false). Para exigir login de novo, defina
-    # AUTH_REQUIRED=true e VITE_AUTH_REQUIRED=true.
-    # Toda requisição passa a valer como o usuário demonstracao@local, perfil
-    # "coordinator": vê tudo e mexe em cadastro, mas não administra usuário
-    # nem lê o log de auditoria.
-    # É o par do VITE_AUTH_REQUIRED do frontend. Os dois precisam ter o mesmo
-    # valor: só no frontend, a tela de login some mas a API responde 401.
     auth_required: bool = False
+    allow_open_instance: bool = True
 
-    # --- Agente de perguntas sobre os dados (relé para o OpenRouter) ---
-    # A chave é opcional de propósito: sem ela o app continua subindo normalmente
-    # e só a rota /agent/chat responde 503. Nenhum outro recurso depende disso.
+    registration_hmac_key: str | None = None
+
+    public_demo: bool = False
+    public_demo_agent_max_requests: int = Field(default=30, ge=1, le=500)
+    public_demo_agent_window_minutes: int = Field(default=60, ge=1, le=1440)
+
     openrouter_api_key: str | None = None
     openrouter_base_url: str = "https://openrouter.ai/api/v1"
-    # Trocável por variável de ambiente AGENT_MODEL, sem tocar em código —
-    # é o botão de custo desta plataforma. Qualquer modelo do OpenRouter que
-    # suporte TOOL CALLING serve; sem tool calling o agente não funciona, porque
-    # ele é proibido de responder número sem consultar o painel.
-    # Alternativas já compatíveis com este mesmo contrato:
-    # deepseek/deepseek-v4-flash-0731, openai/gpt-5.6-luna, anthropic/claude-sonnet-5.
     agent_model: str = "google/gemini-3.6-flash"
-    # Teto por requisição: o cliente controla o conteúdo da conversa, então o
-    # custo do upstream precisa de limite aqui. Estourar o teto NÃO derruba a
-    # conversa — o servidor descarta as mensagens mais antigas e segue (ver
-    # trim_conversation). Estes números são, portanto, controle de CUSTO por
-    # pergunta, não uma trava de uso: quanto menor, mais barata e mais curta de
-    # memória fica cada consulta. Ajustáveis por AGENT_MAX_MESSAGES e
-    # AGENT_MAX_CHARS.
     agent_max_messages: int = Field(default=40, ge=2, le=200)
     agent_max_chars: int = Field(default=60_000, ge=500, le=400_000)
     agent_max_output_tokens: int = Field(default=1024, ge=64, le=8192)
     agent_timeout_seconds: float = Field(default=30.0, ge=1.0, le=120.0)
-    # Mesmo espírito de login_max_attempts/login_window_minutes, por usuário.
     agent_max_requests: int = Field(default=20, ge=1, le=500)
     agent_window_minutes: int = Field(default=10, ge=1, le=120)
+    agent_daily_max_requests: int = Field(default=500, ge=1, le=100_000)
 
     @field_validator("cookie_domain", mode="before")
     @classmethod
     def empty_cookie_domain_is_none(cls, value: object) -> object:
         return None if value == "" else value
 
+    @field_validator("registration_hmac_key", mode="before")
+    @classmethod
+    def blank_registration_key_is_none(cls, value: object) -> object:
+        if isinstance(value, str) and not value.strip():
+            return None
+        return value
+
     @field_validator("openrouter_api_key", mode="before")
     @classmethod
     def blank_api_key_is_none(cls, value: object) -> object:
-        # OPENROUTER_API_KEY="" no Railway chega como string vazia; tratar como
-        # ausente evita mandar "Bearer " para o upstream e tomar 401.
         if isinstance(value, str) and not value.strip():
             return None
         return value
@@ -111,7 +106,6 @@ class Settings(BaseSettings):
 
     @property
     def agent_enabled(self) -> bool:
-        # Derivado, nunca configurável: ligar o agente sem chave só produziria 502.
         return self.openrouter_api_key is not None
 
     @property
@@ -123,17 +117,32 @@ class Settings(BaseSettings):
         return [item.strip() for item in self.allowed_hosts.split(",") if item.strip()]
 
     def validate_runtime_security(self) -> None:
+        if self.public_demo and not self.auth_required:
+            raise RuntimeError(
+                "PUBLIC_DEMO=true não combina com AUTH_REQUIRED=false: o segundo "
+                "cria um usuário coordinator e abriria cadastros e escrita. "
+                "Use só PUBLIC_DEMO=true (com AUTH_REQUIRED=true)."
+            )
         if self.app_env != "production":
             return
         if self.database_url.startswith("sqlite"):
             raise RuntimeError("Produção exige PostgreSQL; SQLite é somente local/teste.")
-        lowered_secret = self.session_secret.casefold()
-        if len(self.session_secret) < 48 or any(
-            marker in lowered_secret
-            for marker in ("development", "change", "substitua", "gere_uma")
-        ):
+        if not self.auth_required and not self.allow_open_instance:
+            raise RuntimeError(
+                "AUTH_REQUIRED=false em produção abre cadastros e escrita sem login. "
+                "Para vitrine pública use PUBLIC_DEMO=true; para abrir de propósito, "
+                "defina também ALLOW_OPEN_INSTANCE=true."
+            )
+        if segredo_fraco(self.session_secret):
             raise RuntimeError(
                 "Defina SESSION_SECRET aleatório com pelo menos 48 caracteres em produção."
+            )
+        if self.registration_hmac_key is not None and segredo_fraco(
+            self.registration_hmac_key
+        ):
+            raise RuntimeError(
+                "Defina REGISTRATION_HMAC_KEY aleatória com pelo menos 48 caracteres "
+                "em produção (ou deixe vazia para usar o SESSION_SECRET)."
             )
         if not self.cookie_secure:
             raise RuntimeError("COOKIE_SECURE deve ser true em produção.")
@@ -146,6 +155,14 @@ class Settings(BaseSettings):
                 "ALLOWED_HOSTS deve listar os hosts públicos em produção; "
                 "'*' desliga o TrustedHostMiddleware."
             )
+
+
+def segredo_fraco(valor: str) -> bool:
+    minusculo = valor.casefold()
+    return len(valor) < 48 or any(
+        marcador in minusculo
+        for marcador in ("development", "change", "substitua", "gere_uma", "troque")
+    )
 
 
 @lru_cache

@@ -48,6 +48,14 @@ Uso:
         --check scripts/tests/fixtures/literacy/out/literacy.json
 """
 
+# - STATE_CODE pode ficar fixo (é o mesmo em qualquer base do estado), mas NUNCA dois municípios
+#   fixos: pick_two_municipalities escolhe na hora o de menor e o de maior eleitorado (sementes
+#   1 e 6). Código fixo que deixa de existir na base real vira falha do FIXTURE disfarçada de
+#   falha do processamento.
+# - synthetic_values fecha (Alfabetizadas + Não alfabetizadas = Total); a semente 1 tem zero não
+#   alfabetizadas de propósito: sai como "-" (zero verdadeiro do IBGE) e a taxa vira 100.0.
+# - --check exige taxa publicada == alfabetizados / população 15+, com 1 casa.
+
 from __future__ import annotations
 
 import argparse
@@ -57,9 +65,7 @@ import sys
 from pathlib import Path
 from typing import Any
 
-STATE_CODE = "52"  # Goiás. NUNCA hardcode dois municípios específicos aqui em
-# baixo — veja pick_two_municipalities: o código do estado pode ficar fixo
-# porque é o mesmo em qualquer base GO, mas município específico não.
+STATE_CODE = "52"
 YEAR = "2022"
 RETRIEVED_AT = "2026-08-16T00:00:00+00:00"
 VARIABLE_NAME = "Pessoas de 15 anos ou mais de idade"
@@ -71,13 +77,6 @@ CATEGORY_NAMES = ("Total", "Alfabetizadas", "Não alfabetizadas")
 
 
 def pick_two_municipalities(electorate: dict[str, Any]) -> list[tuple[str, int]]:
-    """O de menor e o de maior eleitorado da base real, com semente 1 e 6.
-
-    Nunca dois códigos fixos: uma base real muda de município para município
-    entre gerações, e um código fixo que deixa de existir vira uma falha do
-    FIXTURE disfarçada de falha do processamento — foi o que aconteceu com os
-    dois municípios do Rio Grande do Sul que ficaram aqui depois do fork.
-    """
     municipios = electorate.get("municipalities") or {}
     if len(municipios) < 2:
         raise SystemExit(
@@ -93,11 +92,6 @@ def pick_two_municipalities(electorate: dict[str, Any]) -> list[tuple[str, int]]
 
 
 def synthetic_values(seed: int) -> dict[str, int]:
-    """Valores inventados, porém fechados (Alfabetizadas + Não alfabetizadas = Total).
-
-    A semente 1 tem zero não alfabetizadas de propósito: o zero sai serializado
-    como "-", o marcador de zero verdadeiro do IBGE, e a taxa vira 100.0.
-    """
     total = 4_000 * seed + 137
     non_literate = 0 if seed == 1 else 150 * seed + 37
     return {
@@ -121,7 +115,6 @@ def agregados_payload(
     names: tuple[str, ...],
     variable_name: str,
 ) -> list[dict[str, Any]]:
-    """Monta a lista de resultados no formato da API de agregados v3."""
     resultados = []
     for index, name in enumerate(names):
         resultados.append(
@@ -220,7 +213,6 @@ def write_cache(
 
 
 def check(output_file: Path, municipalities_plan: list[tuple[str, int]]) -> int:
-    """Confere a saída do processamento contra os valores sintéticos esperados."""
     failures: list[str] = []
     payload = json.loads(output_file.read_text(encoding="utf-8"))
     metadata = payload.get("metadata", {})
@@ -253,7 +245,6 @@ def check(output_file: Path, municipalities_plan: list[tuple[str, int]]) -> int:
         }
         if record != expected:
             failures.append(f"{code}: {record} != {expected}")
-        # A taxa publicada tem de ser exatamente alfabetizados / população 15+.
         recomputed = round(record["literate15Plus"] / record["population15Plus"] * 100, 1)
         if record["literacyRate"] != recomputed:
             failures.append(
@@ -366,7 +357,7 @@ def main() -> None:
         municipal_values,
         state_values,
         municipality_names,
-        codes[1:],  # a consulta municipal perde o primeiro município
+        codes[1:],
     )
 
     write_cache(

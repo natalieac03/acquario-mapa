@@ -1,3 +1,10 @@
+"""Espectro ideológico: importação do registro e índice municipal ponderado por voto.
+
+O pleito de amostra é montado à mão: PT e PL têm nota em 2022, PSL e FICTICIA não (ficam
+fora do índice e entram em unscored_votes). Contas esperadas, por município:
+(100 × 2,68 + 60 × 8,80) ÷ 160 = 4,975 e (60 × 2,68 + 60 × 8,80) ÷ 120 = 5,74.
+"""
+
 from __future__ import annotations
 
 import json
@@ -38,20 +45,19 @@ def write_spectrum_variant(tmp_path: Path, mutate) -> Path:
 
 
 def seed_spectrum_election_sample() -> None:
-    """Pleito montado à mão: PT e PL têm nota em 2022, PSL e FICTICIA não têm."""
     with SessionLocal() as db:
         db.add_all(
             [
                 Municipality(
-                    ibge_code="4314902",
-                    tse_code="88013",
-                    name="Porto Alegre",
+                    ibge_code="5208707",
+                    tse_code="93734",
+                    name="Goiânia",
                     uf="GO",
                 ),
                 Municipality(
-                    ibge_code="4304606",
-                    tse_code="85873",
-                    name="Canoas",
+                    ibge_code="5201108",
+                    tse_code="92215",
+                    name="Anápolis",
                     uf="GO",
                 ),
             ]
@@ -139,8 +145,8 @@ def seed_spectrum_election_sample() -> None:
         db.add_all(candidates)
         db.flush()
         votes_by_municipality = {
-            "4314902": {"1": 100, "2": 60, "3": 30, "4": 10},
-            "4304606": {"1": 60, "2": 60, "3": 50, "4": 30},
+            "5208707": {"1": 100, "2": 60, "3": 30, "4": 10},
+            "5201108": {"1": 60, "2": 60, "3": 50, "4": 30},
         }
         for ibge_code, votes_by_candidate in votes_by_municipality.items():
             valid_votes = sum(votes_by_candidate.values())
@@ -333,32 +339,28 @@ def test_spectrum_municipal_index_ignores_parties_without_score(
     assert body["missing_count"] == 0
     items = {item["ibge_code"]: item for item in body["items"]}
 
-    # Porto Alegre: PT 100 votos com nota 2,68 e PL 60 votos com nota 8,80.
-    # (100 × 2,68 + 60 × 8,80) ÷ 160 = 796 ÷ 160 = 4,975.
-    porto_alegre = items["4314902"]
-    assert porto_alegre["spectrum_index"] == pytest.approx(4.975)
-    assert porto_alegre["total_votes"] == 200
-    assert porto_alegre["scored_votes"] == 160
-    # PSL (sem nota em 2022) e FICTICIA (fora do registro) ficam fora do índice.
-    assert porto_alegre["unscored_votes"] == 40
-    assert porto_alegre["coverage_pct"] == pytest.approx(80.0)
-    assert porto_alegre["blocks"]["left_votes"] == 100
-    assert porto_alegre["blocks"]["center_votes"] == 0
-    assert porto_alegre["blocks"]["right_votes"] == 60
-    assert porto_alegre["blocks"]["left_pct"] == pytest.approx(62.5)
-    assert porto_alegre["blocks"]["right_pct"] == pytest.approx(37.5)
-    assert porto_alegre["unscored_parties"] == [
+    goiania = items["5208707"]
+    assert goiania["spectrum_index"] == pytest.approx(4.975)
+    assert goiania["total_votes"] == 200
+    assert goiania["scored_votes"] == 160
+    assert goiania["unscored_votes"] == 40
+    assert goiania["coverage_pct"] == pytest.approx(80.0)
+    assert goiania["blocks"]["left_votes"] == 100
+    assert goiania["blocks"]["center_votes"] == 0
+    assert goiania["blocks"]["right_votes"] == 60
+    assert goiania["blocks"]["left_pct"] == pytest.approx(62.5)
+    assert goiania["blocks"]["right_pct"] == pytest.approx(37.5)
+    assert goiania["unscored_parties"] == [
         {"party": "PSL", "votes": 30},
         {"party": "FICTICIA", "votes": 10},
     ]
 
-    # Canoas: (60 × 2,68 + 60 × 8,80) ÷ 120 = 688,8 ÷ 120 = 5,74.
-    canoas = items["4304606"]
-    assert canoas["spectrum_index"] == pytest.approx(5.74)
-    assert canoas["scored_votes"] == 120
-    assert canoas["unscored_votes"] == 80
-    assert canoas["coverage_pct"] == pytest.approx(60.0)
-    assert canoas["unscored_parties"] == [
+    anapolis = items["5201108"]
+    assert anapolis["spectrum_index"] == pytest.approx(5.74)
+    assert anapolis["scored_votes"] == 120
+    assert anapolis["unscored_votes"] == 80
+    assert anapolis["coverage_pct"] == pytest.approx(60.0)
+    assert anapolis["unscored_parties"] == [
         {"party": "PSL", "votes": 50},
         {"party": "FICTICIA", "votes": 30},
     ]

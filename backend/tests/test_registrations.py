@@ -1,34 +1,38 @@
+"""CRUD e importação de cadastros: minimização de localização, consentimento, auditoria.
+
+Cadastro é a única rota que valida CEP e coordenada contra o estado, então aqui o município
+precisa ser real do estado (CEP e coordenada dentro das faixas). O código do IBGE é real;
+TSE e eleitorado são valores de teste (só o TSE precisa ser único). A coordenada gravada é
+arredondada para 3 casas.
+"""
+
 from __future__ import annotations
 
 from conftest import login_admin
 from fastapi.testclient import TestClient
 from sqlalchemy import select
 
+from app import estado
 from app.database import SessionLocal
 from app.models import CampaignRegistration, Municipality, User
 
 
-# Cadastro é a única rota que valida CEP e coordenada contra o estado, então
-# aqui o município precisa ser do Rio Grande do Sul de verdade: CEP começando
-# em 9 e coordenada dentro da caixa do RS. Código do IBGE é real; código do
-# TSE e eleitorado são só valores de teste (nenhuma checagem confere contra a
-# lista oficial, o TSE só precisa ser único).
 def seed_municipalities() -> None:
     with SessionLocal() as db:
         db.add_all(
             [
                 Municipality(
-                    ibge_code="4314902",
+                    ibge_code="5208707",
                     tse_code="90000",
-                    name="Porto Alegre",
-                    uf="RS",
+                    name="Goiânia",
+                    uf="GO",
                     electorate_2026=1_100_000,
                 ),
                 Municipality(
-                    ibge_code="4304606",
+                    ibge_code="5201108",
                     tse_code="90001",
-                    name="Canoas",
-                    uf="RS",
+                    name="Anápolis",
+                    uf="GO",
                     electorate_2026=280_000,
                 ),
             ]
@@ -36,14 +40,25 @@ def seed_municipalities() -> None:
         db.commit()
 
 
-def payload(reference: str, *, neighborhood: str = "Centro Histórico") -> dict:
+# Um CEP e um ponto válidos para QUALQUER estado configurado: o início da primeira faixa de
+# CEP e o centro da caixa de validação de app/estado.py.
+_CEP_INICIO = f"{estado.CEP_FAIXAS[0][0]:08d}"
+CEP_VALIDO = f"{_CEP_INICIO[:5]}-{_CEP_INICIO[5:]}"
+CEP_PREFIXO_VALIDO = _CEP_INICIO[:5]
+LATITUDE_VALIDA = round((estado.LATITUDE_MIN + estado.LATITUDE_MAX) / 2, 4)
+LONGITUDE_VALIDA = round((estado.LONGITUDE_MIN + estado.LONGITUDE_MAX) / 2, 4)
+_CEP_MEIO = f"{(estado.CEP_FAIXAS[0][0] + estado.CEP_FAIXAS[0][1]) // 2:08d}"
+OUTRO_CEP_VALIDO = f"{_CEP_MEIO[:5]}-{_CEP_MEIO[5:]}"
+
+
+def payload(reference: str, *, neighborhood: str = "Setor Central") -> dict:
     return {
         "external_reference": reference,
-        "municipality_ibge_code": "4314902",
-        "cep": "90010-150",
+        "municipality_ibge_code": "5208707",
+        "cep": CEP_VALIDO,
         "neighborhood": neighborhood,
-        "latitude": -30.0301,
-        "longitude": -51.2301,
+        "latitude": LATITUDE_VALIDA,
+        "longitude": LONGITUDE_VALIDA,
         "geocode_precision": "cep_centroid",
         "source": "field",
         "follow_up_status": "pending",
@@ -70,11 +85,10 @@ def test_registration_crud_minimizes_location_and_revokes_consent(
         )
         assert response.status_code == 201
         body = response.json()
-        assert body["cep_prefix"] == "90010"
+        assert body["cep_prefix"] == CEP_PREFIXO_VALIDO
         assert "cep" not in body
         assert "external_reference" not in body
-        # Minimização de localização: a coordenada é arredondada para 3 casas.
-        assert body["latitude"] == -30.03
+        assert body["latitude"] == round(LATITUDE_VALIDA, 3)
         created_ids.append(body["id"])
 
     duplicate = client.post(
@@ -128,11 +142,11 @@ def test_registration_import_is_atomic_and_audited(
     second = payload("IMPORT-2")
     second.update(
         {
-            "municipality_ibge_code": "4304606",
-            "cep": "92010-260",
+            "municipality_ibge_code": "5201108",
+            "cep": OUTRO_CEP_VALIDO,
             "neighborhood": "Centro",
-            "latitude": -29.9178,
-            "longitude": -51.1844,
+            "latitude": round(LATITUDE_VALIDA + 0.1, 4),
+            "longitude": round(LONGITUDE_VALIDA + 0.1, 4),
             "source": "event",
         }
     )

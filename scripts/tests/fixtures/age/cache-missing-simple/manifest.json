@@ -11,22 +11,22 @@
   "batches": [
     {
       "file": "agregados_9514_state.json",
-      "url": "https://servicodados.ibge.gov.br/api/v3/agregados/9514/periodos/2022/variaveis/93?localidades=N3[43]&classificacao=287[all]",
+      "url": "https://servicodados.ibge.gov.br/api/v3/agregados/9514/periodos/2022/variaveis/93?localidades=N3[52]&classificacao=287[all]",
       "level": "N3",
       "localities": [
-        "43"
+        "52"
       ],
-      "sha256": "af33c4aa7fb2891019d8f23f86592b189db66d7b94940d26b9003267934384b6"
+      "sha256": "4f536b8ce93bd828d9273b78abfe816ab8b948f13d9eeb415cecc08142e69e28"
     },
     {
       "file": "agregados_9514_batch_001.json",
-      "url": "https://servicodados.ibge.gov.br/api/v3/agregados/9514/periodos/2022/variaveis/93?localidades=N6[4300034,4314902]&classificacao=287[all]",
+      "url": "https://servicodados.ibge.gov.br/api/v3/agregados/9514/periodos/2022/variaveis/93?localidades=N6[5201207,5208707]&classificacao=287[all]",
       "level": "N6",
       "localities": [
-        "4300034",
-        "4314902"
+        "5201207",
+        "5208707"
       ],
-      "sha256": "fe741f3c941b451007d098f70580ab9de91dbf21b021676256ac5a6c6357059b"
+      "sha256": "1733bc48556336d78078f8505bcfeb11c698ebde98190620c4f71c4d56671a5e"
     }
   ]
 }

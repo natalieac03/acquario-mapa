@@ -1,0 +1,11 @@
+# Contexto do build da imagem web (Dockerfile e Dockerfile.railway).
+# O build só precisa do frontend; o backend tem a própria imagem.
+node_modules
+dist
+.git
+*.zip
+.env
+.env.local
+dados_tse/
+backend/
+.backups/

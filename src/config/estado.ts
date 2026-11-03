@@ -1,33 +1,43 @@
 /**
- * ARQUIVO GERADO por scripts/aplicar_campanha.sh a partir do campanha.conf.
- * NÃO EDITE À MÃO: a próxima aplicação sobrescreve. Para mudar qualquer
- * valor, edite o campanha.conf e rode o aplicador de novo.
+ * ARQUIVO GERADO por scripts/aplicar_campanha.py a partir do campanha.conf.
+ * Não edite à mão: para regerar, edite o campanha.conf e rode, na raiz,
+ * python3 scripts/aplicar_campanha.py.
+ *
+ * Configuração do estado no frontend: sigla, nome, código IBGE, municípios esperados
+ * (validação dura no ETL), centro e limites do mapa, capital e faixas de CEP; as URLs
+ * do IBGE saem da sigla. scripts/estado.py e backend/app/estado.py saem do mesmo conf,
+ * e um teste compara os três.
  */
 
-/**
- * Fonte única da verdade sobre "que estado é este".
- */
 export const ESTADO = {
-  /** Sigla usada pelo TSE e pelo IBGE nas URLs e nos arquivos de dados. */
   uf: "RS",
   nome: "Rio Grande do Sul",
-  /** Código numérico do IBGE. Todo código municipal do estado começa com ele. */
+  de: "do Rio Grande do Sul",
+  em: "no Rio Grande do Sul",
   codigoIbge: "43",
   municipios: 497,
-  /** Centro aproximado para o enquadramento inicial do mapa. */
   centro: { lat: -29.7, lng: -53.4 },
-  /** Retângulo que contém o estado, com folga; restringe a navegação do mapa. */
   limites: {
     north: -26.9,
     south: -33.9,
     west: -57.8,
     east: -49.5,
   },
-  /** Capital: usada como exemplo em textos de interface e sugestões do agente. */
   capital: { nome: "Porto Alegre", codigoIbge: "4314902" },
-  /** Primeiro dígito do CEP do estado; valida endereços na tela de cadastros. */
-  cepPrefixo: "9",
+  cepFaixas: [
+    [90_000_000, 99_999_999],
+  ],
 } as const;
+
+export function cepPertenceAoEstado(cepDigitos: string): boolean {
+  if (!/^\d{8}$/.test(cepDigitos)) return false;
+  const numero = Number(cepDigitos);
+  return ESTADO.cepFaixas.some(([inicio, fim]) => inicio <= numero && numero <= fim);
+}
+
+export function codigoIbgeDoEstado(codigo: string): boolean {
+  return /^\d{7}$/.test(codigo) && codigo.startsWith(ESTADO.codigoIbge);
+}
 
 const parametrosMalha = new URLSearchParams({
   formato: "application/vnd.geo+json",
@@ -35,7 +45,6 @@ const parametrosMalha = new URLSearchParams({
   intrarregiao: "municipio",
 });
 
-/** Malha municipal oficial, buscada em runtime (não versionamos o GeoJSON). */
 export const URL_MALHA_MUNICIPAL =
   `https://servicodados.ibge.gov.br/api/v3/malhas/estados/${ESTADO.uf}?${parametrosMalha.toString()}`;
 

@@ -1,3 +1,18 @@
+/**
+ * Modelo de relatório (reportModel/reportStats) que alimenta Excel e PDF, com payloads sintéticos
+ * no shape de process_candidato_foco.py: não depende de src/data e nenhum teste é pulado. O
+ * snapshot territorial tem 12 municípios porque abaixo do mínimo de 10 nenhum indicador entra.
+ * 1. Ausência nunca vira zero: null segue null no plano do Excel (célula vazia; 0 faria a coluna
+ *    somar mentira) e vira travessão no PDF; zero apurado continua zero; primeira linha de série de
+ *    crescimento tem variação vazia; município sem denominador fica no quadro com célula vazia.
+ * 2. pt-BR com as casas declaradas; ano sem separador de milhar; coluna texto sem formato numérico
+ *    no Excel (código IBGE com zero à esquerda); data e nome de arquivo no fuso de Brasília.
+ * 3. Conjunto pendente não vira aba: só a capa, declarado como não gerado. Pleito municipal declara
+ *    quadro, concentração e cruzamento como não gerados e mede o cartão pela cidade.
+ * 4. Nome de arquivo, aba (limites do Excel, únicos) e recorte batem com a tela; trajetória em ordem
+ *    cronológica sem total (votos de eleições diferentes não se somam); código IBGE e eleitorado só
+ *    no Excel; cruzamento declara exclusões e ressalvas; texto do PDF troca o que cp1252 não tem.
+ */
 import assert from "node:assert/strict";
 import test from "node:test";
 import type {
@@ -5,15 +20,15 @@ import type {
   CandidateDataset,
   CandidateMunicipio,
   StatsIndicatorSource,
-} from "../../src/types/candidate.ts";
-import { buildGrowthModel } from "../../src/utils/candidateStats.ts";
-import { buildCareerOverview } from "../../src/utils/candidateStats.ts";
+} from "../../src/types/candidate/index.ts";
+import { buildGrowthModel } from "../../src/utils/candidateStats/index.ts";
+import { buildCareerOverview } from "../../src/utils/candidateStats/index.ts";
 import { buildTrajectory } from "../../src/utils/candidate.ts";
 import {
   buildReportDataset,
   type ReportDataset,
 } from "../../src/utils/reportDataset.ts";
-import { buildReportAnalysis } from "../../src/utils/reportAnalysis.ts";
+import { buildReportAnalysis } from "../../src/utils/reportAnalysis/index.ts";
 import { toPdfText, getPdfColumns } from "../../src/utils/exportPdf.ts";
 import {
   buildCoverBlocks,
@@ -29,29 +44,15 @@ import {
   type ReportColumn,
   type ReportDocument,
   type ReportTable,
-} from "../../src/utils/reportModel.ts";
+} from "../../src/utils/reportModel/index.ts";
 import {
   buildContestReport,
   buildGrowthReport,
   buildIndicatorTable,
   buildMunicipiosTable,
   buildTrajectoryReport,
-} from "../../src/utils/reportStats.ts";
-
-/**
- * Payloads SINTÉTICOS inline, espelhando o shape de
- * `process_candidato_foco.py`. Nada aqui depende dos snapshots de `src/data`:
- * nesta instalação eles são placeholders, e a camada de relatório precisa ser
- * verificável antes de qualquer `gerar_dados.sh`. NENHUM teste é pulado.
- *
- * O que estes testes protegem, em ordem de gravidade:
- *
- * 1. valor ausente nunca vira zero em nenhuma saída — numa planilha isso é
- *    pior que na tela, porque a coluna soma;
- * 2. número e percentual saem em pt-BR, com as casas declaradas;
- * 3. conjunto pendente não vira aba: sai declarado como não gerado;
- * 4. nome de arquivo, nome de aba e recorte batem com o que estava na tela.
- */
+} from "../../src/utils/reportStats/index.ts";
+import { ESTADO } from "../../src/config/estado.ts";
 
 const AGORA = new Date("2026-08-17T17:32:00Z");
 
@@ -86,8 +87,8 @@ function contest(
     round: 1,
     candidatura: {
       sqCandidato: "1",
-      nomeCompleto: "CANDIDATA EXEMPLO",
-      nomeUrna: "Paulo Pimenta",
+      nomeCompleto: "ADRIANA ACCORSI",
+      nomeUrna: "Dra. Adriana Accorsi",
       partido: "PT",
       numero: "1313",
       situacaoCandidatura: "Deferido",
@@ -116,7 +117,7 @@ function dataset(): CandidateDataset {
     metadata: {
       schemaVersion: 1,
       state: "GO",
-      slug: "candidata-principal",
+      slug: "adriana-accorsi",
       pleitos: 2,
       anos: [2018, 2022],
       cargos: ["Deputado Federal"],
@@ -135,7 +136,7 @@ function datasetPendente(): CandidateDataset {
     metadata: {
       schemaVersion: 1,
       state: "GO",
-      slug: "candidata-principal",
+      slug: "adriana-accorsi",
       status: "pendente",
       pleitos: 0,
       anos: [],
@@ -145,11 +146,6 @@ function datasetPendente(): CandidateDataset {
   };
 }
 
-/**
- * Snapshot territorial sintético: 12 municípios com eleitorado, gênero e
- * alfabetização. Doze porque o mínimo de amostra do motor é 10 — abaixo disso
- * nenhum indicador entra, e o que se quer verificar aqui é a tabela montada.
- */
 function fonteIndicadores(): StatsIndicatorSource {
   const municipalities: StatsIndicatorSource["electorate"]["municipalities"] = {};
   const literacy: StatsIndicatorSource["literacy"]["municipalities"] = {};
@@ -171,7 +167,6 @@ function fonteIndicadores(): StatsIndicatorSource {
       literacyRate: 90 + indice * 0.5,
     };
   }
-  // Os três municípios do pleito sintético entram no snapshot também.
   for (const [ibge, nome] of [
     ["5208707", "Goiânia"],
     ["5201405", "Anápolis"],
@@ -195,7 +190,6 @@ function fonteIndicadores(): StatsIndicatorSource {
   };
 }
 
-/** Pleito com municípios suficientes para os indicadores existirem. */
 function contestAmplo(): CandidateContest {
   const municipios: CandidateContest["municipios"] = {};
   for (let indice = 0; indice < 12; indice += 1) {
@@ -213,10 +207,6 @@ function universo(contestAlvo: CandidateContest = contestAmplo()): ReportDataset
     source: fonteIndicadores(),
   });
 }
-
-/* -------------------------------------------------------------------------
- * 1. Ausência nunca vira zero
- * ------------------------------------------------------------------------- */
 
 test("célula nula vira vazio no plano do Excel, nunca 0", () => {
   const table: ReportTable = {
@@ -251,10 +241,7 @@ test("célula nula vira vazio no plano do Excel, nunca 0", () => {
   const sheet = plan.sheets[1];
   assert.equal(sheet.kind, "dados");
   if (sheet.kind !== "dados") return;
-  // A linha ausente segue null no plano — o renderer grava null como célula
-  // vazia. Se algum dia isso virar 0, a coluna passa a somar uma mentira.
   assert.deepEqual(sheet.table.rows[1], ["Campinas", null, null]);
-  // Zero apurado continua zero: os dois casos NÃO se confundem.
   assert.deepEqual(sheet.table.rows[2], ["Vila Nova", 0, 0]);
 });
 
@@ -269,16 +256,11 @@ test("célula nula vira travessão no texto do PDF, nunca 0", () => {
   );
 });
 
-/* -------------------------------------------------------------------------
- * 2. Formatação pt-BR e casas declaradas
- * ------------------------------------------------------------------------- */
-
 test("número e percentual saem em pt-BR com as casas declaradas", () => {
   assert.equal(
     formatReportCell(1234567, { header: "Votos", format: "inteiro" }),
     "1.234.567",
   );
-  // Ano nunca leva separador de milhar.
   assert.equal(formatReportCell(2024, { header: "Ano", format: "numero" }), "2024");
   assert.equal(
     formatReportCell(25.456, {
@@ -312,8 +294,6 @@ test("formato numérico do Excel declara as mesmas casas", () => {
     getExcelNumberFormat({ header: "a", format: "decimal", decimals: 1 }),
     "[$-416]#,##0.0",
   );
-  // Texto não recebe formato numérico: um código IBGE com zero à esquerda não
-  // pode ser reinterpretado como número.
   assert.equal(getExcelNumberFormat({ header: "a", format: "texto" }), null);
 });
 
@@ -327,17 +307,13 @@ test("data de geração e nome de arquivo usam o fuso de Brasília", () => {
   });
   assert.equal(
     buildReportFilename(doc, "xlsx"),
-    "relatorio-trajetoria-candidata-principal-2026-08-17.xlsx",
+    "relatorio-trajetoria-adriana-accorsi-2026-08-17.xlsx",
   );
   assert.equal(
     buildReportFilename(doc, "pdf"),
-    "relatorio-trajetoria-candidata-principal-2026-08-17.pdf",
+    "relatorio-trajetoria-adriana-accorsi-2026-08-17.pdf",
   );
 });
-
-/* -------------------------------------------------------------------------
- * 3. Nomes de aba
- * ------------------------------------------------------------------------- */
 
 test("nome de aba respeita os limites do Excel e continua único", () => {
   assert.equal(sanitizeSheetName("Municípios 2022 / 1º turno"), "Municípios 2022 1º turno");
@@ -354,10 +330,6 @@ test("nome de aba respeita os limites do Excel e continua único", () => {
   ]);
 });
 
-/* -------------------------------------------------------------------------
- * 4. Conjunto pendente não vira aba
- * ------------------------------------------------------------------------- */
-
 test("dataset pendente não gera aba de dados — sai declarado como não gerado", () => {
   const doc = buildTrajectoryReport({
     dataset: datasetPendente(),
@@ -371,7 +343,6 @@ test("dataset pendente não gera aba de dados — sai declarado como não gerado
   assert.equal(hasExportableContent(doc), false);
 
   const plan = buildWorkbookPlan(doc);
-  // Só a capa: nenhuma aba de dados foi inventada para o conjunto pendente.
   assert.equal(plan.sheets.length, 1);
   assert.equal(plan.sheets[0].kind, "capa");
   const capa = buildCoverBlocks(doc);
@@ -396,22 +367,14 @@ test("pleito municipal declara o ranking e o cruzamento como não gerados", () =
     reportDataset: universo(municipal),
     generatedAt: AGORA,
   });
-  // Sobra só o resumo executivo: quadro de municípios, concentração e
-  // cruzamento não existem numa disputa de uma cidade só, e os três saem
-  // declarados em vez de virarem tabela de uma linha.
   assert.deepEqual(
     doc.tables.map((tabela) => tabela.id),
     ["resumo"],
   );
   assert.equal(doc.omitted.length, 3);
   assert.match(doc.omitted[0].reason, /Goiânia/);
-  // A régua do cartão é a da cidade, não a do estado.
   assert.equal(doc.highlights[0].label, "Votos em Goiânia");
 });
-
-/* -------------------------------------------------------------------------
- * 5. Montagem do modelo a partir do dataset sintético
- * ------------------------------------------------------------------------- */
 
 test("relatório da trajetória monta capa, cartões e a tabela do recorte", () => {
   const base = dataset();
@@ -421,8 +384,8 @@ test("relatório da trajetória monta capa, cartões e a tabela do recorte", () 
     trajectory: buildTrajectory(base),
     generatedAt: AGORA,
   });
-  assert.equal(doc.candidatura, "Paulo Pimenta · PT");
-  assert.equal(doc.estado, "Goiás");
+  assert.equal(doc.candidatura, "Dra. Adriana Accorsi · PT");
+  assert.equal(doc.estado, ESTADO.nome);
   assert.equal(doc.tables.length, 1);
 
   const tabela = doc.tables[0];
@@ -438,8 +401,6 @@ test("relatório da trajetória monta capa, cartões e a tabela do recorte", () 
       "Municípios com voto",
     ],
   );
-  // Ordem cronológica e nenhuma linha de total: votos de eleições diferentes
-  // não se somam.
   assert.deepEqual(tabela.rows[0][0], 2018);
   assert.deepEqual(tabela.rows[1][0], 2022);
   assert.equal(tabela.rows.length, 2);
@@ -461,8 +422,6 @@ test("relatório da trajetória monta capa, cartões e a tabela do recorte", () 
 });
 
 test("quadro municipal mantém ausências vazias e leva as técnicas só ao Excel", () => {
-  // Município sem denominador: percentual dos válidos e do partido AUSENTES.
-  // Ele continua no quadro — com célula vazia —, em vez de sumir dele.
   const semDenominador = contest("2022-6-1", 2022, {
     municipios: {
       "5208707": municipio("Goiânia", 40000),
@@ -486,7 +445,6 @@ test("quadro municipal mantém ausências vazias e leva as técnicas só ao Exce
   assert.equal(luziania[8], null, "posição não apurada fica vazia");
 
   const colunasPdf = getPdfColumns(tabela).map((coluna) => coluna.header);
-  // Código IBGE e eleitorado ficam só na planilha: o PDF é de leitura.
   assert.deepEqual(colunasPdf, [
     "Posição",
     "Município",
@@ -505,8 +463,6 @@ test("quadro municipal mantém ausências vazias e leva as técnicas só ao Exce
 });
 
 test("capítulo de cruzamento declara exclusões, estatística e as ressalvas", () => {
-  // Um município do pleito não tem denominador: fica fora da análise e é
-  // declarado, em vez de entrar valendo zero.
   const alvo = contestAmplo();
   alvo.municipios["5200003"] = municipio("Município 3", 1360, {
     percentualValidos: null,
@@ -551,18 +507,13 @@ test("crescimento deixa vazio o pleito sem apuração do recorte", () => {
   const colunaVariacao = tabela.columns.findIndex((coluna) =>
     coluna.header.startsWith("Variação"),
   );
-  // Primeira linha de cada série não tem pleito anterior: variação VAZIA, não 0.
   assert.equal(tabela.rows[0][colunaVariacao], null);
   assert.equal(typeof tabela.rows[0][colunaVotos], "number");
   assert.equal(
     buildReportFilename(doc, "xlsx"),
-    "relatorio-crescimento-candidata-principal-federais-estaduais-2026-08-17.xlsx",
+    "relatorio-crescimento-adriana-accorsi-federais-estaduais-2026-08-17.xlsx",
   );
 });
-
-/* -------------------------------------------------------------------------
- * 6. Larguras e texto do PDF
- * ------------------------------------------------------------------------- */
 
 test("largura da coluna acompanha o conteúdo já formatado", () => {
   const table: ReportTable = {
@@ -576,7 +527,6 @@ test("largura da coluna acompanha o conteúdo já formatado", () => {
     source: { label: "TSE" },
   };
   const [largaUf, largaVotos] = computeColumnWidths(table);
-  // "Aparecida de Goiânia" (20) + folga; "1.234.567" (9) fica no piso.
   assert.ok(largaUf >= 22, `esperava >= 22, veio ${largaUf}`);
   assert.equal(largaVotos, 11);
 });
@@ -586,14 +536,9 @@ test("texto do PDF preserva a acentuação e transcreve o que a fonte não tem",
     toPdfText("Goiânia · Anápolis · Luziânia — eleição, índice, ação"),
     "Goiânia · Anápolis · Luziânia — eleição, índice, ação",
   );
-  // A seta não existe em cp1252 e sairia como lixo no PDF.
   assert.equal(toPdfText("2016 → 2020"), "2016 -> 2020");
   assert.equal(toPdfText("índice 0–10 “aspas”"), "índice 0–10 “aspas”");
 });
-
-/* -------------------------------------------------------------------------
- * 7. Documento vazio não vira arquivo
- * ------------------------------------------------------------------------- */
 
 test("documento sem nenhuma linha não é exportável", () => {
   const doc: ReportDocument = {

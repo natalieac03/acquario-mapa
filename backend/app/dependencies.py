@@ -1,3 +1,15 @@
+"""Dependências de autenticação, papel e CSRF das rotas.
+
+AUTH_REQUIRED=false: toda requisição vale como DEMO_EMAIL. Esse usuário é gravado no banco de
+verdade porque cadastro e auditoria guardam user_id com chave estrangeira; a senha tem hash
+impossível de casar, então a conta não entra pela tela de login se o modo for desligado.
+O lifespan cria o usuário na subida; se o banco for limpo com a API no ar, requisições
+simultâneas disputam o INSERT e a que perde (IntegrityError) desfaz e relê o vencedor.
+A sessão dele é só de memória (sem cookie não há token, e só as rotas de /auth a leem).
+verify_csrf: header X-CSRF-Token igual ao cookie e o hash dele igual ao da sessão. Sem login
+não há cookie de sessão nem token a conferir: o CSRF protege uma sessão que ali não existe.
+"""
+
 from __future__ import annotations
 
 import hmac
@@ -7,6 +19,7 @@ from typing import Annotated
 
 from fastapi import Depends, HTTPException, Request, status
 from sqlalchemy import select
+from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session, joinedload
 
 from .config import get_settings
@@ -14,7 +27,6 @@ from .database import get_db
 from .models import AuthSession, User, utcnow
 from .security import CSRF_COOKIE, CSRF_HEADER, SESSION_COOKIE, hash_secret
 
-# Identidade usada quando AUTH_REQUIRED=false (modo demonstração).
 DEMO_EMAIL = "demonstracao@local"
 DEMO_ROLE = "coordinator"
 
@@ -29,34 +41,35 @@ def _as_utc(value: datetime) -> datetime:
     return value if value.tzinfo else value.replace(tzinfo=UTC)
 
 
-def _demo_context(db: Session) -> AuthContext:
-    """Sessão de demonstração para AUTH_REQUIRED=false.
-
-    O usuário é gravado no banco de verdade porque cadastro e auditoria
-    guardam user_id com chave estrangeira: um usuário só de memória faria a
-    primeira escrita falhar. A senha fica com um hash impossível de casar,
-    então essa conta não serve para entrar pela tela de login se o modo for
-    desligado depois.
-    """
+def garantir_usuario_demo(db: Session) -> User:
     user = db.scalar(select(User).where(User.email == DEMO_EMAIL))
     if user is None:
-        user = User(
-            email=DEMO_EMAIL,
-            full_name="Demonstração",
-            password_hash="login-desativado",
-            role=DEMO_ROLE,
-            is_active=True,
+        db.add(
+            User(
+                email=DEMO_EMAIL,
+                full_name="Demonstração",
+                password_hash="login-desativado",
+                role=DEMO_ROLE,
+                is_active=True,
+            )
         )
-        db.add(user)
-        db.commit()
-        db.refresh(user)
-    elif not user.is_active or user.role != DEMO_ROLE:
+        try:
+            db.commit()
+        except IntegrityError:
+            db.rollback()
+        user = db.scalar(select(User).where(User.email == DEMO_EMAIL))
+        if user is None:
+            raise RuntimeError(f"Usuário {DEMO_EMAIL} não pôde ser criado nem lido.")
+    if not user.is_active or user.role != DEMO_ROLE:
         user.is_active = True
         user.role = DEMO_ROLE
         db.commit()
+    return user
 
-    # Sessão só de memória: sem cookie não há token para guardar, e nada fora
-    # das rotas de /auth lê os campos dela.
+
+def _demo_context(db: Session) -> AuthContext:
+    user = garantir_usuario_demo(db)
+
     sessao = AuthSession(
         id="demo",
         user_id=user.id,
@@ -101,14 +114,9 @@ def get_auth_context(
     return context
 
 
-def require_csrf(
-    request: Request,
-    context: Annotated[AuthContext, Depends(get_auth_context)],
-) -> AuthContext:
-    # Sem login não existe cookie de sessão, então não há token CSRF para
-    # conferir. O CSRF protege uma sessão que aqui não existe.
+def verify_csrf(request: Request, context: AuthContext) -> None:
     if not get_settings().auth_required:
-        return context
+        return
 
     header_token = request.headers.get(CSRF_HEADER)
     cookie_token = request.cookies.get(CSRF_COOKIE)
@@ -118,6 +126,13 @@ def require_csrf(
         raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="Token CSRF inválido.")
     if not hmac.compare_digest(hash_secret(header_token), context.session.csrf_hash):
         raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="Token CSRF inválido.")
+
+
+def require_csrf(
+    request: Request,
+    context: Annotated[AuthContext, Depends(get_auth_context)],
+) -> AuthContext:
+    verify_csrf(request, context)
     return context
 
 

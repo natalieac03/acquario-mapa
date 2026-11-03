@@ -1,7 +1,16 @@
+/**
+ * Legenda da camada do desempenho da candidata.
+ *
+ * Duas leituras, decididas pelo dado e não pelo cargo: com distribuição, cinco
+ * faixas por quintil; sem escala por quantil existe no máximo UM município com
+ * valor (pleito municipal, ou estadual com um só denominador), e a legenda mostra
+ * uma faixa, o município medido e a frase que explica o mapa cinza, sem a qual
+ * ele parece defeito.
+ */
 import { RotateCcw, TrendingUp } from "lucide-react";
 import type { AnalysisBand } from "../types/analysis";
-import type { CandidateLayerModel } from "../types/candidate";
-import { ALL_ANALYSIS_BANDS } from "../utils/analysis";
+import type { CandidateLayerModel } from "../types/candidate/index.ts";
+import { ALL_ANALYSIS_BANDS } from "../utils/analysis/index.ts";
 import { formatRankingValue } from "../utils/candidate";
 import {
   CANDIDATE_LAYER_COLORS,
@@ -15,12 +24,6 @@ type CandidateLegendProps = {
   onShowAllBands: () => void;
 };
 
-/**
- * Legenda da camada do desempenho dela. Duas leituras, decididas pelo dado e
- * não pelo cargo: com distribuição, cinco faixas por quintil; com um valor só
- * (caso do pleito municipal), uma faixa e a frase que explica o mapa cinza,
- * sem a qual ele parece defeito.
- */
 export function CandidateLegend({
   model,
   onToggleBand,
@@ -29,8 +32,6 @@ export function CandidateLegend({
   const allBandsActive =
     model.activeBands.length === ALL_ANALYSIS_BANDS.length;
   const cidade = model.escopoMunicipal;
-  /* Sem escala por quantil existe no máximo UM município com valor. A regra é
-     do dado, não do cargo: pleito estadual com um só denominador cai aqui. */
   const unicoItem = model.escalaPorQuantil
     ? null
     : model.allItems.find((item) => item.value !== null) ?? null;
@@ -85,7 +86,6 @@ export function CandidateLegend({
               );
             })
           : unicoItem && (
-              /* Um valor só: sem faixa por quintil, mostra o município medido. */
               <div className="legend-item legend-item--active">
                 <span
                   className="legend-swatch"
@@ -133,7 +133,7 @@ export function CandidateLegend({
         {model.escalaPorQuantil
           ? `faixas por quintis dos ${formatInteger(model.medidosCount)} municípios com valor`
           : cidade
-            ? `pleito municipal: a disputa aconteceu só em ${cidade.nome}, os demais ficam cinza porque ela não estava na urna deles, não porque tiveram zero voto`
+            ? `pleito municipal: a disputa aconteceu só em ${cidade.nome}, e os demais municípios ficam cinza porque ela não estava na urna deles — não porque tiveram zero voto`
             : `${formatInteger(model.medidosCount)} município(s) com valor nesta métrica: sem distribuição, não há faixas por quintil para desenhar`}
         {model.denominadorNota ? ` · ${model.denominadorNota}` : ""}
         {model.eleitoradoPendente && model.metricId === "votos"

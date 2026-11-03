@@ -1,4 +1,6 @@
-import { useCallback, useEffect, useState } from "react";
+/** Histórico, favoritos e comparação de municípios, persistidos por usuário. */
+import { useCallback } from "react";
+import { usePersistentState } from "./usePersistentState";
 import type { MunicipalitySelectionEvent } from "../types/workspace";
 import {
   addComparisonId,
@@ -10,71 +12,37 @@ import {
   toggleMunicipalityId,
 } from "../utils/workspace";
 
-const HISTORY_STORAGE_KEY = "acqr:municipality-history:v1";
-const FAVORITES_STORAGE_KEY = "acqr:municipality-favorites:v1";
-const COMPARISON_STORAGE_KEY = "acqr:municipality-comparison:v1";
-
-function readStorage(key: string) {
-  if (typeof window === "undefined") return null;
-
-  try {
-    const value = window.localStorage.getItem(key);
-    return value ? (JSON.parse(value) as unknown) : null;
-  } catch {
-    return null;
-  }
-}
-
-function writeStorage(key: string, value: unknown) {
-  if (typeof window === "undefined") return;
-
-  try {
-    window.localStorage.setItem(key, JSON.stringify(value));
-  } catch {
-    // A interface continua funcional quando o armazenamento está indisponível.
-  }
-}
 
 export function useTerritorialWorkspace(validIds: ReadonlySet<string>) {
-  const [history, setHistory] = useState(() =>
-    sanitizeHistoryEntries(readStorage(HISTORY_STORAGE_KEY), validIds),
+  const [history, setHistory] = usePersistentState("municipality-history:v1", (bruto) =>
+    sanitizeHistoryEntries(bruto, validIds),
   );
-  const [favorites, setFavorites] = useState(() =>
-    sanitizeMunicipalityIds(readStorage(FAVORITES_STORAGE_KEY), validIds),
+  const [favorites, setFavorites] = usePersistentState("municipality-favorites:v1", (bruto) =>
+    sanitizeMunicipalityIds(bruto, validIds),
   );
-  const [comparison, setComparison] = useState(() =>
-    sanitizeMunicipalityIds(
-      readStorage(COMPARISON_STORAGE_KEY),
-      validIds,
-      MAX_COMPARISON_ITEMS,
-    ),
-  );
-
-  useEffect(() => writeStorage(HISTORY_STORAGE_KEY, history), [history]);
-  useEffect(() => writeStorage(FAVORITES_STORAGE_KEY, favorites), [favorites]);
-  useEffect(
-    () => writeStorage(COMPARISON_STORAGE_KEY, comparison),
-    [comparison],
+  const [comparison, setComparison] = usePersistentState(
+    "municipality-comparison:v1",
+    (bruto) => sanitizeMunicipalityIds(bruto, validIds, MAX_COMPARISON_ITEMS),
   );
 
   const recordVisit = useCallback((event: MunicipalitySelectionEvent) => {
     setHistory((current) => addHistoryEntry(current, event));
-  }, []);
+  }, [setHistory]);
 
   const toggleFavorite = useCallback((id: string) => {
     setFavorites((current) => toggleMunicipalityId(current, id));
-  }, []);
+  }, [setFavorites]);
 
   const addToComparison = useCallback((id: string) => {
     setComparison((current) => addComparisonId(current, id));
-  }, []);
+  }, [setComparison]);
 
   const removeFromComparison = useCallback((id: string) => {
     setComparison((current) => removeMunicipalityId(current, id));
-  }, []);
+  }, [setComparison]);
 
-  const clearHistory = useCallback(() => setHistory([]), []);
-  const clearComparison = useCallback(() => setComparison([]), []);
+  const clearHistory = useCallback(() => setHistory([]), [setHistory]);
+  const clearComparison = useCallback(() => setComparison([]), [setComparison]);
 
   return {
     history,

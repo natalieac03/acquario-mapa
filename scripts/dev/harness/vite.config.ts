@@ -1,8 +1,3 @@
-import { dirname, resolve } from "node:path";
-import { fileURLToPath } from "node:url";
-import react from "@vitejs/plugin-react";
-import { defineConfig } from "vite";
-
 /**
  * Vite do HARNESS VISUAL — descartável, nunca usado pelo build de produção
  * (o `npm run build` da raiz usa o vite.config.ts da raiz e não conhece este
@@ -14,6 +9,11 @@ import { defineConfig } from "vite";
  *   node scripts/dev/harness/gerar-fixtures.mjs
  *   npx vite --config scripts/dev/harness/vite.config.ts
  */
+import { dirname, resolve } from "node:path";
+import { fileURLToPath } from "node:url";
+import react from "@vitejs/plugin-react";
+import { defineConfig } from "vite";
+
 const aqui = dirname(fileURLToPath(import.meta.url));
 const raiz = resolve(aqui, "../../..");
 
@@ -23,8 +23,8 @@ export default defineConfig({
   resolve: {
     alias: [
       {
-        find: /.*\/data\/candidato\/candidata-principal\.json$/,
-        replacement: resolve(aqui, "fixtures/candidata-principal.json"),
+        find: /.*\/data\/candidato\/adriana-accorsi\.json$/,
+        replacement: resolve(aqui, "fixtures/adriana-accorsi.json"),
       },
       {
         find: /.*\/data\/electorate-go\.json$/,

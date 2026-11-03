@@ -1,73 +1,43 @@
 #!/usr/bin/env python3
-"""Gera a análise submunicipal de Goiás: votação agregada por local de votação.
-
-São duas entradas, ambas do portal de dados abertos do TSE:
-
-1. Votação por seção eleitoral (os mesmos ZIPs do scripts/process_tse_history.py):
-
-       https://dadosabertos.tse.jus.br/dataset/resultados-2018
-       https://dadosabertos.tse.jus.br/dataset/resultados-2022
-
-   Baixe, para cada ano, "Votação nominal por seção eleitoral" da UF GO (traz
-   Governador) e do Brasil (traz Presidente), e coloque os quatro arquivos no
-   mesmo diretório apontado por --sections-dir:
-
-       votacao_secao_2018_GO.zip   votacao_secao_2018_BR.zip
-       votacao_secao_2022_GO.zip   votacao_secao_2022_BR.zip
-
-2. Eleitorado por local de votação, do dataset "Eleitorado Atual":
-
-       https://dadosabertos.tse.jus.br/dataset/eleitorado-atual
-
-   Recurso "Eleitorado por local de votação" (eleitorado_local_votacao.zip).
-   É esse arquivo que amarra zona+seção ao local de votação, com endereço,
-   bairro, CEP e, nas versões recentes, latitude e longitude.
-
-ATENÇÃO AO BAIXAR: o TSE renomeia colunas entre publicações. O script detecta o
-cabeçalho do arquivo de locais em vez de assumir nomes fixos e aceita variações
-conhecidas (NM_BAIRRO/DS_BAIRRO, DS_ENDERECO/NM_ENDERECO, NR_LOCAL_VOTACAO/
-CD_LOCAL_VOTACAO etc.). Ainda assim, confira o cabeçalho do recurso baixado: se
-um campo essencial mudar de nome o script falha listando o cabeçalho encontrado,
-e se um campo opcional (coordenadas, CEP, eleitorado) mudar de nome ele sai como
-nulo. O resumo final avisa quantos locais ficaram sem coordenada.
-
-As seções sem correspondência no cadastro de locais não são descartadas em
-silêncio: os votos órfãos são contados, reportados no metadado e no resumo, e
-passam a ser um erro quando superam 2% dos votos do município no pleito.
-
-A saída é fatiada de propósito, porque o frontend não carrega tudo de uma vez:
-src/data/polling/places.json traz o cadastro dos locais sem votos e
-src/data/polling/votes-<pleito>.json traz os votos por sigla de um único pleito.
-Usa apenas a biblioteca padrão do Python.
-"""
+"""Votação por local de votação para o frontend; só stdlib, módulos irmãos vindos do diretório.
+Entradas do TSE: votacao_secao_<ano>_<UF|BR>.zip (resultados-<ano>) em --sections-dir e o
+"Eleitorado por local de votação" (eleitorado-atual), que liga zona+seção ao local. Ano geral:
+Presidente no BR, Governador na UF; municipal: Prefeito e Vereador só na UF. Só eleição ordinária;
+SQ vazio/negativo = branco/nulo; sem coluna de UF, o estado sai do código municipal. Cabeçalho pelas
+grafias conhecidas: essencial ausente falha, opcional sai nulo e o resumo avisa (salvo o turno);
+coordenada -1/0 = não geocodificado. Sigla na linha desde 2020; em 2018, do consulta_cand por
+SQ_CANDIDATO (o número de urna muda). Índice (ano, turno): o TSE renumera seções entre eleições,
+então cada ano exige o seu cadastro e nunca usa o de outro; a seção pode mudar de local entre turnos
+e o voto vai ao do seu turno (sem coluna de turno: índice único; turno ausente: o mais completo do
+ano, contado). Cadastros lidos do mais novo: atributos e eleitorado vêm do mais recente, (local,
+seção) soma uma vez. Divergência ou conflito no mesmo ano/turno: fica a primeira, conta e alerta.
+Seção órfã nunca some: é contada e falha acima de 2% do município. Saída: places-<uf>.json (nome que
+pollingData.ts carrega; traz o electorateSha256 que um teste confere) e votes-<pleito>.json.
+neighborhood_key replica registrations.ts:normalizeNeighborhoodKey."""
 
 from __future__ import annotations
 
 import argparse
-import csv
-import hashlib
-import io
 import json
-import os
-import tempfile
+import sys
 import unicodedata
 from collections import defaultdict
-from collections.abc import Iterable, Iterator
-from contextlib import contextmanager
+from collections.abc import Iterable
+from dataclasses import dataclass, field
 from datetime import UTC, datetime
 from pathlib import Path
-from typing import Any, BinaryIO
+from typing import Any
 from zipfile import ZipFile
 
 SCHEMA_VERSION = 1
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+from estado import DE_NOME as STATE_NAME_DE  # noqa: E402
+from estado import EM_NOME as STATE_NAME_EM  # noqa: E402
 from estado import UF as STATE  # noqa: E402
+from tse_io import csv_reader, open_csv, parse_int, sha256_file, write_json_atomic  # noqa: E402
+
 OFFICES = {1: "Presidente", 3: "Governador", 11: "Prefeito", 13: "Vereador"}
 
-# Cada ano tem os seus cargos e os seus pacotes, porque o calendário eleitoral
-# brasileiro alterna eleição geral e municipal:
-#   * geral (2018, 2022): Presidente vem no pacote nacional, Governador no da UF;
-#   * municipal (2020, 2024): Prefeito e Vereador vêm só no pacote da UF, e não
-#     existe pacote nacional de votação por seção.
 YEAR_SCOPES: dict[int, dict[str, set[int]]] = {
     2018: {"BR": {1}, STATE: {3}},
     2020: {STATE: {11, 13}},
@@ -76,17 +46,15 @@ YEAR_SCOPES: dict[int, dict[str, set[int]]] = {
 }
 YEARS = tuple(sorted(YEAR_SCOPES))
 from estado import MUNICIPIOS as EXPECTED_MUNICIPALITIES  # noqa: E402
+
 ORDINARY_ELECTION_TYPE = 2
 UNMATCHED_TOLERANCE = 0.02
 COORDINATE_DECIMALS = 5
 CEP_PREFIX_LENGTH = 5
-SOURCE_ENCODING = "latin-1"
 SECTIONS_URL = "https://dadosabertos.tse.jus.br/dataset/resultados-2022"
 PLACES_URL = "https://dadosabertos.tse.jus.br/dataset/eleitorado-atual"
 
-# Marcadores que o TSE usa para "sem informação" em campos numéricos e textuais.
 MISSING_MARKERS = {"", "#NULO#", "#NULO", "#NE#", "#NE", "#NI#", "NA", "N/A", "NULL"}
-# Sentinelas de coordenada ausente: o TSE grava -1 (e às vezes 0) quando não geocodificou.
 COORDINATE_SENTINELS = {-1.0, 0.0}
 
 SECTION_COLUMNS = {
@@ -106,18 +74,12 @@ SECTION_COLUMNS = {
     "SQ_CANDIDATO",
 }
 
-# A sigla é a chave da camada de espectro; aceitamos as duas grafias já vistas.
-# O pacote de 2018 não traz nenhuma delas: lá a sigla só existe no cadastro de
-# candidaturas (consulta_cand), cruzado por SQ_CANDIDATO. Ver load_candidate_parties.
 SECTION_PARTY_COLUMNS = ("SG_PARTIDO", "SG_PARTIDO_VOTAVEL")
 
-# Colunas mínimas do cadastro de candidaturas usado como fallback da sigla.
 CANDIDATE_COLUMNS = {"ANO_ELEICAO", "CD_CARGO", "SQ_CANDIDATO", "SG_PARTIDO"}
 
 CANDIDATES_URL = "https://cdn.tse.jus.br/estatistica/sead/odsele/consulta_cand"
 
-# Colunas do arquivo de locais de votação, em ordem de preferência. Sem estas o
-# cruzamento seção -> local é impossível e o script falha.
 REQUIRED_PLACE_COLUMNS = {
     "municipality": ("CD_MUNICIPIO", "CD_MUNICIPIO_SECAO", "CD_MUNICIPIO_TSE"),
     "zone": ("NR_ZONA", "NR_ZONA_SECAO"),
@@ -126,7 +88,6 @@ REQUIRED_PLACE_COLUMNS = {
     "name": ("NM_LOCAL_VOTACAO", "NM_LOCAL", "DS_LOCAL_VOTACAO"),
 }
 
-# Colunas desejáveis: quando faltam, o campo correspondente sai nulo e o resumo avisa.
 OPTIONAL_PLACE_COLUMNS = {
     "uf": ("SG_UF", "SG_UF_SECAO"),
     "municipalityName": ("NM_MUNICIPIO", "NM_MUNICIPIO_SECAO"),
@@ -136,16 +97,9 @@ OPTIONAL_PLACE_COLUMNS = {
     "latitude": ("NR_LATITUDE", "VR_LATITUDE", "NR_LATITUDE_LOCAL"),
     "longitude": ("NR_LONGITUDE", "VR_LONGITUDE", "NR_LONGITUDE_LOCAL"),
     "electorate": ("QT_ELEITOR", "QT_ELEITORES", "QT_ELEITOR_SECAO", "QT_ELEITORES_SECAO"),
-    # O cadastro do TSE traz uma linha por seção POR TURNO, e a mesma seção pode
-    # votar em escolas diferentes no 1º e no 2º turno (em Goiás/2022 isso acontece
-    # em 21 das 27.429 seções). Sem ler o turno essas linhas parecem um conflito
-    # insolúvel; com ele, o índice seção -> local é construído separadamente para
-    # cada turno e cada voto cai no local onde foi de fato depositado.
     "round": ("NR_TURNO", "NR_TURNO_SECAO"),
 }
 
-# Índice usado quando o cadastro não informa turno (formatos legados): serve de
-# fallback para qualquer turno pedido na hora de atribuir os votos.
 FALLBACK_ROUND = 0
 
 
@@ -154,16 +108,6 @@ def resolve_round_index(
     year: int,
     round_number: int,
 ) -> tuple[dict[tuple[str, int, int], str], bool]:
-    """Devolve (índice de (ano, turno), usou_fallback).
-
-    O índice NUNCA cai no cadastro de outro ano: o TSE renumera seções entre
-    eleições, então usar o cadastro errado atribuiria os votos ao bairro errado
-    em silêncio. Falta de cadastro do ano é erro, não fallback.
-
-    Dentro do mesmo ano, quando o turno pedido não existe no cadastro — caso do
-    formato legado, sem NR_TURNO — cai no índice mais completo daquele ano e
-    devolve o aviso para o chamador contabilizar.
-    """
     exact = section_index.get((year, round_number))
     if exact is not None:
         return exact, False
@@ -176,8 +120,6 @@ def resolve_round_index(
             f"(ou tire {year} de --years)."
         )
     if list(same_year) == [(year, FALLBACK_ROUND)]:
-        # Cadastro legado, sem coluna de turno: o índice único vale para todos os
-        # turnos por definição, então isso não é um fallback digno de alerta.
         return same_year[(year, FALLBACK_ROUND)], False
     fallback = max(same_year, key=lambda item: len(same_year[item]))
     return same_year[fallback], True
@@ -186,13 +128,15 @@ def resolve_round_index(
 def parse_args() -> argparse.Namespace:
     project_root = Path(__file__).resolve().parents[1]
     parser = argparse.ArgumentParser(
-        description="Gera a votação por local de votação em Goiás (Presidente e Governador).",
+        description=(
+            f"Gera a votação por local de votação {STATE_NAME_EM} (Presidente e Governador)."
+        ),
     )
     parser.add_argument(
         "--sections-dir",
         type=Path,
         required=True,
-        help="Diretório com os ZIPs votacao_secao_<ano>_<GO|BR>.zip.",
+        help=f"Diretório com os ZIPs votacao_secao_<ano>_<{STATE}|BR>.zip.",
     )
     parser.add_argument(
         "--places-file",
@@ -240,7 +184,7 @@ def parse_args() -> argparse.Namespace:
         default=EXPECTED_MUNICIPALITIES,
         help=(
             "Cobertura municipal da base de correspondência. Só mude para rodar "
-            "sobre o fixture sintético de testes; a produção usa 246."
+            f"sobre o fixture sintético de testes; a produção usa {EXPECTED_MUNICIPALITIES}."
         ),
     )
     parser.add_argument(
@@ -265,12 +209,6 @@ def require_file(path: Path, label: str) -> None:
 
 
 def parse_places_files(raw_values: list[str], years: list[int]) -> dict[int, Path]:
-    """Interpreta os --places-file e exige um cadastro para cada ano processado.
-
-    Aceita ANO=CAMINHO e, só quando há um único ano em --years, um caminho solto.
-    Exigir o cadastro do ano é o que impede o erro silencioso de casar votos de
-    uma eleição com o mapa de seções de outra.
-    """
     resolved: dict[int, Path] = {}
     bare: list[Path] = []
 
@@ -319,13 +257,6 @@ def parse_places_files(raw_values: list[str], years: list[int]) -> dict[int, Pat
 
 
 def load_candidate_parties(path: Path, year: int) -> dict[str, str]:
-    """Mapeia SQ_CANDIDATO -> sigla, a partir do cadastro de candidaturas do TSE.
-
-    O pacote de votação por seção de 2018 não tem coluna de partido: identifica a
-    candidatura só por SQ_CANDIDATO. A sigla vem daqui, que é a fonte oficial —
-    inferir pelo número da urna seria frágil, porque a numeração dos partidos
-    muda de uma eleição para a outra.
-    """
     parties: dict[str, str] = {}
     with ZipFile(path) as archive:
         members = [
@@ -340,7 +271,7 @@ def load_candidate_parties(path: Path, year: int) -> dict[str, str]:
             )
         for member in members:
             with archive.open(member) as raw:
-                reader = open_csv(raw)
+                reader = csv_reader(raw)
                 validate_columns(reader.fieldnames, CANDIDATE_COLUMNS, member)
                 for row_number, row in enumerate(reader, start=2):
                     office_code = parse_int(row["CD_CARGO"], "CD_CARGO", row_number)
@@ -367,34 +298,6 @@ def load_candidate_parties(path: Path, year: int) -> dict[str, str]:
             f"Nenhuma candidatura de Presidente ou Governador de {year} em {path.name}."
         )
     return parties
-
-
-def find_member(archive: ZipFile, suffix: str, label: str) -> str:
-    matches = [name for name in archive.namelist() if name.lower().endswith(suffix)]
-    if len(matches) != 1:
-        raise RuntimeError(
-            f"Esperado exatamente um {label} terminado em {suffix!r}; "
-            f"encontrados: {matches}"
-        )
-    return matches[0]
-
-
-def open_csv(raw: BinaryIO) -> csv.DictReader:
-    text = io.TextIOWrapper(raw, encoding=SOURCE_ENCODING, newline="")
-    return csv.DictReader(text, delimiter=";", quotechar='"')
-
-
-@contextmanager
-def open_table(path: Path, label: str) -> Iterator[tuple[str, csv.DictReader]]:
-    """Abre o CSV do TSE esteja ele solto ou dentro do ZIP publicado."""
-    if path.suffix.lower() == ".zip":
-        with ZipFile(path) as archive:
-            member = find_member(archive, ".csv", label)
-            with archive.open(member) as raw:
-                yield member, open_csv(raw)
-    else:
-        with path.open("rb") as raw:
-            yield path.name, open_csv(raw)
 
 
 def validate_columns(
@@ -432,16 +335,6 @@ def resolve_column(
     )
 
 
-def parse_int(value: str | None, field: str, row_number: int) -> int:
-    raw = (value or "").strip()
-    try:
-        return int(raw or "0")
-    except ValueError as error:
-        raise ValueError(
-            f"Valor inválido em {field}, linha {row_number}: {raw!r}"
-        ) from error
-
-
 def clean_label(value: str | None) -> str:
     return " ".join((value or "").strip().split())
 
@@ -465,11 +358,6 @@ def normalize_code(value: str | None) -> str:
 
 
 def neighborhood_key(value: str) -> str:
-    """Replica src/utils/registrations.ts:normalizeNeighborhoodKey.
-
-    NFD, sem diacríticos, minúsculas, espaços colapsados: a chave gerada aqui
-    precisa casar exatamente com a que o frontend calcula em tempo de execução.
-    """
     decomposed = unicodedata.normalize("NFD", value)
     stripped = "".join(char for char in decomposed if not unicodedata.combining(char))
     return " ".join(stripped.lower().split())
@@ -497,16 +385,12 @@ def parse_coordinate(value: str | None, limit: float) -> float | None:
     return round(number, COORDINATE_DECIMALS)
 
 
-def sha256(path: Path) -> str:
-    digest = hashlib.sha256()
-    with path.open("rb") as source:
-        for chunk in iter(lambda: source.read(1024 * 1024), b""):
-            digest.update(chunk)
-    return digest.hexdigest()
+def places_filename() -> str:
+    return f"places-{STATE.lower()}.json"
 
 
 def file_entry(path: Path) -> dict[str, str]:
-    return {"name": path.name, "sha256": sha256(path)}
+    return {"name": path.name, "sha256": sha256_file(path)}
 
 
 def load_municipality_mapping(path: Path, expected: int) -> tuple[dict[str, str], dict[str, str]]:
@@ -518,7 +402,9 @@ def load_municipality_mapping(path: Path, expected: int) -> tuple[dict[str, str]
         or not isinstance(records, dict)
         or len(records) != expected
     ):
-        raise RuntimeError(f"A base municipal precisa conter os {expected} municípios de Goiás.")
+        raise RuntimeError(
+            f"A base municipal precisa conter os {expected} municípios {STATE_NAME_DE}."
+        )
 
     mapping: dict[str, str] = {}
     names: dict[str, str] = {}
@@ -546,12 +432,49 @@ def load_spectrum_codes(path: Path) -> set[str]:
     return known
 
 
+SectionIndex = dict[tuple[int, int], dict[tuple[str, int, int], str]]
+
+
+@dataclass
+class Referencias:
+    tse_to_ibge: dict[str, str]
+    municipality_names: dict[str, str]
+
+
+@dataclass
+class Cadastro:
+    places: dict[str, dict[str, Any]] = field(default_factory=dict)
+    section_index: SectionIndex = field(default_factory=dict)
+    conflitos: list[str] = field(default_factory=list)
+    counters: dict[str, Any] = field(
+        default_factory=lambda: dict.fromkeys(
+            (
+                "sourceRows",
+                "outras_uf",
+                "cadastros_divergentes",
+                "secoes_repetidas",
+                "secoes_realocadas",
+                "secoes_conflitantes",
+            ),
+            0,
+        )
+    )
+
+
+@dataclass
+class LinhaDoCadastro:
+    member: str
+    row_number: int
+    row: dict[str, str]
+    registry_year: int
+    tse_code: str
+    zone: int
+    section: int
+    place_id: str
+
+
 def new_place(
-    place_id: str,
-    ibge_code: str,
-    municipality_name: str,
-    zone: int,
-    local_code: int,
+    identidade: dict[str, Any],
     row: dict[str, str],
     columns: dict[str, str | None],
 ) -> dict[str, Any]:
@@ -562,11 +485,7 @@ def new_place(
         latitude = None
         longitude = None
     return {
-        "id": place_id,
-        "ibgeCode": ibge_code,
-        "municipalityName": municipality_name,
-        "zone": zone,
-        "localCode": local_code,
+        **identidade,
         "name": display_name(row.get(columns["name"] or "", "")),
         "address": display_name(row.get(columns["address"] or "", "")),
         "neighborhood": neighborhood,
@@ -580,66 +499,25 @@ def new_place(
     }
 
 
-def load_places(
-    places_files: dict[int, Path],
-    tse_to_ibge: dict[str, str],
-    municipality_names: dict[str, str],
-) -> tuple[
-    dict[str, dict[str, Any]],
-    dict[tuple[int, int], dict[tuple[str, int, int], str]],
-    dict[str, Any],
-]:
-    """Lê os cadastros de locais e devolve (locais, índices, contadores).
-
-    O índice é uma dict de (ano, turno) -> {(município, zona, seção): local}.
-    São duas dimensões porque o TSE renumera seções entre eleições (daí o ano) e
-    porque a mesma seção pode votar em prédios diferentes em cada turno da mesma
-    eleição (daí o turno).
-
-    Os anos são lidos do mais recente para o mais antigo, então os atributos
-    descritivos de cada local (nome, endereço, bairro, coordenada) e o eleitorado
-    vêm sempre do cadastro mais novo em que aquele local aparece — o retrato mais
-    fiel de hoje. Os anos anteriores só acrescentam o mapeamento seção -> local
-    dos seus próprios índices, sem somar eleitorado de novo.
-    """
-    places: dict[str, dict[str, Any]] = {}
-    section_index: dict[tuple[int, int], dict[tuple[str, int, int], str]] = {}
-    conflitos: list[str] = []
-    counters: dict[str, Any] = dict.fromkeys(
-        (
-            "sourceRows",
-            "outras_uf",
-            "cadastros_divergentes",
-            "secoes_repetidas",
-            "secoes_realocadas",
-            "secoes_conflitantes",
-        ),
-        0,
-    )
-    secoes_por_ano: dict[int, int] = {}
-
+def carregar_locais(places_files: dict[int, Path], referencias: Referencias) -> Cadastro:
+    cadastro = Cadastro()
     for registry_year in sorted(places_files, reverse=True):
-        _load_places_year(
-            places_files[registry_year],
-            registry_year,
-            places,
-            section_index,
-            conflitos,
-            counters,
-            tse_to_ibge,
-            municipality_names,
-        )
-
-    if not places:
+        _carregar_locais_do_ano(places_files[registry_year], registry_year, cadastro, referencias)
+    if not cadastro.places:
         raise RuntimeError(f"Nenhum local de votação do {STATE} encontrado nos cadastros.")
+    _resumir_cadastro(cadastro, places_files)
+    return cadastro
 
-    for (registry_year, _), index in section_index.items():
+
+def _resumir_cadastro(cadastro: Cadastro, places_files: dict[int, Path]) -> None:
+    section_index, counters, places = cadastro.section_index, cadastro.counters, cadastro.places
+    secoes_por_ano: dict[int, int] = {}
+    for (registry_year, _), _index in section_index.items():
         secoes_por_ano[registry_year] = len(
             {key for ano, turno in section_index if ano == registry_year
              for key in section_index[(ano, turno)]}
         )
 
-    # Seções que trocaram de local entre turnos DO MESMO ANO.
     realocadas = 0
     for registry_year in places_files:
         do_ano = {
@@ -657,7 +535,7 @@ def load_places(
     counters["secoesDistintas"] = max(secoes_por_ano.values(), default=0)
     counters["turnos"] = sorted({turno for _, turno in section_index})
     counters["anos"] = sorted(places_files)
-    counters["conflitosExemplos"] = conflitos
+    counters["conflitosExemplos"] = cadastro.conflitos
 
     counters["locaisSemCoordenada"] = sum(
         1 for place in places.values() if place["latitude"] is None
@@ -666,149 +544,169 @@ def load_places(
         1 for place in places.values() if not place["neighborhood"]
     )
     counters["locaisSemCep"] = sum(1 for place in places.values() if place["cep"] is None)
-    return places, section_index, counters
 
 
-def _load_places_year(
-    path: Path,
-    registry_year: int,
-    places: dict[str, dict[str, Any]],
-    section_index: dict[tuple[int, int], dict[tuple[str, int, int], str]],
-    conflitos: list[str],
-    counters: dict[str, Any],
-    tse_to_ibge: dict[str, str],
-    municipality_names: dict[str, str],
+def _colunas_do_cadastro(reader: Any, member: str) -> dict[str, str | None]:
+    columns: dict[str, str | None] = {
+        field: resolve_column(reader.fieldnames, alternatives, field, member)
+        for field, alternatives in REQUIRED_PLACE_COLUMNS.items()
+    }
+    columns |= {
+        field: resolve_optional_column(reader.fieldnames, alternatives)
+        for field, alternatives in OPTIONAL_PLACE_COLUMNS.items()
+    }
+    return columns
+
+
+def _carregar_locais_do_ano(
+    path: Path, registry_year: int, cadastro: Cadastro, referencias: Referencias
 ) -> None:
-    """Acrescenta um ano de cadastro aos locais e ao índice, in place."""
-    with open_table(path, "CSV de locais de votação") as (member, reader):
-        columns: dict[str, str | None] = {
-            field: resolve_column(reader.fieldnames, alternatives, field, member)
-            for field, alternatives in REQUIRED_PLACE_COLUMNS.items()
-        }
-        columns |= {
-            field: resolve_optional_column(reader.fieldnames, alternatives)
-            for field, alternatives in OPTIONAL_PLACE_COLUMNS.items()
-        }
-        # O resumo reporta as colunas detectadas; com vários anos, vale o do mais
-        # recente, que é o primeiro a ser lido.
+    counters = cadastro.counters
+    with open_csv(path, "CSV de locais de votação") as (member, reader):
+        columns = _colunas_do_cadastro(reader, member)
         counters.setdefault("columns", {})
         if not counters["columns"]:
             counters["columns"] = columns
-        uf_column = columns["uf"]
 
         for row_number, row in enumerate(reader, start=2):
             counters["sourceRows"] += 1
-            if uf_column and clean_label(row[uf_column]).upper() != STATE:
-                counters["outras_uf"] += 1
-                continue
-
-            tse_code = normalize_code(row[columns["municipality"] or ""])
-            ibge_code = tse_to_ibge.get(tse_code)
-            if not ibge_code:
-                if uf_column:
-                    raise RuntimeError(
-                        f"Município TSE {tse_code} sem correspondência em {member}, "
-                        f"linha {row_number}."
-                    )
-                # Sem coluna de UF só dá para reconhecer Goiás pelo código municipal.
-                counters["outras_uf"] += 1
-                continue
-
-            zone = parse_int(row[columns["zone"] or ""], "NR_ZONA", row_number)
-            section = parse_int(row[columns["section"] or ""], "NR_SECAO", row_number)
-            local_code = parse_int(
-                row[columns["localCode"] or ""], "NR_LOCAL_VOTACAO", row_number
+            linha = _ler_linha_do_cadastro(
+                (member, row_number, row, registry_year), columns, cadastro, referencias
             )
-            if zone <= 0 or section <= 0 or local_code <= 0:
-                raise RuntimeError(
-                    f"Zona, seção ou local inválidos em {member}, linha {row_number}: "
-                    f"{zone}/{section}/{local_code}."
-                )
+            if linha is None:
+                continue
+            place = cadastro.places[linha.place_id]
+            round_number = _turno_do_cadastro(linha, columns)
+            indexar_secoes_por_turno(cadastro, linha, place, (round_number, columns))
 
-            place_id = f"{tse_code}-{zone}-{local_code}"
-            place = places.get(place_id)
-            if place is None:
-                place = new_place(
-                    place_id,
-                    ibge_code,
-                    municipality_names[ibge_code],
-                    zone,
-                    local_code,
-                    row,
-                    columns,
-                )
-                if not place["name"]:
-                    raise RuntimeError(
-                        f"Local {place_id} sem nome em {member}, linha {row_number}."
-                    )
-                place["registryYear"] = registry_year
-                places[place_id] = place
-            else:
-                candidate = new_place(
-                    place_id,
-                    ibge_code,
-                    municipality_names[ibge_code],
-                    zone,
-                    local_code,
-                    row,
-                    columns,
-                )
-                divergent = [
-                    field
-                    for field in ("name", "address", "neighborhood", "cep", "latitude")
-                    if candidate[field] != place[field]
-                ]
-                if divergent and place["registryYear"] == registry_year:
-                    # O TSE às vezes varia grafia ou geocodificação entre seções do
-                    # mesmo local; mantemos a primeira ocorrência e contamos o caso.
-                    # Divergência entre anos diferentes é esperada (o cadastro é
-                    # corrigido com o tempo) e não entra nessa conta.
-                    counters["cadastros_divergentes"] += 1
 
-            round_number = FALLBACK_ROUND
-            if columns["round"]:
-                round_number = parse_int(
-                    row[columns["round"]], columns["round"], row_number
-                )
-                if round_number not in (1, 2):
-                    raise RuntimeError(
-                        f"Turno inválido no cadastro de locais em {member}, "
-                        f"linha {row_number}: {round_number}."
-                    )
+def _ler_linha_do_cadastro(
+    origem: tuple[str, int, dict[str, str], int],
+    columns: dict[str, str | None],
+    cadastro: Cadastro,
+    referencias: Referencias,
+) -> LinhaDoCadastro | None:
+    member, row_number, row, registry_year = origem
+    counters = cadastro.counters
+    uf_column = columns["uf"]
+    if uf_column and clean_label(row[uf_column]).upper() != STATE:
+        counters["outras_uf"] += 1
+        return None
 
-            section_key = (tse_code, zone, section)
-            round_places = section_index.setdefault((registry_year, round_number), {})
-            previous = round_places.get(section_key)
-            if previous is None:
-                round_places[section_key] = place_id
-                # O eleitorado e a contagem de seções descrevem o local HOJE, então
-                # só entram pelo cadastro mais recente em que ele aparece; anos
-                # anteriores apenas mapeiam seção -> local. E, dentro do mesmo ano,
-                # cada par (local, seção) entra uma vez só, para não dobrar a soma
-                # quando os dois turnos usam o mesmo local.
-                if place["registryYear"] == registry_year and section not in place["sections"]:
-                    place["sections"].add(section)
-                    if columns["electorate"]:
-                        electorate = parse_int(
-                            row[columns["electorate"]], columns["electorate"], row_number
-                        )
-                        if electorate < 0:
-                            raise RuntimeError(
-                                f"Eleitorado negativo em {member}, linha {row_number}."
-                            )
-                        place["electorate"] += electorate
-            elif previous == place_id:
-                counters["secoes_repetidas"] += 1
-            else:
-                # Duas linhas do MESMO turno mandando a seção para locais
-                # diferentes: isso o cadastro não explica. Mantemos a primeira,
-                # contamos e gritamos no resumo — nunca em silêncio.
-                counters["secoes_conflitantes"] += 1
-                if len(conflitos) < 10:
-                    conflitos.append(
-                        f"{tse_code}/{zone}/{section} (turno {round_number}): "
-                        f"{previous} vs {place_id}, linha {row_number}"
-                    )
+    tse_code = normalize_code(row[columns["municipality"] or ""])
+    ibge_code = referencias.tse_to_ibge.get(tse_code)
+    if not ibge_code:
+        if uf_column:
+            raise RuntimeError(
+                f"Município TSE {tse_code} sem correspondência em {member}, "
+                f"linha {row_number}."
+            )
+        counters["outras_uf"] += 1
+        return None
+
+    zone = parse_int(row[columns["zone"] or ""], "NR_ZONA", row_number)
+    section = parse_int(row[columns["section"] or ""], "NR_SECAO", row_number)
+    local_code = parse_int(
+        row[columns["localCode"] or ""], "NR_LOCAL_VOTACAO", row_number
+    )
+    if zone <= 0 or section <= 0 or local_code <= 0:
+        raise RuntimeError(
+            f"Zona, seção ou local inválidos em {member}, linha {row_number}: "
+            f"{zone}/{section}/{local_code}."
+        )
+    linha = LinhaDoCadastro(
+        member, row_number, row, registry_year, tse_code, zone, section,
+        f"{tse_code}-{zone}-{local_code}",
+    )
+    identidade = {
+        "id": linha.place_id,
+        "ibgeCode": ibge_code,
+        "municipalityName": referencias.municipality_names[ibge_code],
+        "zone": zone,
+        "localCode": local_code,
+    }
+    _registrar_local(cadastro, linha, identidade, columns)
+    return linha
+
+
+def _registrar_local(
+    cadastro: Cadastro,
+    linha: LinhaDoCadastro,
+    identidade: dict[str, Any],
+    columns: dict[str, str | None],
+) -> None:
+    place = cadastro.places.get(linha.place_id)
+    candidate = new_place(identidade, linha.row, columns)
+    if place is None:
+        if not candidate["name"]:
+            raise RuntimeError(
+                f"Local {linha.place_id} sem nome em {linha.member}, linha {linha.row_number}."
+            )
+        candidate["registryYear"] = linha.registry_year
+        cadastro.places[linha.place_id] = candidate
+        return
+    divergent = [
+        field
+        for field in ("name", "address", "neighborhood", "cep", "latitude")
+        if candidate[field] != place[field]
+    ]
+    if divergent and place["registryYear"] == linha.registry_year:
+        cadastro.counters["cadastros_divergentes"] += 1
+
+
+def _turno_do_cadastro(linha: LinhaDoCadastro, columns: dict[str, str | None]) -> int:
+    if not columns["round"]:
+        return FALLBACK_ROUND
+    round_number = parse_int(
+        linha.row[columns["round"]], columns["round"], linha.row_number
+    )
+    if round_number not in (1, 2):
+        raise RuntimeError(
+            f"Turno inválido no cadastro de locais em {linha.member}, "
+            f"linha {linha.row_number}: {round_number}."
+        )
+    return round_number
+
+
+def indexar_secoes_por_turno(
+    cadastro: Cadastro,
+    linha: LinhaDoCadastro,
+    place: dict[str, Any],
+    turno: tuple[int, dict[str, str | None]],
+) -> None:
+    round_number, columns = turno
+    section_key = (linha.tse_code, linha.zone, linha.section)
+    round_places = cadastro.section_index.setdefault((linha.registry_year, round_number), {})
+    previous = round_places.get(section_key)
+    if previous is None:
+        round_places[section_key] = linha.place_id
+        if place["registryYear"] == linha.registry_year and linha.section not in place["sections"]:
+            place["sections"].add(linha.section)
+            _somar_eleitorado(place, linha, columns)
+    elif previous == linha.place_id:
+        cadastro.counters["secoes_repetidas"] += 1
+    else:
+        cadastro.counters["secoes_conflitantes"] += 1
+        if len(cadastro.conflitos) < 10:
+            cadastro.conflitos.append(
+                f"{linha.tse_code}/{linha.zone}/{linha.section} (turno {round_number}): "
+                f"{previous} vs {linha.place_id}, linha {linha.row_number}"
+            )
+
+
+def _somar_eleitorado(
+    place: dict[str, Any], linha: LinhaDoCadastro, columns: dict[str, str | None]
+) -> None:
+    if not columns["electorate"]:
+        return
+    electorate = parse_int(
+        linha.row[columns["electorate"]], columns["electorate"], linha.row_number
+    )
+    if electorate < 0:
+        raise RuntimeError(
+            f"Eleitorado negativo em {linha.member}, linha {linha.row_number}."
+        )
+    place["electorate"] += electorate
 
 
 def new_contest(year: int, round_number: int, office_code: int) -> dict[str, Any]:
@@ -829,154 +727,197 @@ def new_contest(year: int, round_number: int, office_code: int) -> dict[str, Any
     }
 
 
-def aggregate_sections(
+@dataclass
+class Agregacao:
+    cadastro: Cadastro
+    referencias: Referencias
+    contests: dict[str, dict[str, Any]] = field(default_factory=dict)
+    counters: dict[str, int] = field(default_factory=lambda: defaultdict(int))
+
+
+@dataclass
+class PacoteDeSecoes:
+    path: Path
+    year: int
+    scope: str
+    member: str
+    party_column: str | None
+    candidate_parties: dict[str, str] | None
+
+
+def _membro_de_secoes(archive: ZipFile, path: Path, year: int, scope: str) -> str:
+    members = [
+        name
+        for name in archive.namelist()
+        if Path(name).name.lower().startswith(f"votacao_secao_{year}_")
+        and name.lower().endswith(".csv")
+    ]
+    if len(members) != 1:
+        raise RuntimeError(
+            f"CSV de votação por seção de {year}/{scope} não encontrado em "
+            f"{path.name}; encontrados: {members}"
+        )
+    return members[0]
+
+
+def _coluna_de_partido(
+    reader: Any, member: str, year: int, candidate_parties: dict[str, str] | None
+) -> str | None:
+    party_column = resolve_optional_column(reader.fieldnames, SECTION_PARTY_COLUMNS)
+    if party_column is None and not candidate_parties:
+        raise RuntimeError(
+            f"{member} não traz a sigla do partido (esperada uma de: "
+            f"{', '.join(SECTION_PARTY_COLUMNS)}) e nenhum cadastro de "
+            f"candidaturas de {year} foi carregado. Baixe "
+            f"{CANDIDATES_URL}/consulta_cand_{year}.zip e informe a pasta "
+            "em --candidates-dir."
+        )
+    return party_column
+
+
+def agregar_votos(
     path: Path,
-    year: int,
-    scope: str,
-    section_index: dict[tuple[int, int], dict[tuple[str, int, int], str]],
-    places: dict[str, dict[str, Any]],
-    tse_to_ibge: dict[str, str],
-    contests: dict[str, dict[str, Any]],
-    counters: dict[str, int],
+    escopo: tuple[int, str],
+    agregacao: Agregacao,
     candidate_parties: dict[str, str] | None = None,
 ) -> None:
-    """Soma os votos das seções nos locais de votação, in place em `contests`."""
-    allowed_offices = YEAR_SCOPES[year][scope]
+    year, scope = escopo
     with ZipFile(path) as archive:
-        members = [
-            name
-            for name in archive.namelist()
-            if Path(name).name.lower().startswith(f"votacao_secao_{year}_")
-            and name.lower().endswith(".csv")
-        ]
-        if len(members) != 1:
-            raise RuntimeError(
-                f"CSV de votação por seção de {year}/{scope} não encontrado em "
-                f"{path.name}; encontrados: {members}"
-            )
-        member = members[0]
+        member = _membro_de_secoes(archive, path, year, scope)
         with archive.open(member) as raw:
-            reader = open_csv(raw)
+            reader = csv_reader(raw)
             validate_columns(reader.fieldnames, SECTION_COLUMNS, member)
-            # A partir de 2020 o pacote traz a sigla na própria linha. Em 2018 ela
-            # só existe no cadastro de candidaturas, cruzada por SQ_CANDIDATO.
-            party_column = resolve_optional_column(
-                reader.fieldnames, SECTION_PARTY_COLUMNS
-            )
-            if party_column is None and not candidate_parties:
-                raise RuntimeError(
-                    f"{member} não traz a sigla do partido (esperada uma de: "
-                    f"{', '.join(SECTION_PARTY_COLUMNS)}) e nenhum cadastro de "
-                    f"candidaturas de {year} foi carregado. Baixe "
-                    f"{CANDIDATES_URL}/consulta_cand_{year}.zip e informe a pasta "
-                    "em --candidates-dir."
-                )
-
+            party_column = _coluna_de_partido(reader, member, year, candidate_parties)
+            pacote = PacoteDeSecoes(path, year, scope, member, party_column, candidate_parties)
             for row_number, row in enumerate(reader, start=2):
-                counters["sourceRows"] += 1
-                office_code = parse_int(row["CD_CARGO"], "CD_CARGO", row_number)
-                if office_code not in allowed_offices:
-                    counters["outros_cargos"] += 1
-                    continue
-                if clean_label(row["SG_UF"]).upper() != STATE:
-                    if scope == STATE:
-                        raise RuntimeError(
-                            f"UF divergente em {member}, linha {row_number}: {row['SG_UF']!r}."
-                        )
-                    counters["outras_uf"] += 1
-                    continue
-                election_type = parse_int(
-                    row["CD_TIPO_ELEICAO"], "CD_TIPO_ELEICAO", row_number
-                )
-                if election_type != ORDINARY_ELECTION_TYPE:
-                    counters["tipo_eleicao"] += 1
-                    continue
-                row_year = parse_int(row["ANO_ELEICAO"], "ANO_ELEICAO", row_number)
-                if row_year != year:
-                    raise RuntimeError(
-                        f"Ano divergente em {member}, linha {row_number}: {row_year}."
-                    )
-
-                candidate_id = clean_label(row["SQ_CANDIDATO"])
-                if not candidate_id or candidate_id.startswith("-"):
-                    # Convenção do TSE para branco, nulo e agregados não nominais.
-                    counters["brancos_e_nulos"] += 1
-                    continue
-
-                tse_code = normalize_code(row["CD_MUNICIPIO"])
-                ibge_code = tse_to_ibge.get(tse_code)
-                if not ibge_code:
-                    raise RuntimeError(
-                        f"Município TSE {tse_code} sem correspondência em {member}, "
-                        f"linha {row_number}."
-                    )
-
-                if party_column is not None:
-                    party_code = clean_label(row[party_column]).upper()
-                else:
-                    party_code = (candidate_parties or {}).get(candidate_id, "")
-                if not party_code:
-                    origem = (
-                        f"coluna {party_column}"
-                        if party_column is not None
-                        else f"cadastro de candidaturas de {year}"
-                    )
-                    raise RuntimeError(
-                        f"Sigla de partido não resolvida pelo {origem} em {member}, "
-                        f"linha {row_number} (candidatura {candidate_id})."
-                    )
-                votes = parse_int(row["QT_VOTOS"], "QT_VOTOS", row_number)
-                if votes < 0:
-                    raise RuntimeError(f"Votos negativos em {member}, linha {row_number}.")
-                round_number = parse_int(row["NR_TURNO"], "NR_TURNO", row_number)
-                if round_number not in (1, 2):
-                    raise RuntimeError(f"Turno inválido em {member}, linha {row_number}.")
-
-                contest_id = f"{year}-{office_code}-{round_number}"
-                contest = contests.setdefault(
-                    contest_id, new_contest(year, round_number, office_code)
-                )
-                contest["electionDates"].add(clean_label(row["DT_ELEICAO"]))
-                contest["generationDates"].add(clean_label(row["DT_GERACAO"]))
-                contest["sourceFiles"].add(path.name)
-                contest["municipalTotals"][ibge_code] += votes
-
-                zone = parse_int(row["NR_ZONA"], "NR_ZONA", row_number)
-                section = parse_int(row["NR_SECAO"], "NR_SECAO", row_number)
-                # O local é o do turno em que o voto foi depositado: seções
-                # realocadas entre turnos têm um índice para cada um.
-                round_places, usou_fallback = resolve_round_index(
-                    section_index, year, round_number
-                )
-                if usou_fallback:
-                    counters["cadastro_de_outro_turno"] += 1
-                place_id = round_places.get((tse_code, zone, section))
-                if place_id is None:
-                    # Seção órfã: contabilizada, nunca descartada em silêncio.
-                    contest["unmatchedVotes"] += votes
-                    contest["unmatchedByMunicipality"][ibge_code] += votes
-                    contest["unmatchedSections"].add((tse_code, zone, section))
-                    counters["secoes_sem_local"] += 1
-                    continue
-                if places[place_id]["ibgeCode"] != ibge_code:
-                    raise RuntimeError(
-                        f"Local {place_id} pertence a outro município que não {ibge_code}."
-                    )
-                contest["places"][place_id][party_code] += votes
-                counters["selectedRows"] += 1
+                agregacao.counters["sourceRows"] += 1
+                _somar_linha(pacote, row_number, row, agregacao)
 
 
-def finalize_contest(contest: dict[str, Any], places: dict[str, dict[str, Any]]) -> dict[str, Any]:
+def _linha_entra(
+    pacote: PacoteDeSecoes, row_number: int, row: dict[str, str], counters: dict
+) -> int | None:
+    office_code = parse_int(row["CD_CARGO"], "CD_CARGO", row_number)
+    if office_code not in YEAR_SCOPES[pacote.year][pacote.scope]:
+        counters["outros_cargos"] += 1
+        return None
+    if clean_label(row["SG_UF"]).upper() != STATE:
+        if pacote.scope == STATE:
+            raise RuntimeError(
+                f"UF divergente em {pacote.member}, linha {row_number}: {row['SG_UF']!r}."
+            )
+        counters["outras_uf"] += 1
+        return None
+    election_type = parse_int(
+        row["CD_TIPO_ELEICAO"], "CD_TIPO_ELEICAO", row_number
+    )
+    if election_type != ORDINARY_ELECTION_TYPE:
+        counters["tipo_eleicao"] += 1
+        return None
+    row_year = parse_int(row["ANO_ELEICAO"], "ANO_ELEICAO", row_number)
+    if row_year != pacote.year:
+        raise RuntimeError(
+            f"Ano divergente em {pacote.member}, linha {row_number}: {row_year}."
+        )
+    return office_code
+
+
+def _sigla_da_linha(
+    pacote: PacoteDeSecoes, row_number: int, row: dict[str, str], candidate_id: str
+) -> str:
+    if pacote.party_column is not None:
+        party_code = clean_label(row[pacote.party_column]).upper()
+    else:
+        party_code = (pacote.candidate_parties or {}).get(candidate_id, "")
+    if not party_code:
+        origem = (
+            f"coluna {pacote.party_column}"
+            if pacote.party_column is not None
+            else f"cadastro de candidaturas de {pacote.year}"
+        )
+        raise RuntimeError(
+            f"Sigla de partido não resolvida pelo {origem} em {pacote.member}, "
+            f"linha {row_number} (candidatura {candidate_id})."
+        )
+    return party_code
+
+
+def _somar_linha(
+    pacote: PacoteDeSecoes, row_number: int, row: dict[str, str], agregacao: Agregacao
+) -> None:
+    counters = agregacao.counters
+    office_code = _linha_entra(pacote, row_number, row, counters)
+    if office_code is None:
+        return
+    candidate_id = clean_label(row["SQ_CANDIDATO"])
+    if not candidate_id or candidate_id.startswith("-"):
+        counters["brancos_e_nulos"] += 1
+        return
+
+    tse_code = normalize_code(row["CD_MUNICIPIO"])
+    ibge_code = agregacao.referencias.tse_to_ibge.get(tse_code)
+    if not ibge_code:
+        raise RuntimeError(
+            f"Município TSE {tse_code} sem correspondência em {pacote.member}, "
+            f"linha {row_number}."
+        )
+    party_code = _sigla_da_linha(pacote, row_number, row, candidate_id)
+    votes = parse_int(row["QT_VOTOS"], "QT_VOTOS", row_number)
+    if votes < 0:
+        raise RuntimeError(f"Votos negativos em {pacote.member}, linha {row_number}.")
+    round_number = parse_int(row["NR_TURNO"], "NR_TURNO", row_number)
+    if round_number not in (1, 2):
+        raise RuntimeError(f"Turno inválido em {pacote.member}, linha {row_number}.")
+
+    year = pacote.year
+    contest_id = f"{year}-{office_code}-{round_number}"
+    contest = agregacao.contests.setdefault(
+        contest_id, new_contest(year, round_number, office_code)
+    )
+    contest["electionDates"].add(clean_label(row["DT_ELEICAO"]))
+    contest["generationDates"].add(clean_label(row["DT_GERACAO"]))
+    contest["sourceFiles"].add(pacote.path.name)
+    contest["municipalTotals"][ibge_code] += votes
+
+    zone = parse_int(row["NR_ZONA"], "NR_ZONA", row_number)
+    section = parse_int(row["NR_SECAO"], "NR_SECAO", row_number)
+    _atribuir_ao_local(
+        agregacao, contest, (tse_code, zone, section), (ibge_code, party_code, votes)
+    )
+
+
+def _atribuir_ao_local(
+    agregacao: Agregacao,
+    contest: dict[str, Any],
+    secao: tuple[str, int, int],
+    voto: tuple[str, str, int],
+) -> None:
+    ibge_code, party_code, votes = voto
+    counters = agregacao.counters
+    round_places, usou_fallback = resolve_round_index(
+        agregacao.cadastro.section_index, contest["electionYear"], contest["round"]
+    )
+    if usou_fallback:
+        counters["cadastro_de_outro_turno"] += 1
+    place_id = round_places.get(secao)
+    if place_id is None:
+        contest["unmatchedVotes"] += votes
+        contest["unmatchedByMunicipality"][ibge_code] += votes
+        contest["unmatchedSections"].add(secao)
+        counters["secoes_sem_local"] += 1
+        return
+    if agregacao.cadastro.places[place_id]["ibgeCode"] != ibge_code:
+        raise RuntimeError(
+            f"Local {place_id} pertence a outro município que não {ibge_code}."
+        )
+    contest["places"][place_id][party_code] += votes
+    counters["selectedRows"] += 1
+
+
+def _votos_por_local(
+    contest: dict[str, Any], places: dict[str, dict[str, Any]]
+) -> tuple[dict[str, dict[str, int]], dict[str, int], dict[str, int]]:
     contest_id = contest["id"]
-    if len(contest["generationDates"]) != 1:
-        raise RuntimeError(
-            f"Datas de geração inesperadas em {contest_id}: {sorted(contest['generationDates'])}"
-        )
-    if len(contest["electionDates"]) != 1:
-        raise RuntimeError(
-            f"Datas de eleição inesperadas em {contest_id}: {sorted(contest['electionDates'])}"
-        )
-
     output_votes: dict[str, dict[str, int]] = {}
     municipal_from_places: dict[str, int] = defaultdict(int)
     party_totals: dict[str, int] = defaultdict(int)
@@ -995,14 +936,15 @@ def finalize_contest(contest: dict[str, Any], places: dict[str, dict[str, Any]])
             party_totals[code] += total
         output_votes[place_id] = votes
         municipal_from_places[place["ibgeCode"]] += sum(votes.values())
-
     if not output_votes:
         raise RuntimeError(f"Nenhum voto casado com locais de votação em {contest_id}.")
+    return output_votes, municipal_from_places, party_totals
 
-    total_votes = sum(sum(votes.values()) for votes in output_votes.values())
-    if total_votes != sum(party_totals.values()):
-        raise RuntimeError(f"Votos por sigla e por local não fecham em {contest_id}.")
 
+def _conferir_orfaos(
+    contest: dict[str, Any], total_votes: int, municipal_from_places: dict[str, int]
+) -> dict[str, int]:
+    contest_id = contest["id"]
     unmatched_votes = contest["unmatchedVotes"]
     municipal_totals = dict(contest["municipalTotals"])
     if sum(municipal_totals.values()) != total_votes + unmatched_votes:
@@ -1023,6 +965,25 @@ def finalize_contest(contest: dict[str, Any], places: dict[str, dict[str, Any]])
                 f"sem local de votação em {contest_id}; o limite é "
                 f"{UNMATCHED_TOLERANCE * 100:.0f}%. Baixe o cadastro de locais atualizado."
             )
+    return municipal_totals
+
+
+def finalize_contest(contest: dict[str, Any], places: dict[str, dict[str, Any]]) -> dict[str, Any]:
+    contest_id = contest["id"]
+    if len(contest["generationDates"]) != 1:
+        raise RuntimeError(
+            f"Datas de geração inesperadas em {contest_id}: {sorted(contest['generationDates'])}"
+        )
+    if len(contest["electionDates"]) != 1:
+        raise RuntimeError(
+            f"Datas de eleição inesperadas em {contest_id}: {sorted(contest['electionDates'])}"
+        )
+
+    output_votes, municipal_from_places, party_totals = _votos_por_local(contest, places)
+    total_votes = sum(sum(votes.values()) for votes in output_votes.values())
+    if total_votes != sum(party_totals.values()):
+        raise RuntimeError(f"Votos por sigla e por local não fecham em {contest_id}.")
+    municipal_totals = _conferir_orfaos(contest, total_votes, municipal_from_places)
 
     return {
         "id": contest_id,
@@ -1037,11 +998,30 @@ def finalize_contest(contest: dict[str, Any], places: dict[str, dict[str, Any]])
         "municipalityCount": len(municipal_totals),
         "partyCount": len(party_totals),
         "totalVotes": total_votes,
-        "unmatchedVotes": unmatched_votes,
+        "unmatchedVotes": contest["unmatchedVotes"],
         "unmatchedSectionCount": len(contest["unmatchedSections"]),
         "partyTotals": dict(party_totals),
         "votes": output_votes,
     }
+
+
+def validar_orfaos(
+    contests: dict[str, dict[str, Any]], places: dict[str, dict[str, Any]]
+) -> list[dict[str, Any]]:
+    if not contests:
+        raise RuntimeError("Nenhum pleito ordinário encontrado nos ZIPs de votação por seção.")
+    finalized = [finalize_contest(contest, places) for contest in contests.values()]
+    finalized.sort(
+        key=lambda contest: (
+            -int(contest["electionYear"]),
+            int(contest["officeCode"]),
+            int(contest["round"]),
+        )
+    )
+    contest_ids = [contest["id"] for contest in finalized]
+    if len(contest_ids) != len(set(contest_ids)):
+        raise RuntimeError(f"Pleitos duplicados na saída: {sorted(contest_ids)}.")
+    return finalized
 
 
 def build_places_payload(
@@ -1150,19 +1130,15 @@ def unmapped_parties(
     return sorted(totals.items(), key=lambda item: (-item[1], item[0]))
 
 
-def write_json_atomic(payload: dict[str, Any], output: Path) -> None:
-    output.parent.mkdir(parents=True, exist_ok=True)
-    serialized = json.dumps(payload, ensure_ascii=False, separators=(",", ":")) + "\n"
-    with tempfile.NamedTemporaryFile(
-        "w", encoding="utf-8", dir=output.parent, delete=False
-    ) as temporary:
-        temporary.write(serialized)
-        temporary_path = Path(temporary.name)
-    os.replace(temporary_path, output)
+@dataclass
+class Entradas:
+    years: list[int]
+    section_paths: dict[tuple[int, str], Path]
+    places_files: dict[int, Path]
+    expected_municipalities: int
 
 
-def main() -> None:
-    args = parse_args()
+def resolver_entradas(args: argparse.Namespace) -> Entradas:
     sections_dir = args.sections_dir.resolve()
     if not sections_dir.is_dir():
         raise FileNotFoundError(f"Diretório de entrada não encontrado: {sections_dir}")
@@ -1182,17 +1158,10 @@ def main() -> None:
     expected_municipalities = args.expected_municipalities
     if expected_municipalities < 1:
         raise RuntimeError("A cobertura municipal esperada precisa ser positiva.")
+    return Entradas(years, section_paths, places_files, expected_municipalities)
 
-    tse_to_ibge, municipality_names = load_municipality_mapping(
-        args.electorate_file.resolve(), expected_municipalities
-    )
-    known_party_codes = load_spectrum_codes(args.spectrum_file.resolve())
-    places, section_index, place_counters = load_places(
-        places_files, tse_to_ibge, municipality_names
-    )
 
-    # Cadastro de candidaturas: só é lido para os anos em que faz falta, e uma
-    # vez por ano, não uma vez por pacote.
+def carregar_candidaturas(args: argparse.Namespace, years: list[int]) -> dict[int, dict[str, str]]:
     candidates_dir = args.candidates_dir.resolve() if args.candidates_dir else None
     candidate_parties: dict[int, dict[str, str]] = {}
     for year in years:
@@ -1205,49 +1174,29 @@ def main() -> None:
                 f"Cadastro de candidaturas de {year}: "
                 f"{len(candidate_parties[year]):,} candidaturas com sigla."
             )
+    return candidate_parties
 
-    contests: dict[str, dict[str, Any]] = {}
-    counters: dict[str, int] = defaultdict(int)
-    for (year, scope), path in sorted(section_paths.items()):
-        aggregate_sections(
-            path,
-            year,
-            scope,
-            section_index,
-            places,
-            tse_to_ibge,
-            contests,
-            counters,
-            candidate_parties.get(year),
-        )
-    if not contests:
-        raise RuntimeError("Nenhum pleito ordinário encontrado nos ZIPs de votação por seção.")
 
-    finalized = [finalize_contest(contest, places) for contest in contests.values()]
-    finalized.sort(
-        key=lambda contest: (
-            -int(contest["electionYear"]),
-            int(contest["officeCode"]),
-            int(contest["round"]),
-        )
-    )
-    contest_ids = [contest["id"] for contest in finalized]
-    if len(contest_ids) != len(set(contest_ids)):
-        raise RuntimeError(f"Pleitos duplicados na saída: {sorted(contest_ids)}.")
-
+def montar_saidas(
+    args: argparse.Namespace,
+    entradas: Entradas,
+    cadastro: Cadastro,
+    finalized: list[dict[str, Any]],
+) -> list[tuple[Path, dict[str, Any]]]:
     input_files = {
-        f"places{year}": file_entry(path) for year, path in sorted(places_files.items())
+        f"places{year}": file_entry(path) for year, path in sorted(entradas.places_files.items())
     }
     input_files["electorate"] = file_entry(args.electorate_file.resolve())
     input_files |= {
         f"sections{year}{scope}": file_entry(path)
-        for (year, scope), path in sorted(section_paths.items())
+        for (year, scope), path in sorted(entradas.section_paths.items())
     }
-    places_keys = {f"places{year}" for year in places_files}
+    places_keys = {f"places{year}" for year in entradas.places_files}
 
-    places_payload = build_places_payload(places, input_files, place_counters)
+    places_payload = build_places_payload(cadastro.places, input_files, cadastro.counters)
+    places_payload["metadata"]["electorateSha256"] = input_files["electorate"]["sha256"]
     outputs: list[tuple[Path, dict[str, Any]]] = [
-        (args.output_dir.resolve() / "places.json", places_payload)
+        (args.output_dir.resolve() / places_filename(), places_payload)
     ]
     for contest in finalized:
         contest_inputs = {
@@ -1261,15 +1210,21 @@ def main() -> None:
                 build_votes_payload(contest, contest_inputs),
             )
         )
+    return outputs
 
+
+def escrever_saidas(args: argparse.Namespace, outputs: list[tuple[Path, dict[str, Any]]]) -> None:
     if args.dry_run:
         print(f"Execução em modo --dry-run; nada foi gravado em {args.output_dir.resolve()}.")
     else:
         for path, payload in outputs:
             write_json_atomic(payload, path)
 
+
+def _resumo_do_cadastro(cadastro: Cadastro, counters: dict[str, int], expected: int) -> None:
+    place_counters = cadastro.counters
     total_sections = place_counters["secoesDistintas"]
-    print(f"Locais de votação processados: {len(places):,} em {expected_municipalities} municípios")
+    print(f"Locais de votação processados: {len(cadastro.places):,} em {expected} municípios")
     turnos = place_counters["turnos"]
     if turnos == [FALLBACK_ROUND]:
         print("Cadastro sem coluna de turno: um índice único vale para todos os turnos.")
@@ -1292,6 +1247,9 @@ def main() -> None:
         f"{counters['tipo_eleicao']:,} de outro tipo de eleição, "
         f"{counters['brancos_e_nulos']:,} de brancos/nulos."
     )
+
+
+def _resumo_dos_pleitos(finalized: list[dict[str, Any]]) -> None:
     for contest in finalized:
         orphan = ""
         if contest["unmatchedVotes"]:
@@ -1308,11 +1266,12 @@ def main() -> None:
             f"{contest['partyCount']} siglas{orphan}"
         )
 
+
+def _alertas_do_cadastro(place_counters: dict[str, Any], counters: dict[str, int]) -> None:
+    total_sections = place_counters["secoesDistintas"]
     missing_columns = sorted(
         field
         for field, column in place_counters["columns"].items()
-        # "round" não vira campo da saída: quando falta, o efeito já é anunciado
-        # na linha "Cadastro sem coluna de turno" acima.
         if column is None and field != "round"
     )
     if missing_columns:
@@ -1345,11 +1304,16 @@ def main() -> None:
             "de locais."
         )
 
-    without_coordinates = place_counters["locaisSemCoordenada"]
+
+def _alertas_de_cobertura(
+    cadastro: Cadastro, finalized: list[dict[str, Any]], known_party_codes: set[str]
+) -> None:
+    without_coordinates = cadastro.counters["locaisSemCoordenada"]
     if without_coordinates:
-        share = without_coordinates / len(places) * 100
+        share = without_coordinates / len(cadastro.places) * 100
         print(
-            f"ALERTA: {without_coordinates:,} de {len(places):,} locais ({share:.2f}%) estão "
+            f"ALERTA: {without_coordinates:,} de {len(cadastro.places):,} locais "
+            f"({share:.2f}%) estão "
             "sem coordenada e saíram com latitude e longitude nulas."
         )
     else:
@@ -1368,6 +1332,31 @@ def main() -> None:
             print(f"  {party_code}: {votes:,} votos")
     else:
         print("Todas as siglas encontradas constam em party-spectrum.json.")
+
+
+def main() -> None:
+    args = parse_args()
+    entradas = resolver_entradas(args)
+    tse_to_ibge, municipality_names = load_municipality_mapping(
+        args.electorate_file.resolve(), entradas.expected_municipalities
+    )
+    referencias = Referencias(tse_to_ibge, municipality_names)
+    known_party_codes = load_spectrum_codes(args.spectrum_file.resolve())
+    cadastro = carregar_locais(entradas.places_files, referencias)
+    candidate_parties = carregar_candidaturas(args, entradas.years)
+
+    agregacao = Agregacao(cadastro, referencias)
+    for (year, scope), path in sorted(entradas.section_paths.items()):
+        agregar_votos(path, (year, scope), agregacao, candidate_parties.get(year))
+    finalized = validar_orfaos(agregacao.contests, cadastro.places)
+
+    outputs = montar_saidas(args, entradas, cadastro, finalized)
+    escrever_saidas(args, outputs)
+
+    _resumo_do_cadastro(cadastro, agregacao.counters, entradas.expected_municipalities)
+    _resumo_dos_pleitos(finalized)
+    _alertas_do_cadastro(cadastro.counters, agregacao.counters)
+    _alertas_de_cobertura(cadastro, finalized, known_party_codes)
 
     if not args.dry_run:
         print(f"JSONs gerados em: {args.output_dir.resolve()}")

@@ -1,11 +1,11 @@
+/**
+ * Aba "Anúncios": espaço reservado para o módulo de mídia paga (Meta Ads e outros
+ * impulsionamentos). Sem props porque não há fonte de dado conectada; recebe modelo e
+ * estado como os painéis irmãos quando a exportação do gerenciador entrar. Regra da
+ * base: nada de número ou gráfico de exemplo.
+ */
 import { BadgeDollarSign, PlugZap, TriangleAlert } from "lucide-react";
 
-/**
- * Aba "Anúncios": espaço reservado para o módulo de mídia paga (Meta Ads e
- * outros impulsionamentos). Sem props porque não há fonte de dado conectada;
- * ela recebe modelo e estado como os painéis irmãos quando a exportação do
- * gerenciador entrar. Regra da base: nada de número ou gráfico de exemplo.
- */
 export function PaidMediaPanel() {
   return (
     <div className="sidebar-view" role="tabpanel" id="sidebar-ads-panel">

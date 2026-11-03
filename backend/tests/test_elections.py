@@ -1,3 +1,5 @@
+"""Rotas do histórico eleitoral: pleitos, séries por candidato e por município."""
+
 from __future__ import annotations
 
 from conftest import login_admin
@@ -18,15 +20,15 @@ def seed_election_sample() -> None:
         db.add_all(
             [
                 Municipality(
-                    ibge_code="4314902",
-                    tse_code="88013",
-                    name="Porto Alegre",
+                    ibge_code="5208707",
+                    tse_code="93734",
+                    name="Goiânia",
                     uf="GO",
                 ),
                 Municipality(
-                    ibge_code="4304606",
-                    tse_code="85873",
-                    name="Canoas",
+                    ibge_code="5201108",
+                    tse_code="92215",
+                    name="Anápolis",
                     uf="GO",
                 ),
             ]
@@ -84,7 +86,7 @@ def seed_election_sample() -> None:
                 MunicipalityElectionResult(
                     contest_id=contest.id,
                     candidate_id=first.id,
-                    municipality_ibge_code="4314902",
+                    municipality_ibge_code="5208707",
                     votes=100,
                     valid_votes=160,
                     share_pct=62.5,
@@ -93,7 +95,7 @@ def seed_election_sample() -> None:
                 MunicipalityElectionResult(
                     contest_id=contest.id,
                     candidate_id=second.id,
-                    municipality_ibge_code="4314902",
+                    municipality_ibge_code="5208707",
                     votes=60,
                     valid_votes=160,
                     share_pct=37.5,
@@ -102,7 +104,7 @@ def seed_election_sample() -> None:
                 MunicipalityElectionResult(
                     contest_id=contest.id,
                     candidate_id=first.id,
-                    municipality_ibge_code="4304606",
+                    municipality_ibge_code="5201108",
                     votes=80,
                     valid_votes=140,
                     share_pct=57.142857,
@@ -111,7 +113,7 @@ def seed_election_sample() -> None:
                 MunicipalityElectionResult(
                     contest_id=contest.id,
                     candidate_id=second.id,
-                    municipality_ibge_code="4304606",
+                    municipality_ibge_code="5201108",
                     votes=60,
                     valid_votes=140,
                     share_pct=42.857143,
@@ -136,11 +138,11 @@ def test_election_catalog_series_and_municipality_history(
     series = client.get("/api/v1/elections/2022-1-2/candidates/1/municipalities")
     assert series.status_code == 200
     assert series.json()["coverage_count"] == 2
-    assert series.json()["items"][0]["municipality_name"] == "Canoas"
+    assert series.json()["items"][0]["municipality_name"] == "Anápolis"
 
-    history = client.get("/api/v1/municipalities/4314902/elections")
+    history = client.get("/api/v1/municipalities/5208707/elections")
     assert history.status_code == 200
-    assert history.json()["municipality_name"] == "Porto Alegre"
+    assert history.json()["municipality_name"] == "Goiânia"
     assert history.json()["contests"][0]["results"][0]["votes"] == 100
 
     missing = client.get("/api/v1/elections/inexistente/candidates/1/municipalities")

@@ -1,4 +1,13 @@
+/**
+ * Busca do mapa: município por nome (exato, prefixo, palavra, trecho; desempate por
+ * eleitorado), CEP, partes de endereço do Google e triagem pelo estado configurado.
+ * - O estado do endereço é reconhecido pela UF e pelo nome normalizados, ambos da
+ *   configuração (STATE_UF, STATE_NAME_NORMALIZED), nunca por sigla fixa.
+ * - A triagem do ponto é grosseira: o retângulo do estado, os mesmos limites que
+ *   restringem a navegação do mapa (ESTADO.limites).
+ */
 import type { MunicipalitySearchOption } from "../types/search";
+import { ESTADO } from "../config/estado.ts";
 import { STATE_NAME_NORMALIZED, STATE_UF } from "./state.ts";
 
 export type AddressComponentLike = {
@@ -176,7 +185,7 @@ export function buildCepLocationLabel(result: {
   return { title, address };
 }
 
-export function isRioGrandeDoSulAddress(
+export function isStateAddress(
   components: AddressComponentLike[],
 ) {
   const state = getAddressComponent(
@@ -190,7 +199,6 @@ export function isRioGrandeDoSulAddress(
     .filter((value): value is string => Boolean(value))
     .map(normalizeSearchText);
 
-  // Sem isto, endereço do estado certo era descartado pela busca.
   return (
     stateNames.includes(STATE_UF) ||
     stateNames.includes(STATE_NAME_NORMALIZED)
@@ -221,11 +229,12 @@ export function resolveMunicipalityFromAddress(
   );
 }
 
-export function isInsideRsBoundingBox(position: google.maps.LatLngLiteral) {
+export function isInsideStateBoundingBox(position: google.maps.LatLngLiteral) {
+  const { north, south, west, east } = ESTADO.limites;
   return (
-    position.lat <= -26.8 &&
-    position.lat >= -34.1 &&
-    position.lng >= -57.8 &&
-    position.lng <= -49.5
+    position.lat <= north &&
+    position.lat >= south &&
+    position.lng >= west &&
+    position.lng <= east
   );
 }

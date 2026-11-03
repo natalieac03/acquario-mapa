@@ -1,3 +1,5 @@
+"""Engine e sessão do SQLAlchemy, a partir de DATABASE_URL."""
+
 from __future__ import annotations
 
 from collections.abc import Generator

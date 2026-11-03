@@ -1,3 +1,18 @@
+/**
+ * Gate estatístico da aba de oportunidades: k-means/silhouette, Elastic Net com
+ * validação cruzada e a decisão que aprova ou reprova cada um.
+ *
+ * - Fixtures sintéticos com estrutura CONHECIDA e semente fixa (determinísticos): três
+ *   nuvens separadas, nuvem única uniforme (sem grupo), y linear em x0 com x1 ruído, e
+ *   y ruído puro. Se dado sem estrutura passar, o gate está quebrado: é o teste que
+ *   mais importa.
+ * - Silhouette absoluto não basta: nuvem uniforme chega a ~0,51 com k=4, acima do
+ *   limiar de 0,35 (qualquer partição dela é compacta); daí a comparação com o modelo
+ *   nulo.
+ * - Cluster minúsculo (3 territórios ao lado de 60) é coincidência, não perfil: reprova.
+ * - Clusterização e modelo são julgados à parte: estrutura boa com modelo ruim libera
+ *   perfis, não lacuna. Sem validação nenhuma, reprova em vez de assumir.
+ */
 import assert from "node:assert/strict";
 import test from "node:test";
 import {
@@ -22,14 +37,6 @@ import {
   avaliarModelo,
 } from "../../src/utils/opportunityGate.ts";
 
-/**
- * Fixtures sintéticos com estrutura CONHECIDA. É o único jeito honesto de
- * testar k-means e regressão: se eu montar dado sem estrutura nenhuma e o
- * gate aprovar, o gate está quebrado — e é justamente esse o teste que mais
- * importa aqui.
- */
-
-/** Gera dado com semente fixa, para os testes serem determinísticos também. */
 function rng(semente: number): () => number {
   let estado = semente >>> 0;
   return () => {
@@ -41,7 +48,6 @@ function rng(semente: number): () => number {
   };
 }
 
-/** Três nuvens bem separadas: estrutura óbvia, silhouette deve ser alto. */
 function nuvensSeparadas(porGrupo = 30): ClusterPoint[] {
   const aleatorio = rng(7);
   const centros = [
@@ -64,7 +70,6 @@ function nuvensSeparadas(porGrupo = 30): ClusterPoint[] {
   return pontos;
 }
 
-/** Nuvem única e uniforme: NÃO há grupos. O gate precisa reprovar. */
 function nuvemUniforme(total = 90): ClusterPoint[] {
   const aleatorio = rng(13);
   return Array.from({ length: total }, (_, i) => ({
@@ -72,8 +77,6 @@ function nuvemUniforme(total = 90): ClusterPoint[] {
     valores: [aleatorio() * 10, aleatorio() * 10],
   }));
 }
-
-// ------------------------------------------------------------- k-means ------
 
 test("k-means é determinístico: mesma entrada e semente, mesmo resultado", () => {
   const pontos = nuvensSeparadas();
@@ -92,7 +95,6 @@ test("k-means separa nuvens obviamente distintas", () => {
     resultado.silhouette > 0.7,
     `silhouette ${resultado.silhouette} baixo para grupos bem separados`,
   );
-  // Cada grupo sintético deve cair inteiro num cluster só.
   for (const grupo of [0, 1, 2]) {
     const clusters = new Set(
       resultado.atribuicoes
@@ -119,7 +121,6 @@ test("testarValoresDeK devolve TODOS os k, ordenados por silhouette", () => {
   for (let i = 1; i < resultados.length; i += 1) {
     assert.ok(resultados[i - 1].silhouette >= resultados[i].silhouette);
   }
-  // Com três nuvens, k=3 deve vencer.
   assert.equal(resultados[0].k, 3);
 });
 
@@ -132,7 +133,6 @@ test("padronização deixa média 0 e desvio 1, e não quebra em coluna constant
   const coluna0 = padronizadas.map((linha) => linha[0]);
   const media = coluna0.reduce((s, v) => s + v, 0) / coluna0.length;
   assert.ok(Math.abs(media) < 1e-9);
-  // Coluna constante vira zeros, sem NaN.
   assert.deepEqual(
     padronizadas.map((linha) => linha[1]),
     [0, 0, 0],
@@ -140,9 +140,6 @@ test("padronização deixa média 0 e desvio 1, e não quebra em coluna constant
   assert.equal(desvios[1], 1);
 });
 
-// -------------------------------------------------------- Elastic Net -------
-
-/** y depende linearmente de x0; x1 é ruído puro. */
 function observacoesComSinal(total = 120): ModelObservation[] {
   const aleatorio = rng(21);
   return Array.from({ length: total }, (_, i) => {
@@ -159,7 +156,6 @@ function observacoesComSinal(total = 120): ModelObservation[] {
   });
 }
 
-/** y é ruído: nenhuma feature explica nada. O gate precisa reprovar. */
 function observacoesSemSinal(total = 120): ModelObservation[] {
   const aleatorio = rng(33);
   return Array.from({ length: total }, (_, i) => ({
@@ -234,8 +230,6 @@ test("lacuna é truncada em zero — desempenho acima do estimado não é lacuna
   assert.ok(Math.abs(performanceGap(0.3, 0.2) - 0.1) < 1e-9);
 });
 
-// -------------------------------------------------------------- o gate ------
-
 test("GATE APROVA quando há estrutura e sinal de verdade", () => {
   const pontos = nuvensSeparadas();
   const cluster = kmeans(pontos, 3, { semente: 42 });
@@ -248,10 +242,6 @@ test("GATE APROVA quando há estrutura e sinal de verdade", () => {
 });
 
 test("DESCOBERTA: silhouette absoluto sozinho aprovaria ruído puro", () => {
-  // Documenta o motivo de existir a comparação com modelo nulo. Uma nuvem
-  // uniforme — sem grupo nenhum — chega a silhouette ~0,51 com k=4, ACIMA do
-  // limiar absoluto de 0,35. Silhouette premia compacidade, e qualquer
-  // partição de uma nuvem uniforme é compacta.
   const melhor = testarValoresDeK(nuvemUniforme(), { semente: 42 })[0];
   assert.ok(
     melhor.silhouette > CRITERIOS.silhouetteMinimo,
@@ -313,8 +303,6 @@ test("GATE REPROVA por amostra pequena, mesmo com estrutura perfeita", () => {
 });
 
 test("GATE REPROVA quando um cluster fica minúsculo", () => {
-  // 60 pontos numa nuvem + 3 isolados: k=2 separa bem (silhouette alto),
-  // mas um dos grupos tem 3 territórios. Não é perfil, é coincidência.
   const pontos: ClusterPoint[] = [
     ...Array.from({ length: 60 }, (_, i) => ({
       id: `massa-${i}`,
@@ -345,7 +333,6 @@ test("a decisão do gate explica em português o que reprovou e o que significa"
 });
 
 test("reprovar o modelo não derruba a clusterização, e vice-versa", () => {
-  // Estrutura boa, modelo ruim: perfis podem subir, lacuna não.
   const pontos = nuvensSeparadas();
   const cluster = kmeans(pontos, 3, { semente: 42 });
   const ruim = crossValidate(observacoesSemSinal(), ["x0", "x1"]);

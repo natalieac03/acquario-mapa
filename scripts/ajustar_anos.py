@@ -22,12 +22,19 @@ Uso:
     python3 scripts/ajustar_anos.py --remover-anos 2018
 """
 
+# Ao remover anos, metadata.inputFiles perde as entradas desses anos (deixam de
+# descrever a saída) e a cópia em backend/data é atualizada junto.
+
 from __future__ import annotations
 
 import argparse
 import json
 import shutil
+import sys
 from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+from estado import UF  # noqa: E402
 
 RAIZ = Path(__file__).resolve().parents[1]
 HISTORICO = RAIZ / "src" / "data" / "election-history.json"
@@ -45,6 +52,14 @@ def gravar(payload: dict, path: Path) -> None:
         encoding="utf-8",
     )
     temporario.replace(path)
+
+
+def ultima_municipal(dados: Path) -> str:
+    """Ano da eleição municipal mais recente do party-votes ("a última" se pendente)."""
+    caminho = dados / "party-votes.json"
+    meta = carregar(caminho).get("metadata", {}) if caminho.is_file() else {}
+    anos = meta.get("years") if meta.get("status") != "pendente" else None
+    return str(max(anos)) if anos else "a última"
 
 
 def status() -> None:
@@ -98,7 +113,7 @@ def status() -> None:
         )
 
     polling = dados / "polling"
-    lugares = polling / "places.json"
+    lugares = polling / f"places-{UF.lower()}.json"
     if lugares.is_file():
         payload = carregar(lugares)
         total = len(payload.get("places") or [])
@@ -113,7 +128,7 @@ def status() -> None:
             print(f"              · {pleito}")
 
     print("=" * 70)
-    print("Lembrete: 2024 foi eleição MUNICIPAL (Prefeito e Vereador).")
+    print(f"Lembrete: {ultima_municipal(dados)} foi eleição MUNICIPAL (Prefeito e Vereador).")
     print("Ela aparece nas camadas Espectro e Locais — nunca no painel")
     print("'Histórico de votação', que é de Presidente e Governador.")
     print("=" * 70)
@@ -149,7 +164,6 @@ def remover_anos(anos: list[int]) -> None:
         f"Anos {sorted(anos)} removidos do histórico a pedido do produto. "
         "Regerar com scripts/process_tse_history.py para trazê-los de volta."
     )
-    # Os arquivos de entrada dos anos removidos deixam de descrever a saída.
     entradas = meta.get("inputFiles") or {}
     meta["inputFiles"] = {
         chave: valor

@@ -1,23 +1,19 @@
 /**
- * Motor de métricas territoriais da aba Oportunidades — Rodada 1.
- *
- * Puro: sem React, sem fetch, sem estado. Recebe o snapshot da candidatura
- * (o mesmo `src/data/candidato/<slug>.json` que a aba de trajetória já usa) e
- * o índice de eleitorado, e devolve métricas por território. Isso permite
- * testar cada fórmula isolada, com números que dá para conferir na mão.
- *
- * O que este módulo NÃO faz, de propósito: não estima, não classifica, não
- * agrupa, não prevê. Ele responde "o que foi apurado, normalizado de formas
- * comparáveis". Similaridade, tipos de oportunidade e modelo de desempenho
- * esperado dependem destas métricas e vêm depois — construir na ordem inversa
- * seria erguer inferência sobre uma base que ninguém conferiu.
+ * Métricas territoriais da aba Oportunidades. Puro (sem React, fetch nem estado): snapshot
+ * da candidatura + índice de eleitorado -> métricas por território, conferíveis na mão.
+ * NÃO estima, classifica, agrupa nem prevê: é a base conferida da inferência que vem depois.
+ * - Suavização beta: (votos + alpha) / (validos + alpha + beta); strength 50 = ~50 válidos
+ *   para a taxa pesar como a média (escolha, num lugar só, reportada na tela). Prior pelo
+ *   método dos momentos; com < 10 territórios ou variância fora da faixa de uma beta cai
+ *   no configurado e DIZ que caiu. Variância "nula" é relativa (1e-9 da máxima).
+ * - Lift usa a taxa SUAVIZADA (senão o minúsculo volta ao topo); lift contra um conjunto
+ *   responde "acima dos pares?" e a referência aparece junto. Votos por mil sobre o
+ *   ELEITORADO apto, não os válidos. HHI em 0-10000. votosSomados sai separado de
+ *   votosNoEstado: divergência é defeito de agregação e tem de aparecer.
+ * - Sem denominador, null; ranking exclui sem valor (nunca zero no fim), desempata por
+ *   votos e depois nome.
  */
-
-import type {
-  CandidateContest,
-  CandidateDataset,
-  ElectorateIndex,
-} from "../types/candidate";
+import type { CandidateContest, ElectorateIndex } from "../types/candidate/index.ts";
 import type {
   BetaPrior,
   ConcentrationSummary,
@@ -29,41 +25,18 @@ import type {
   TerritoryMetrics,
 } from "../types/opportunity";
 
-/**
- * Padrão da suavização.
- *
- * `strength: 50` = um território precisa de ~50 votos válidos para a taxa
- * dele pesar tanto quanto a média geral. Abaixo disso a média domina. O
- * número é uma escolha, não uma descoberta — está aqui, num lugar só, para
- * ser discutido e ajustado com dado real, e é reportado na interface junto do
- * resultado.
- */
 export const SUAVIZACAO_PADRAO: SmoothingConfig = {
   strength: 50,
   estimateFromData: true,
   maxStrength: 500,
 };
 
-/** Divisão que devolve null em vez de Infinity/NaN quando não há denominador. */
 function dividir(numerador: number, denominador: number): number | null {
   if (!Number.isFinite(denominador) || denominador <= 0) return null;
   const valor = numerador / denominador;
   return Number.isFinite(valor) ? valor : null;
 }
 
-/**
- * Estima o prior beta pelo método dos momentos sobre as taxas observadas.
- *
- * A ideia: se as taxas municipais variam pouco em torno da média, a média é
- * informativa e o prior pode ser forte; se variam muito, cada território diz
- * algo próprio e o prior deve ser fraco. O método dos momentos lê exatamente
- * isso da distribuição, em vez de fixar um número no escuro.
- *
- * Cai para o valor configurado quando a estimativa não se sustenta: variância
- * nula (todos iguais), variância grande demais para uma beta, ou amostra
- * pequena. Nesses casos forçar a fórmula produziria alpha/beta negativos ou
- * absurdos — melhor usar o prior configurado e DIZER que foi ele.
- */
 export function estimateBetaPrior(
   taxas: number[],
   config: SmoothingConfig = SUAVIZACAO_PADRAO,
@@ -87,7 +60,6 @@ export function estimateBetaPrior(
 
   const media = validas.reduce((soma, taxa) => soma + taxa, 0) / validas.length;
 
-  // Menos de 10 territórios não sustentam estimativa de variância.
   if (!config.estimateFromData || validas.length < 10) return fallback(media);
 
   const variancia =
@@ -96,11 +68,6 @@ export function estimateBetaPrior(
 
   const maxima = media * (1 - media);
 
-  // Variância PRATICAMENTE nula (todas as taxas iguais) não pode passar por
-  // `variancia <= 0`: com ponto flutuante, 40 valores idênticos dão algo como
-  // 7e-33, e a fórmula abaixo devolveria força ~2e+31 — um prior que puxaria
-  // TODO território exatamente para a média, apagando o sinal inteiro. O
-  // limiar relativo cobre isso; comparar com zero absoluto, não.
   if (variancia <= maxima * 1e-9 || variancia >= maxima) return fallback(media);
 
   const forca = maxima / variancia - 1;
@@ -117,13 +84,6 @@ export function estimateBetaPrior(
   };
 }
 
-/**
- * Taxa suavizada: (votos + alpha) / (validos + alpha + beta).
- *
- * Com muitos válidos o prior some e a taxa suavizada converge para a bruta;
- * com poucos, ela fica perto da média geral. É essa a proteção contra
- * "território minúsculo no topo do ranking por acidente".
- */
 export function smoothRate(
   votos: number,
   validos: number,
@@ -133,7 +93,6 @@ export function smoothRate(
   return dividir(votos + prior.alpha, validos + prior.alpha + prior.beta);
 }
 
-/** Concentração da votação entre territórios, incluindo HHI e curva. */
 export function summarizeConcentration(
   votosPorTerritorio: number[],
   totalNoEstado: number,
@@ -149,7 +108,6 @@ export function summarizeConcentration(
     return soma / total;
   };
 
-  // HHI em escala 0–10000, como a literatura de concentração usa.
   const hhi =
     total > 0
       ? ordenados.reduce((acc, votos) => acc + (votos / total) * (votos / total), 0) *
@@ -174,13 +132,43 @@ export function summarizeConcentration(
   };
 }
 
-/**
- * Métricas de um pleito, território a território.
- *
- * `votosSomados` sai separado de `votosNoEstado` de propósito: os dois
- * precisam bater, e quando não batem isso é um defeito de agregação que
- * precisa aparecer, não ser escondido atrás de um número só.
- */
+type Entrada = [string, CandidateContest["municipios"][string]];
+
+function metricasDoTerritorio(
+  [ibgeCode, municipio]: Entrada,
+  contest: CandidateContest,
+  eleitorado: ElectorateIndex,
+  referencia: { prior: ReturnType<typeof estimateBetaPrior>; taxaReferencia: number | null },
+): TerritoryMetrics {
+  const { prior, taxaReferencia } = referencia;
+  const taxa = dividir(municipio.votos, municipio.validos);
+  const taxaSuavizada = smoothRate(municipio.votos, municipio.validos, prior);
+  const aptos = eleitorado?.[ibgeCode] ?? null;
+
+  return {
+    ibgeCode,
+    nome: municipio.nome,
+    votos: municipio.votos,
+    validos: municipio.validos,
+    taxa,
+    taxaSuavizada,
+    votosPorMil:
+      aptos !== null && aptos > 0 ? (municipio.votos / aptos) * 1000 : null,
+    lift:
+      taxaSuavizada !== null && taxaReferencia !== null && taxaReferencia > 0
+        ? taxaSuavizada / taxaReferencia
+        : null,
+    participacaoNoBloco:
+      municipio.percentualDoPartido !== null
+        ? municipio.percentualDoPartido / 100
+        : null,
+    concentracao:
+      contest.votosNoEstado > 0 ? municipio.votos / contest.votosNoEstado : 0,
+    posicaoNoMunicipio: municipio.posicaoNoMunicipio,
+    eleitorado: aptos,
+  };
+}
+
 export function buildContestMetrics(
   contest: CandidateContest,
   eleitorado: ElectorateIndex,
@@ -203,38 +191,9 @@ export function buildContestMetrics(
   const prior = estimateBetaPrior(taxasObservadas, config);
   const taxaReferencia = dividir(votosSomados, validosSomados);
 
-  const territorios: TerritoryMetrics[] = entradas.map(([ibgeCode, municipio]) => {
-    const taxa = dividir(municipio.votos, municipio.validos);
-    const taxaSuavizada = smoothRate(municipio.votos, municipio.validos, prior);
-    const aptos = eleitorado?.[ibgeCode] ?? null;
-
-    return {
-      ibgeCode,
-      nome: municipio.nome,
-      votos: municipio.votos,
-      validos: municipio.validos,
-      taxa,
-      taxaSuavizada,
-      // Sobre o ELEITORADO apto, não sobre os válidos: são universos
-      // diferentes, e misturar os dois é erro clássico de leitura.
-      votosPorMil:
-        aptos !== null && aptos > 0 ? (municipio.votos / aptos) * 1000 : null,
-      // Lift usa a taxa SUAVIZADA: sem isso, o município minúsculo volta ao
-      // topo pela porta dos fundos, agora com um lift absurdo.
-      lift:
-        taxaSuavizada !== null && taxaReferencia !== null && taxaReferencia > 0
-          ? taxaSuavizada / taxaReferencia
-          : null,
-      participacaoNoBloco:
-        municipio.percentualDoPartido !== null
-          ? municipio.percentualDoPartido / 100
-          : null,
-      concentracao:
-        contest.votosNoEstado > 0 ? municipio.votos / contest.votosNoEstado : 0,
-      posicaoNoMunicipio: municipio.posicaoNoMunicipio,
-      eleitorado: aptos,
-    };
-  });
+  const territorios: TerritoryMetrics[] = entradas.map((entrada) =>
+    metricasDoTerritorio(entrada, contest, eleitorado, { prior, taxaReferencia }),
+  );
 
   return {
     contestId: contest.id,
@@ -258,26 +217,6 @@ export function buildContestMetrics(
   };
 }
 
-/** Métricas de todos os pleitos do snapshot, na ordem em que ele os traz. */
-export function buildAllContestMetrics(
-  dataset: CandidateDataset,
-  eleitorado: ElectorateIndex,
-  config: SmoothingConfig = SUAVIZACAO_PADRAO,
-): ContestMetrics[] {
-  return dataset.contests.map((contest) =>
-    buildContestMetrics(contest, eleitorado, config),
-  );
-}
-
-/**
- * Lift recalculado contra um subconjunto de territórios.
- *
- * A referência estadual responde "acima da média do estado?". Já um conjunto
- * (por exemplo, só os municípios de uma região) responde "acima da média dos
- * seus pares?" — pergunta diferente e, para decisão de campanha, muitas vezes
- * mais útil. A referência usada precisa aparecer na tela junto do número:
- * lift sem referência declarada não quer dizer nada.
- */
 export function liftAgainst(
   territorios: TerritoryMetrics[],
   referencia: LiftReferenceId,
@@ -315,16 +254,6 @@ const VALOR_DA_METRICA: Record<
   votos: (t) => t.votos,
 };
 
-/**
- * Ranking por uma métrica, do maior para o menor.
- *
- * Território sem valor para a métrica NÃO entra — não vai para o fim da
- * lista com zero. Ausência e zero são coisas diferentes, e essa distinção é
- * exatamente o que o resto do projeto protege.
- *
- * Desempate estável e determinístico: votos, depois nome. Sem isso, dois
- * territórios com a mesma taxa trocariam de posição entre execuções.
- */
 export function rankTerritories(
   metricas: ContestMetrics,
   metricId: OpportunityRankingMetricId,

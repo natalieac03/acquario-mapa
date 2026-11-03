@@ -1,24 +1,23 @@
-import { TrendingUp } from "lucide-react";
-import { CANDIDATA } from "../../config/campanha.ts";
-import candidatoJson from "../../data/candidato/candidata-principal.json";
-import type { CandidateDataset } from "../../types/candidate";
-import { isCandidatePendente } from "../../utils/candidate";
-import { getMunicipioDestaques } from "../../utils/candidateStats";
-import { formatInteger, formatPercent } from "../../utils/electorate";
-
 /**
  * Desempenho da candidata em foco no município selecionado, abaixo do cartão de
  * eleitorado. Importa o snapshot direto, como a aba da candidata.
  *
- * Um cartão por universo de disputa, no máximo dois: em quase todo município
- * sai um (última eleição estadual ou federal) e na capital saem dois, por conta
- * da prefeitura. Os números NÃO se somam nem se comparam entre universos.
+ * Um cartão por universo de disputa, no máximo dois: em quase todo município sai um
+ * (última eleição estadual ou federal) e na capital saem dois, por conta da
+ * prefeitura. Os números NÃO se somam nem se comparam entre universos.
  *
  * Sem voto apurado não há cartão de zero: o componente não renderiza, porque
  * "não apurado" e "zero voto" são afirmações diferentes.
  */
+import { candidateDataset } from "../../data";
+import { TrendingUp } from "lucide-react";
+import { CANDIDATA } from "../../config/campanha.ts";
+import { isCandidatePendente } from "../../utils/candidate";
+import { getMunicipioDestaques } from "../../utils/candidateStats/index.ts";
+import { formatInteger, formatPercent } from "../../utils/electorate";
 
-const dataset = candidatoJson as unknown as CandidateDataset;
+
+const dataset = candidateDataset;
 
 export function CandidateMunicipioCard({ ibgeCode }: { ibgeCode: string }) {
   if (isCandidatePendente(dataset)) return null;

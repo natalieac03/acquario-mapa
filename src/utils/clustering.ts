@@ -1,28 +1,26 @@
 /**
- * K-means determinístico e silhouette — Rodada 3.
- *
- * Determinismo é requisito, não preferência: a especificação exige que duas
- * execuções com os mesmos dados produzam o mesmo resultado, e um mapa que
- * muda de perfil a cada recarga destrói a confiança inteira do módulo. Por
- * isso o gerador pseudoaleatório é semeado e a inicialização é k-means++ com
- * essa semente — nada de `Math.random()`.
- *
- * Este módulo NÃO decide se a clusterização vale: ele calcula e reporta a
- * qualidade. Quem decide é `opportunityGate.ts`. A separação é proposital —
- * o motor que produz o resultado não pode ser o mesmo que julga se o
- * resultado presta.
+ * K-means determinístico e silhouette. Este módulo NÃO decide se a clusterização vale:
+ * calcula e reporta; quem julga é `opportunityGate.ts` (o motor não julga a si mesmo).
+ * - Determinismo é requisito: mesmos dados, mesmo resultado, ou o mapa muda de perfil a
+ *   cada recarga. RNG semeado (mulberry32) e k-means++ com essa semente; nunca
+ *   Math.random(). Converge pela estabilidade das atribuições; grupo vazio mantém o
+ *   centróide anterior e, sem ponto novo para espalhar, a semente reusa um ponto.
+ * - Pontos entram padronizados (z-score) e sem ausentes; coluna constante ganha desvio 1
+ *   e fica em zero, sem pesar em distância nenhuma.
+ * - Silhouette s = (b - a) / max(a, b); ponto sozinho no cluster vale 0, não 1.
+ * - testarValoresDeK devolve TODOS os k (2 a 5), do melhor ao pior: o gate precisa ver os
+ *   rejeitados, ou o "melhor" esconderia que era ruim.
+ * - silhouetteDeReferencia: silhouette de dado SEM ESTRUTURA (uniforme no intervalo de
+ *   cada dimensão, lógica do gap statistic); o real precisa bater esse patamar com folga.
  */
-
 export type ClusterPoint = {
   id: string;
-  /** Já padronizado (z-score) e sem ausentes. */
   valores: number[];
 };
 
 export type ClusterAssignment = {
   id: string;
   cluster: number;
-  /** Silhouette individual: -1 (mal agrupado) a 1 (bem agrupado). */
   silhouette: number;
 };
 
@@ -30,19 +28,11 @@ export type ClusterResult = {
   k: number;
   atribuicoes: ClusterAssignment[];
   centroides: number[][];
-  /** Média das silhouettes individuais. */
   silhouette: number;
   tamanhos: number[];
-  /** Iterações até convergir; útil para diagnosticar instabilidade. */
   iteracoes: number;
 };
 
-/**
- * Gerador pseudoaleatório semeado (mulberry32).
- *
- * Pequeno, rápido e — o que importa aqui — reprodutível: mesma semente,
- * mesma sequência, sempre.
- */
 function criarRng(semente: number): () => number {
   let estado = semente >>> 0;
   return () => {
@@ -67,7 +57,6 @@ function distancia(a: number[], b: number[]): number {
   return Math.sqrt(distanciaQuadrada(a, b));
 }
 
-/** Inicialização k-means++, semeada. */
 function inicializar(pontos: ClusterPoint[], k: number, rng: () => number): number[][] {
   const centroides: number[][] = [];
   const primeiro = Math.floor(rng() * pontos.length);
@@ -79,8 +68,6 @@ function inicializar(pontos: ClusterPoint[], k: number, rng: () => number): numb
     );
     const total = distancias.reduce((soma, d) => soma + d, 0);
     if (total <= 0) {
-      // Todos os pontos coincidem com algum centróide: não há como espalhar
-      // mais. Repetir um ponto seria criar cluster vazio.
       centroides.push([...pontos[Math.floor(rng() * pontos.length)].valores]);
       continue;
     }
@@ -99,14 +86,6 @@ function inicializar(pontos: ClusterPoint[], k: number, rng: () => number): numb
   return centroides;
 }
 
-/**
- * Silhouette de cada ponto.
- *
- * s = (b - a) / max(a, b), onde `a` é a distância média aos pontos do próprio
- * cluster e `b` a menor distância média a um cluster vizinho. Ponto sozinho no
- * cluster recebe 0 por convenção — não 1, que sugeriria agrupamento perfeito
- * quando na verdade não há com o que comparar.
- */
 export function silhouetteScores(
   pontos: ClusterPoint[],
   atribuicoes: number[],
@@ -141,7 +120,49 @@ export function silhouetteScores(
   });
 }
 
-/** K-means com centróides semeados. Converge por estabilidade das atribuições. */
+function atribuir(pontos: ClusterPoint[], centroides: number[][], atribuicoes: number[], k: number) {
+  let mudou = false;
+  for (let i = 0; i < pontos.length; i += 1) {
+    let melhor = 0;
+    let melhorDistancia = Infinity;
+    for (let cluster = 0; cluster < k; cluster += 1) {
+      const d = distanciaQuadrada(pontos[i].valores, centroides[cluster]);
+      if (d < melhorDistancia) {
+        melhorDistancia = d;
+        melhor = cluster;
+      }
+    }
+    if (atribuicoes[i] !== melhor) {
+      atribuicoes[i] = melhor;
+      mudou = true;
+    }
+  }
+  return mudou;
+}
+
+function recalcularCentroides(
+  pontos: ClusterPoint[],
+  atribuicoes: number[],
+  centroides: number[][],
+  k: number,
+) {
+  const somas: number[][] = Array.from({ length: k }, () =>
+    new Array(pontos[0]?.valores.length ?? 0).fill(0),
+  );
+  const contagens = new Array(k).fill(0);
+  atribuicoes.forEach((cluster, indice) => {
+    contagens[cluster] += 1;
+    pontos[indice].valores.forEach((valor, dimensao) => {
+      somas[cluster][dimensao] += valor;
+    });
+  });
+  return centroides.map((centro, cluster) =>
+    contagens[cluster] > 0
+      ? somas[cluster].map((soma) => soma / contagens[cluster])
+      : centro,
+  );
+}
+
 export function kmeans(
   pontos: ClusterPoint[],
   k: number,
@@ -152,45 +173,12 @@ export function kmeans(
   const rng = criarRng(semente);
 
   let centroides = inicializar(pontos, k, rng);
-  let atribuicoes = new Array(pontos.length).fill(0);
+  const atribuicoes = new Array(pontos.length).fill(0);
   let iteracoes = 0;
 
   for (; iteracoes < maxIteracoes; iteracoes += 1) {
-    let mudou = false;
-
-    for (let i = 0; i < pontos.length; i += 1) {
-      let melhor = 0;
-      let melhorDistancia = Infinity;
-      for (let cluster = 0; cluster < k; cluster += 1) {
-        const d = distanciaQuadrada(pontos[i].valores, centroides[cluster]);
-        if (d < melhorDistancia) {
-          melhorDistancia = d;
-          melhor = cluster;
-        }
-      }
-      if (atribuicoes[i] !== melhor) {
-        atribuicoes[i] = melhor;
-        mudou = true;
-      }
-    }
-
-    const somas: number[][] = Array.from({ length: k }, () =>
-      new Array(pontos[0]?.valores.length ?? 0).fill(0),
-    );
-    const contagens = new Array(k).fill(0);
-    atribuicoes.forEach((cluster, indice) => {
-      contagens[cluster] += 1;
-      pontos[indice].valores.forEach((valor, dimensao) => {
-        somas[cluster][dimensao] += valor;
-      });
-    });
-
-    centroides = centroides.map((centro, cluster) =>
-      contagens[cluster] > 0
-        ? somas[cluster].map((soma) => soma / contagens[cluster])
-        : centro,
-    );
-
+    const mudou = atribuir(pontos, centroides, atribuicoes, k);
+    centroides = recalcularCentroides(pontos, atribuicoes, centroides, k);
     if (!mudou) break;
   }
 
@@ -217,14 +205,6 @@ export function kmeans(
   };
 }
 
-/**
- * Testa k de 2 a 5 e devolve TODOS os resultados, do melhor silhouette para o
- * pior.
- *
- * Devolve todos de propósito: quem decide se algum presta é o gate, e para
- * decidir ele precisa ver os candidatos rejeitados também. Um módulo que
- * devolvesse só "o melhor" esconderia que o melhor era ruim.
- */
 export function testarValoresDeK(
   pontos: ClusterPoint[],
   opcoes: { kMinimo?: number; kMaximo?: number; semente?: number } = {},
@@ -241,23 +221,6 @@ export function testarValoresDeK(
   return resultados.sort((a, b) => b.silhouette - a.silhouette || a.k - b.k);
 }
 
-/**
- * Silhouette esperado em dado SEM ESTRUTURA, com a mesma forma do real.
- *
- * Existe por causa de uma descoberta durante os testes: uma nuvem uniforme,
- * sem grupo nenhum, produz silhouette 0,51 com k=4. Silhouette premia
- * compacidade, e qualquer partição de uma nuvem uniforme é compacta — então
- * um limiar absoluto sobre silhouette APROVARIA clusterização de ruído puro.
- *
- * A correção é a lógica do gap statistic (Tibshirani et al.): sortear pontos
- * uniformemente dentro do mesmo intervalo observado em cada dimensão — que é
- * a hipótese nula "não há grupos" — agrupar igual e medir o silhouette
- * resultante. Se o dado real não bate esse patamar com folga, o que k-means
- * achou foi geometria, não estrutura.
- *
- * `amostras` controla quantos sorteios entram na média. Mais sorteios, menos
- * variância na referência, mais custo.
- */
 export function silhouetteDeReferencia(
   pontos: ClusterPoint[],
   k: number,
@@ -299,7 +262,6 @@ export function silhouetteDeReferencia(
   return { media, desvio: Math.sqrt(variancia), amostras: valores.length };
 }
 
-/** Padroniza colunas (z-score), devolvendo média e desvio para reuso. */
 export function padronizar(
   linhas: number[][],
 ): { padronizadas: number[][]; medias: number[]; desvios: number[] } {
@@ -313,8 +275,6 @@ export function padronizar(
     const variancia =
       valores.reduce((soma, v) => soma + (v - media) ** 2, 0) / Math.max(1, valores.length - 1);
     medias[coluna] = media;
-    // Coluna constante: desvio 1 evita divisão por zero e a deixa em zero
-    // depois da padronização, sem influenciar distância nenhuma.
     desvios[coluna] = variancia > 0 ? Math.sqrt(variancia) : 1;
   }
 

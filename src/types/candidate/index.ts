@@ -1,0 +1,5 @@
+/** Reexporta os tipos da candidata: dados, carreira, camada e estatísticas. */
+export { type CandidateLayerItem, type CandidateLayerModel, type CandidateLayerMunicipio, type CandidateLayerState, type CandidateLayerStatus } from "./camada.ts";
+export { type BairroComparison, type BairroComparisonRow, type BairroComparisonScope, type BairroRow, type CandidateMunicipioDestaque, type CareerBest, type CareerOverview, type ContestGroups, type GrowthArrow, type GrowthComparison, type GrowthGroupId, type GrowthModel, type GrowthOption, type GrowthPoint, type GrowthSeries, type MunicipalScope, type TrajectoryPoint } from "./carreira.ts";
+export { type CandidateCandidatura, type CandidateConcentracao, type CandidateContest, type CandidateDataset, type CandidateMetadata, type CandidateMunicipio, type CandidateRankingMetric, type CandidateRankingMetricId, type CandidateRankingRow, type ElectorateIndex, type ElectorateSource } from "./dados.ts";
+export { type ScatterModel, type ScatterPoint, type StatsElectorateMunicipio, type StatsIndicator, type StatsIndicatorId, type StatsIndicatorSource, type StatsSocioeconomicSource } from "./estatisticas.ts";

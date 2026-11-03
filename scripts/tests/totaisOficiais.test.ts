@@ -1,23 +1,28 @@
+/**
+ * Régua de aceitação do pipeline: se a soma dos municípios não reproduz o total
+ * oficial da eleição, a agregação está errada e nada construído em cima dela vale.
+ * É a fronteira entre "o pipeline roda" e "o pipeline está certo"; fica atrás do
+ * gate de dados (sem gerar_dados.sh não há o que conferir).
+ *
+ * - Consistência interna vale para TODOS os pleitos processados, não só para os
+ *   que têm total oficial configurado.
+ * - Total configurado de outra candidatura (resto de instalação anterior) não pode
+ *   passar calado; ano configurado ausente do snapshot é desalinhamento com o ETL.
+ * - O número oficial só é conferido quando configurado: exigir um valor inventado
+ *   seria pior que não ter. Totais ainda vindos da imprensa fazem o teste se
+ *   ANUNCIAR pulado com os anos pendentes, em vez de um vermelho permanente que
+ *   esconderia a próxima falha de verdade.
+ */
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import test from "node:test";
-import type { CandidateDataset } from "../../src/types/candidate.ts";
+import type { CandidateDataset } from "../../src/types/candidate/index.ts";
 import { buildContestMetrics } from "../../src/utils/opportunity.ts";
 import { BASE_PENDENTE, INSTRUCAO_GERAR } from "./dadosPendentes.ts";
 
-/**
- * A régua de aceitação da Rodada 1.
- *
- * Se a soma dos municípios não reproduz o total oficial da eleição, a
- * agregação está errada — e nenhuma métrica, similaridade ou modelo
- * construído em cima dela vale nada. Este arquivo é a fronteira entre
- * "o pipeline roda" e "o pipeline está certo".
- *
- * Fica atrás do gate de dados: sem `gerar_dados.sh`, não há o que conferir.
- */
-
 type TotalOficial = {
   ano: number;
+  nomeCompleto?: string;
   cargo: string;
   codigoCargo: number;
   turno: number;
@@ -53,6 +58,33 @@ const PULAR = BASE_PENDENTE
     ? "nenhum total oficial configurado em src/config/totais-oficiais.json"
     : false;
 
+test("em todo pleito do snapshot, a soma dos municípios fecha com o total estadual", { skip: BASE_PENDENTE ? INSTRUCAO_GERAR : false }, () => {
+  const dataset = carregarCandidatura();
+  assert.ok(dataset.contests.length > 0, "o snapshot da candidatura está vazio");
+  for (const contest of dataset.contests) {
+    const metricas = buildContestMetrics(contest, null);
+    assert.equal(
+      metricas.votosSomados,
+      metricas.votosNoEstado,
+      `${contest.electionYear}/${contest.officeCode}: soma dos municípios ` +
+        `(${metricas.votosSomados}) ≠ total do snapshot (${metricas.votosNoEstado}).`,
+    );
+  }
+});
+
+test("os totais oficiais configurados são da candidatura processada", { skip: BASE_PENDENTE ? INSTRUCAO_GERAR : false }, () => {
+  const dataset = carregarCandidatura();
+  const nomes = new Set(dataset.contests.map((contest) => contest.candidatura.nomeCompleto));
+  for (const esperado of CONFIG.eleicoes) {
+    assert.ok(
+      esperado.nomeCompleto && nomes.has(esperado.nomeCompleto),
+      `totais-oficiais.json tem ${esperado.ano} (${esperado.cargo}) de ` +
+        `"${esperado.nomeCompleto}", mas a candidatura processada é ` +
+        `${[...nomes].join(", ")}.`,
+    );
+  }
+});
+
 test("a soma dos municípios reproduz o total oficial de cada eleição", { skip: PULAR }, () => {
   const dataset = carregarCandidatura();
 
@@ -64,8 +96,6 @@ test("a soma dos municípios reproduz o total oficial de cada eleição", { skip
         item.round === esperado.turno,
     );
 
-    // Ausência não é falha silenciosa: ou o ano está em CANDIDATA_ANOS e foi
-    // processado, ou a configuração de totais está desalinhada com o ETL.
     assert.ok(
       contest,
       `Eleição ${esperado.ano} (${esperado.cargo}) está em totais-oficiais.json ` +
@@ -108,8 +138,6 @@ test("a candidatura processada é a certa, por número e partido", { skip: PULAR
         `difere do configurado (${esperado.partido}) — pode ser homônimo.`,
     );
 
-    // O número só é conferido quando configurado: nem toda eleição antiga
-    // tem esse dado à mão, e exigir um valor inventado seria pior que não ter.
     if (esperado.numero) {
       assert.equal(
         contest.candidatura.numero,
@@ -151,15 +179,6 @@ const NAO_CONFERIDOS = CONFIG.eleicoes
   .filter((item) => !item.conferidoNoTse)
   .map((item) => item.ano);
 
-/**
- * Enquanto os totais vierem da imprensa, este teste se ANUNCIA como pulado,
- * nomeando os anos pendentes — em vez de falhar de propósito.
- *
- * Deixar um teste vermelho permanente parece rigor, mas produz o efeito
- * oposto: a suíte passa a ter uma falha "normal", e a próxima falha de
- * verdade se esconde ao lado dela. Um SKIP nomeado aparece na saída toda vez,
- * sem estragar a régua.
- */
 test(
   "os totais oficiais estão conferidos no TSE",
   {

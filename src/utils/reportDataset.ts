@@ -1,11 +1,26 @@
+/**
+ * UNIVERSO DO RELATÓRIO: o conjunto completo que o PDF analisa, refeito do pleito e dos
+ * snapshots. O FILTRO DA TELA NÃO LIMITA O RELATÓRIO: `activeViewFilter` entra só em
+ * `orderIndicators` (ordena e destaca); `buildReportDataset` não recebe indicatorId,
+ * rankingMetric nem estado da interface, e o destaque é null se a seleção não tem dado.
+ * - null nunca vira zero: sem válidos apurados o município sai da ANÁLISE (`analiticos`:
+ *   correlação, grupos, quadrantes; mesmas referências de `municipios`) e entra nas
+ *   `exclusoes` com frase pronta, mas segue no universo de votos (concentração, ranking).
+ * - Cada município tem todas as chaves de `indicadores` (null = sem dado); indicador com
+ *   menos de `minimoMunicipios` valores é DECLARADO omitido, com motivo, nunca escondido.
+ * - O valor vem de `getAnalysisMetricValue` (a conta da aba Análise) com guarda para campo
+ *   bruto do eleitorado ausente: sem ela, insumo sem biometria daria "0%" como apuração.
+ * - Nada fixado (candidatura, partido, cargo, ano, UF, indicador); ordem estável: mais
+ *   votado primeiro, nome desempata; indicadores na ordem do catálogo, destaque à frente.
+ */
 import type { AnalysisMetricId } from "../types/analysis";
 import type {
   CandidateContest,
   StatsElectorateMunicipio,
   StatsIndicatorSource,
-} from "../types/candidate";
+} from "../types/candidate/index.ts";
 import type { MunicipalityProfile } from "../types/electorate";
-import { getAnalysisMetricValue } from "./analysis.ts";
+import { getAnalysisMetricValue } from "./analysis/index.ts";
 import {
   buildStatsProfiles,
   hasSocioeconomicSnapshot,
@@ -13,84 +28,29 @@ import {
   isMunicipalContest,
   PEARSON_MIN_N,
   type StatsElectorateField,
-} from "./candidateStats.ts";
+} from "./candidateStats/index.ts";
 import {
   getIndicatorMetadata,
   listIndicatorMetadata,
   type IndicatorMetadata,
 } from "./reportIndicators.ts";
-import type { ReportOmission } from "./reportModel.ts";
+import type { ReportOmission } from "./reportModel/index.ts";
 
-/**
- * UNIVERSO DO RELATÓRIO: o conjunto completo que o PDF analisa, reconstruído do
- * zero a partir do pleito e dos snapshots territoriais.
- *
- * Existe por um defeito concreto: o relatório era montado do `scatter` da TELA,
- * que só cobre o indicador selecionado, e o universo mudava em silêncio
- * conforme o clique (o ranking chegava a excluir municípios sem denominador
- * para a métrica escolhida na interface).
- *
- * Regra que nenhuma função daqui pode violar: O FILTRO DA TELA NÃO LIMITA O
- * RELATÓRIO. Ele ordena e destaca; não exclui indicador, não limita consulta,
- * não produz PDF parcial e não muda o universo de municípios. Daí a separação:
- *
- *   - `activeViewFilter`: a seleção da interface. Entra em UMA função,
- *     `orderIndicators`, e em nenhuma outra;
- *   - `reportDataset`: o conjunto COMPLETO, montado aqui, sem consultar a tela;
- *   - `featuredIndicator`: o que recebe destaque, e destaque é tudo o que o
- *     filtro pode fazer;
- *   - `availableIndicators`: os indicadores com dado suficiente. Quem não tem
- *     dado é DECLARADO como omitido, com o motivo, nunca escondido.
- *
- * Duas disciplinas valem aqui com força extra:
- *
- *   1. null nunca vira zero: município sem denominador fica FORA da análise e
- *      entra nas exclusões, com motivo;
- *   2. nada é fixado (candidatura, partido, cargo, ano, UF, indicador). Os
- *      indicadores vêm do catálogo (`reportIndicators.ts`) e o universo
- *      territorial, do próprio pleito.
- */
-
-/* -------------------------------------------------------------------------
- * Tipos: contrato público para quem renderiza o relatório
- * ------------------------------------------------------------------------- */
-
-/** Um município do recorte, com a métrica principal e cada indicador. */
 export type ReportMunicipio = {
   ibgeCode: string;
   nome: string;
-  /** Votos nominais apurados da candidatura no município. */
   votos: number;
-  /** Votos válidos apurados do cargo no município (denominador). */
   validos: number;
-  /**
-   * MÉTRICA ELEITORAL PRINCIPAL: % dos votos válidos do município que foram da
-   * candidatura. `null` quando o total de válidos não foi apurado, jamais 0%.
-   */
   percentualValidos: number | null;
-  /** % dos votos do partido no município; null quando não apurado. */
   percentualDoPartido: number | null;
-  /** Colocação da candidatura naquele município; null quando não apurada. */
   posicaoNoMunicipio: number | null;
-  /** Candidaturas com voto apurado no município: o "de N" da colocação. */
   candidaturasComVoto: number;
-  /**
-   * Participação do município no total de votos da candidatura no pleito, em %.
-   * null quando o pleito não tem voto apurado (sem base para a divisão).
-   */
   participacaoNosVotos: number | null;
-  /** Eleitorado do município no snapshot; null sem snapshot utilizável. */
   eleitorado: number | null;
-  /** Votos por mil eleitores; null sem eleitorado positivo. */
   votosPorMilEleitores: number | null;
-  /**
-   * Valor de cada indicador do catálogo neste município. Todas as chaves
-   * existem sempre; `null` = "sem dado nesta instalação".
-   */
   indicadores: Record<AnalysisMetricId, number | null>;
 };
 
-/** Por que um município do recorte ficou fora do universo analítico. */
 export type ReportExclusionReason = "sem-percentual-valido";
 
 export type ReportExclusion = {
@@ -98,28 +58,18 @@ export type ReportExclusion = {
   nome: string;
   votos: number;
   motivo: ReportExclusionReason;
-  /** Frase pronta para o relatório declarar a exclusão. */
   descricao: string;
 };
 
-/** Situação de um indicador do catálogo neste universo. */
 export type IndicatorAvailability = {
   id: AnalysisMetricId;
   indicator: IndicatorMetadata;
-  /** Municípios do universo analítico COM valor do indicador. */
   cobertura: number;
-  /** Municípios do universo analítico sem valor do indicador. */
   semValor: number;
-  /** true quando `cobertura >= minimoMunicipios`. */
   disponivel: boolean;
-  /** null quando disponível; motivo declarado quando não. */
   motivoIndisponibilidade: string | null;
 };
 
-/**
- * Identificação da candidatura no pleito, lida do arquivo do TSE. Nada fixado
- * no código: trocar o JSON da candidatura troca o relatório inteiro.
- */
 export type ReportCandidatura = {
   nomeUrna: string;
   nomeCompleto: string;
@@ -128,63 +78,30 @@ export type ReportCandidatura = {
   resultado: string;
 };
 
-/**
- * O universo COMPLETO do relatório. Sai idêntico para qualquer estado da
- * interface: nada aqui é parametrizado pelo que está selecionado na tela.
- */
 export type ReportDataset = {
   contestId: string;
-  /** A candidatura do pleito, como o TSE publica. */
   candidatura: ReportCandidatura;
   electionYear: number;
   officeCode: number;
   officeName: string;
   round: number;
-  /** true em pleito de prefeita/vereadora: disputa dentro de uma cidade. */
   municipal: boolean;
-  /** TODOS os municípios com voto apurado no pleito, do mais votado ao menos. */
   municipios: ReportMunicipio[];
-  /**
-   * Subconjunto com a métrica eleitoral principal apurada: base de correlação,
-   * comparação de grupos e quadrante. Mesmas referências de `municipios`.
-   */
   analiticos: ReportMunicipio[];
-  /** Municípios do recorte que ficaram fora do universo analítico, com motivo. */
   exclusoes: ReportExclusion[];
-  /** Votos nominais da candidatura no pleito, como o TSE publica. */
   votosNoPleito: number;
-  /** Soma dos votos dos municípios do recorte. */
   votosNosMunicipios: number;
-  /** Eleitorado somado dos municípios do recorte; null sem snapshot. */
   eleitoradoCoberto: number | null;
-  /** TODOS os indicadores do catálogo, disponíveis ou não. */
   indicadores: IndicatorAvailability[];
-  /** Mínimo de municípios com valor para um indicador ser analisado. */
   minimoMunicipios: number;
-  /** false quando o snapshot do eleitorado ainda é placeholder. */
   perfisDisponiveis: boolean;
-  /** false quando o snapshot do IBGE não veio (indicadores socioeconômicos). */
   socioeconomicoDisponivel: boolean;
 };
 
-/**
- * O QUE ESTÁ SELECIONADO NA TELA. Quem consome só pode usá-lo para ordenar e
- * destacar, nunca para filtrar.
- */
 export type ReportViewFilter = {
-  /** Indicador selecionado no seletor da janela; null quando não há seleção. */
   featuredIndicatorId: AnalysisMetricId | null;
 };
 
-/* -------------------------------------------------------------------------
- * Construção
- * ------------------------------------------------------------------------- */
-
-/**
- * Indicadores que dependem de um campo BRUTO do snapshot do eleitorado que pode
- * não vir. Sem o mapa, um insumo sem biometria produziria "0%" em todos os
- * municípios: valor sintético que entraria em correlação como apuração.
- */
 const CAMPO_BRUTO_EXIGIDO: Partial<
   Record<AnalysisMetricId, StatsElectorateField>
 > = {
@@ -194,11 +111,6 @@ const CAMPO_BRUTO_EXIGIDO: Partial<
   electorsPerZone: "zoneCount",
 };
 
-/**
- * Valor de um indicador para um município, ou null. O cálculo é REUSADO de
- * `getAnalysisMetricValue` (mesma conta da aba Análise, nunca uma segunda
- * implementação), acrescido da guarda do campo bruto ausente acima.
- */
 function valorDoIndicador(
   profile: MunicipalityProfile | undefined,
   bruto: StatsElectorateMunicipio | undefined,
@@ -211,21 +123,60 @@ function valorDoIndicador(
   return valor === null || !Number.isFinite(valor) ? null : valor;
 }
 
-/** Votos por mil eleitores; null sem eleitorado positivo (não pode dividir). */
 function votosPorMil(votos: number, eleitorado: number | null): number | null {
   if (eleitorado === null || eleitorado <= 0) return null;
   return (votos / eleitorado) * 1000;
 }
 
-/**
- * Monta o universo completo do relatório para um pleito. A assinatura não tem
- * `indicatorId`, `rankingMetric` nem estado de interface: é o contrato, travado
- * pelo teste `o mesmo reportDataset sai idêntico com activeViewFilter
- * diferente`.
- */
+type Perfis = ReturnType<typeof buildStatsProfiles>;
+type Catalogo = ReturnType<typeof listIndicatorMetadata>;
+
+function linhaDoMunicipio(
+  [ibge, municipio]: [string, CandidateContest["municipios"][string]],
+  contest: CandidateContest,
+  insumos: { profiles: Perfis; source: StatsIndicatorSource; catalogo: Catalogo },
+): ReportMunicipio {
+  const profile = insumos.profiles?.[ibge];
+  const bruto = insumos.source.electorate.municipalities[ibge];
+  const eleitorado = profile ? profile.electorate : null;
+  const indicadores = {} as Record<AnalysisMetricId, number | null>;
+  for (const metadata of insumos.catalogo) {
+    indicadores[metadata.id] = valorDoIndicador(profile, bruto, metadata.id);
+  }
+  return {
+    ibgeCode: ibge,
+    nome: municipio.nome,
+    votos: municipio.votos,
+    validos: municipio.validos,
+    percentualValidos: municipio.percentualValidos,
+    percentualDoPartido: municipio.percentualDoPartido,
+    posicaoNoMunicipio: municipio.posicaoNoMunicipio,
+    candidaturasComVoto: municipio.candidaturasComVoto,
+    participacaoNosVotos:
+      contest.votosNoEstado > 0
+        ? (municipio.votos / contest.votosNoEstado) * 100
+        : null,
+    eleitorado,
+    votosPorMilEleitores: votosPorMil(municipio.votos, eleitorado),
+    indicadores,
+  };
+}
+
+function exclusaoSemPercentual(linha: ReportMunicipio): ReportExclusion {
+  return {
+    ibgeCode: linha.ibgeCode,
+    nome: linha.nome,
+    votos: linha.votos,
+    motivo: "sem-percentual-valido",
+    descricao:
+      "Sem total de votos válidos apurado no município: não existe " +
+      "percentual dos válidos para cruzar com os indicadores. Fica fora " +
+      "da análise e não entra como zero.",
+  };
+}
+
 export function buildReportDataset(input: {
   contest: CandidateContest;
-  /** Snapshots territoriais; o socioeconômico é opcional. */
   source: StatsIndicatorSource;
 }): ReportDataset {
   const { contest, source } = input;
@@ -238,59 +189,17 @@ export function buildReportDataset(input: {
   let eleitoradoCoberto = 0;
   let temEleitorado = false;
 
-  for (const [ibge, municipio] of Object.entries(contest.municipios)) {
-    const profile = profiles?.[ibge];
-    const bruto = source.electorate.municipalities[ibge];
-    const eleitorado = profile ? profile.electorate : null;
-    if (eleitorado !== null) {
-      eleitoradoCoberto += eleitorado;
+  for (const entrada of Object.entries(contest.municipios)) {
+    const linha = linhaDoMunicipio(entrada, contest, { profiles, source, catalogo });
+    if (linha.eleitorado !== null) {
+      eleitoradoCoberto += linha.eleitorado;
       temEleitorado = true;
     }
-    votosNosMunicipios += municipio.votos;
-
-    const indicadores = {} as Record<AnalysisMetricId, number | null>;
-    for (const metadata of catalogo) {
-      indicadores[metadata.id] = valorDoIndicador(profile, bruto, metadata.id);
-    }
-
-    const linha: ReportMunicipio = {
-      ibgeCode: ibge,
-      nome: municipio.nome,
-      votos: municipio.votos,
-      validos: municipio.validos,
-      percentualValidos: municipio.percentualValidos,
-      percentualDoPartido: municipio.percentualDoPartido,
-      posicaoNoMunicipio: municipio.posicaoNoMunicipio,
-      candidaturasComVoto: municipio.candidaturasComVoto,
-      participacaoNosVotos:
-        contest.votosNoEstado > 0
-          ? (municipio.votos / contest.votosNoEstado) * 100
-          : null,
-      eleitorado,
-      votosPorMilEleitores: votosPorMil(municipio.votos, eleitorado),
-      indicadores,
-    };
+    votosNosMunicipios += linha.votos;
     municipios.push(linha);
-
-    // Sem denominador não há métrica eleitoral principal: o município sai da
-    // ANÁLISE (correlação, grupos, quadrantes) e entra declarado nas exclusões.
-    // Continua no universo de votos (concentração e ranking de absolutos),
-    // senão o total apurado da candidatura mudaria em silêncio.
-    if (linha.percentualValidos === null) {
-      exclusoes.push({
-        ibgeCode: ibge,
-        nome: municipio.nome,
-        votos: municipio.votos,
-        motivo: "sem-percentual-valido",
-        descricao:
-          "Sem total de votos válidos apurado no município: não existe " +
-          "percentual dos válidos para cruzar com os indicadores. Fica fora " +
-          "da análise e não entra como zero.",
-      });
-    }
+    if (linha.percentualValidos === null) exclusoes.push(exclusaoSemPercentual(linha));
   }
 
-  // Ordem estável e determinística: mais votado primeiro, nome desempata.
   municipios.sort(
     (a, b) => b.votos - a.votos || a.nome.localeCompare(b.nome, "pt-BR"),
   );
@@ -333,11 +242,6 @@ export function buildReportDataset(input: {
   };
 }
 
-/**
- * Situação de um indicador: quantos municípios do universo analítico têm valor
- * e, quando não dá para analisar, POR QUÊ, em frase que o relatório publica.
- * Indicador sem dado nunca some da lista.
- */
 function avaliarIndicador(
   indicator: IndicatorMetadata,
   analiticos: readonly ReportMunicipio[],
@@ -392,31 +296,18 @@ function motivoIndisponibilidade(
   );
 }
 
-/* -------------------------------------------------------------------------
- * Disponibilidade, omissões e ordem
- * ------------------------------------------------------------------------- */
-
-/**
- * Todo indicador com pelo menos `minimoMunicipios` municípios com valor. O que
- * decide é "existe dado?", nunca a seleção da tela. Ordem do catálogo.
- */
 export function getAvailableIndicators(
   dataset: ReportDataset,
 ): IndicatorAvailability[] {
   return dataset.indicadores.filter((item) => item.disponivel);
 }
 
-/** O complemento: os indicadores que ficaram fora, cada um com o motivo. */
 export function getUnavailableIndicators(
   dataset: ReportDataset,
 ): IndicatorAvailability[] {
   return dataset.indicadores.filter((item) => !item.disponivel);
 }
 
-/**
- * As omissões declaradas: um item por indicador sem dado suficiente. Esconder o
- * indicador daria a impressão de que ele não existe.
- */
 export function buildIndicatorOmissions(
   dataset: ReportDataset,
 ): ReportOmission[] {
@@ -426,11 +317,6 @@ export function buildIndicatorOmissions(
   }));
 }
 
-/**
- * A ÚNICA função do motor em que o filtro da tela pode influir. O indicador em
- * destaque vai para a frente e o resto segue a ordem do catálogo: nada entra e
- * nada sai, trocar o destaque só reordena.
- */
 export function orderIndicators<T extends { id: AnalysisMetricId }>(
   available: readonly T[],
   featuredId: AnalysisMetricId | null,
@@ -449,11 +335,6 @@ export function orderIndicators<T extends { id: AnalysisMetricId }>(
   });
 }
 
-/**
- * O indicador em destaque, quando está entre os disponíveis. Devolve null
- * quando a seleção da tela não tem dado no recorte: o relatório continua
- * completo, só sem destaque, e nunca ganha capítulo sem apuração.
- */
 export function getFeaturedIndicator(
   dataset: ReportDataset,
   filter: ReportViewFilter | null,

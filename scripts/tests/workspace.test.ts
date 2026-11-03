@@ -1,6 +1,15 @@
+/**
+ * Área de trabalho (workspace): IDs persistidos limpos e limitados, histórico
+ * validado antes de exibir, visita recente no topo sem duplicar, favoritos e
+ * comparação limitada a três municípios.
+ *
+ * A posição relativa é "entre os X% maiores" arredondando para cima: o 1º é top
+ * 1%, o último é top 100% e o corte de um quinto cai exatamente em 20%.
+ */
 import assert from "node:assert/strict";
 import test from "node:test";
 import type { MunicipalityHistoryEntry } from "../../src/types/workspace.ts";
+import { ESTADO } from "../../src/config/estado.ts";
 import { BASE_PENDENTE, INSTRUCAO_GERAR } from "./dadosPendentes.ts";
 import {
   addComparisonId,
@@ -68,8 +77,12 @@ test("favoritos alternam e comparação para em três municípios", { skip: BASE
 });
 
 test("gera leitura de posição relativa e rótulos de origem", { skip: BASE_PENDENTE ? INSTRUCAO_GERAR : false }, () => {
-  assert.equal(getTopElectoratePercent(1, 246), 1);
-  assert.equal(getTopElectoratePercent(50, 246), 11);
+  const total = ESTADO.municipios;
+  assert.equal(getTopElectoratePercent(1, total), 1);
+  assert.equal(getTopElectoratePercent(total, total), 100);
+  assert.equal(getTopElectoratePercent(Math.floor(total / 5), total), 20);
+  assert.equal(getTopElectoratePercent(Math.floor(total / 5) + 1, total), 21);
+  assert.equal(getTopElectoratePercent(1, 0), 100);
   assert.equal(getSelectionSourceLabel("cep"), "Busca por CEP");
   assert.equal(getSelectionSourceLabel("analysis"), "Análise territorial");
   assert.equal(getSelectionSourceLabel("election"), "Histórico eleitoral");

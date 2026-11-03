@@ -1,3 +1,17 @@
+/**
+ * Camada de eleições sobre o snapshot oficial (src/data): consistência do snapshot,
+ * modelo (participação, quintis, ranking, evolução), troca de pleito e comparação.
+ *
+ * - Pulado enquanto o ETL não gerou os dados (dadosPendentes.ts).
+ * - O conjunto de anos é configurável (scripts/ajustar_anos.py pode remover anos):
+ *   valida-se consistência interna, metadata batendo com o conteúdo, nunca quantos e
+ *   quais anos existem.
+ * - Com snapshot oficial o modelo nunca é nulo (nulo = dado ainda não gerado).
+ * - Com um ano só, o pleito "anterior" sem equivalente é sintético (clone quatro anos
+ *   antes, sem par para a candidatura analisada); a troca usa qualquer outro pleito.
+ * - O próprio pleito nunca entra na lista de comparação, e a auto-comparação nunca
+ *   produz candidato comparável, logo nunca evolução falsa.
+ */
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import test from "node:test";
@@ -15,8 +29,9 @@ import {
   getComparableContests,
   getDefaultElectionState,
   sanitizeElectionState,
-} from "../../src/utils/elections.ts";
+} from "../../src/utils/elections/index.ts";
 import { buildTerritorialDataset } from "../../src/utils/socioeconomic.ts";
+import { ESTADO } from "../../src/config/estado.ts";
 import { ELEICOES_PENDENTES, INSTRUCAO_GERAR } from "./dadosPendentes.ts";
 
 function loadData() {
@@ -59,24 +74,21 @@ function loadData() {
   };
 }
 
-// O conjunto de anos do snapshot é configurável (scripts/ajustar_anos.py pode
-// remover anos), então o teste valida CONSISTÊNCIA INTERNA — metadata batendo
-// com o conteúdo — em vez de fixar quantos e quais anos existem.
-test("snapshot oficial é internamente consistente e cobre os 246 municípios em cada pleito", { skip: ELEICOES_PENDENTES ? INSTRUCAO_GERAR : false }, () => {
+test("snapshot oficial é internamente consistente e cobre todos os municípios do estado em cada pleito", { skip: ELEICOES_PENDENTES ? INSTRUCAO_GERAR : false }, () => {
   const { elections } = loadData();
   assert.ok(elections.contests.length >= 4, "ao menos um ano completo (2 cargos x 2 turnos)");
   assert.equal(elections.metadata.contestCount, elections.contests.length);
   assert.equal(
     elections.metadata.municipalResultCount,
-    elections.contests.length * 246,
+    elections.contests.length * ESTADO.municipios,
   );
   assert.deepEqual(
     elections.metadata.years,
     [...new Set(elections.contests.map((contest) => contest.electionYear))].sort(),
   );
   for (const contest of elections.contests) {
-    assert.equal(contest.municipalityCount, 246);
-    assert.equal(Object.keys(contest.municipalities).length, 246);
+    assert.equal(contest.municipalityCount, ESTADO.municipios);
+    assert.equal(Object.keys(contest.municipalities).length, ESTADO.municipios);
     assert.equal(
       contest.candidates.reduce((total, candidate) => total + candidate.stateVotes, 0),
       contest.stateValidVotes,
@@ -100,25 +112,25 @@ test("modelo calcula participação, quintis, ranking e evolução em pontos per
   const base = getDefaultElectionState(elections);
   const state = { ...base, metricId: "swing" as const };
   const model = buildElectionModel(elections, municipalities, state);
-  // Com snapshot oficial o modelo nunca é nulo (nulo = dado ainda não gerado).
   assert.ok(model);
-  assert.equal(model.allItems.length, 246);
-  assert.equal(model.bandCounts.reduce((total, count) => total + count, 0), 246);
-  const portoAlegre = model.allItems.find(
-    (item) => item.municipality.name === "Porto Alegre",
-  );
-  assert.ok(portoAlegre);
+  assert.equal(model.allItems.length, ESTADO.municipios);
   assert.equal(
-    Number(portoAlegre.value.toFixed(8)),
-    Number((portoAlegre.sharePct - portoAlegre.comparisonSharePct).toFixed(8)),
+    model.bandCounts.reduce((total, count) => total + count, 0),
+    ESTADO.municipios,
+  );
+  const capital = model.allItems.find(
+    (item) => item.municipality.ibgeCode === ESTADO.capital.codigoIbge,
+  );
+  assert.ok(capital);
+  assert.equal(
+    Number(capital.value.toFixed(8)),
+    Number((capital.sharePct - capital.comparisonSharePct).toFixed(8)),
   );
 });
 
 test("troca de pleito escolhe uma candidatura comparável e exporta a série municipal", { skip: ELEICOES_PENDENTES ? INSTRUCAO_GERAR : false }, () => {
   const { elections, municipalities } = loadData();
   const initial = getDefaultElectionState(elections);
-  // Com um único ano no snapshot não existe pleito de outro ano; qualquer outro
-  // pleito serve para exercitar a troca (a comparação, se nula, é declarada).
   const target =
     elections.contests.find(
       (contest) =>
@@ -135,15 +147,11 @@ test("troca de pleito escolhe uma candidatura comparável e exporta a série mun
   assert.equal(csv.startsWith("\uFEFF"), true);
   assert.match(csv, /"participacao_pct"/);
   assert.match(csv, /"diferenca_pontos_percentuais"/);
-  assert.equal(csv.trim().split("\n").length, 498);
+  assert.equal(csv.trim().split("\n").length, ESTADO.municipios + 1);
 });
 
 test("sem candidatura equivalente a comparação é nula e a evolução fica indisponível", { skip: ELEICOES_PENDENTES ? INSTRUCAO_GERAR : false }, () => {
   const { elections, municipalities } = loadData();
-  // O snapshot pode ter um ano só (scripts/ajustar_anos.py), então o pleito
-  // "anterior" é SINTÉTICO: um clone do pleito real, quatro anos antes, cujas
-  // candidaturas não têm par com o candidato analisado. Isso mantém o cenário
-  // "sem equivalente" testável com qualquer conjunto de anos.
   const source = elections.contests[elections.contests.length - 1];
   assert.ok(source.candidates.length >= 2);
   const analisado = source.candidates[0];
@@ -186,14 +194,12 @@ test("sem candidatura equivalente a comparação é nula e a evolução fica ind
 
   const csv = createElectionCsv(model);
   const lines = csv.trim().split("\n");
-  assert.equal(lines.length, 498);
+  assert.equal(lines.length, ESTADO.municipios + 1);
   assert.match(lines[1], /"";"";"";"";"";"";""/);
 });
 
 test("o próprio pleito fica fora da lista de comparação", { skip: ELEICOES_PENDENTES ? INSTRUCAO_GERAR : false }, () => {
   const { elections } = loadData();
-  // Com um ano só, alguns pleitos podem não ter comparável — o essencial é que
-  // o próprio pleito NUNCA apareça na lista.
   let algumComparavel = false;
   for (const contest of elections.contests) {
     const comparable = getComparableContests(elections, contest);
@@ -205,9 +211,6 @@ test("o próprio pleito fica fora da lista de comparação", { skip: ELEICOES_PE
     "com mais de um ano, algum pleito precisa ter comparável",
   );
   const state = getDefaultElectionState(elections);
-  // Sem pleito alternativo (snapshot de um ano), o id degenerado pode ser o do
-  // próprio pleito — mas o invariante SEMÂNTICO vale sempre: auto-comparação
-  // nunca produz candidato comparável, logo nunca produz evolução falsa.
   const forced = changeElectionComparisonContest(state, state.contestId, elections);
   if (forced.comparisonContestId === state.contestId) {
     assert.equal(forced.comparisonCandidateId, null);

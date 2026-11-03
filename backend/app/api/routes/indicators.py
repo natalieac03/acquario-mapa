@@ -1,3 +1,5 @@
+"""Catálogo de indicadores do IBGE e série municipal de cada indicador."""
+
 from __future__ import annotations
 
 from collections import defaultdict
@@ -7,9 +9,11 @@ from fastapi import APIRouter, Depends, HTTPException, Query
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
+from ... import estado
 from ...database import get_db
-from ...dependencies import AuthContext, get_auth_context
+from ...dependencies import AuthContext
 from ...models import IndicatorDefinition, Municipality, MunicipalityIndicatorValue
+from ...public_demo import get_reader_context
 from ...schemas import (
     IndicatorCatalogItem,
     IndicatorDefinitionOut,
@@ -22,7 +26,7 @@ router = APIRouter(prefix="/indicators", tags=["indicators"])
 
 @router.get("", response_model=list[IndicatorCatalogItem])
 def list_indicator_catalog(
-    _context: Annotated[AuthContext, Depends(get_auth_context)],
+    _context: Annotated[AuthContext | None, Depends(get_reader_context)],
     db: Annotated[Session, Depends(get_db)],
 ) -> list[IndicatorCatalogItem]:
     definitions = list(db.scalars(select(IndicatorDefinition).order_by(IndicatorDefinition.label)))
@@ -55,7 +59,7 @@ def list_indicator_catalog(
 @router.get("/{indicator_code}/municipalities", response_model=IndicatorMunicipalitySeries)
 def list_indicator_municipalities(
     indicator_code: str,
-    _context: Annotated[AuthContext, Depends(get_auth_context)],
+    _context: Annotated[AuthContext | None, Depends(get_reader_context)],
     db: Annotated[Session, Depends(get_db)],
     year: int | None = Query(default=None, ge=1900, le=2200),
 ) -> IndicatorMunicipalitySeries:
@@ -94,7 +98,9 @@ def list_indicator_municipalities(
         for ibge_code, name, value in rows
     ]
     municipality_count = int(
-        db.scalar(select(func.count()).select_from(Municipality).where(Municipality.uf == "GO"))
+        db.scalar(
+            select(func.count()).select_from(Municipality).where(Municipality.uf == estado.UF)
+        )
         or 0
     )
     return IndicatorMunicipalitySeries(

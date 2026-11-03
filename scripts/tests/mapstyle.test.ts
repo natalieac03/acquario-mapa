@@ -1,3 +1,8 @@
+/**
+ * Estilo de município no mapa (utils/mapStyle.ts): fora do recorte fica apagado mas
+ * clicável; seleção vence hover e seleção territorial (que mantém o contorno âmbar);
+ * o estilo base não conhece ponteiro nem seleção.
+ */
 import assert from "node:assert/strict";
 import test from "node:test";
 import {

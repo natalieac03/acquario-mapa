@@ -1,3 +1,5 @@
+"""Rotas do histórico eleitoral oficial (TSE): pleitos, séries por candidato e por município."""
+
 from __future__ import annotations
 
 from collections import defaultdict
@@ -8,13 +10,14 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session, selectinload
 
 from ...database import get_db
-from ...dependencies import AuthContext, get_auth_context
+from ...dependencies import AuthContext
 from ...models import (
     ElectionCandidate,
     ElectionContest,
     Municipality,
     MunicipalityElectionResult,
 )
+from ...public_demo import get_reader_context
 from ...schemas import (
     ElectionCandidateMunicipalitySeries,
     ElectionCandidateOut,
@@ -30,7 +33,7 @@ router = APIRouter(tags=["elections"])
 
 @router.get("/elections", response_model=list[ElectionContestOut])
 def list_election_contests(
-    _context: Annotated[AuthContext, Depends(get_auth_context)],
+    _context: Annotated[AuthContext | None, Depends(get_reader_context)],
     db: Annotated[Session, Depends(get_db)],
 ) -> list[ElectionContest]:
     return list(
@@ -53,7 +56,7 @@ def list_election_contests(
 def list_candidate_municipality_series(
     contest_id: str,
     tse_candidate_id: str,
-    _context: Annotated[AuthContext, Depends(get_auth_context)],
+    _context: Annotated[AuthContext | None, Depends(get_reader_context)],
     db: Annotated[Session, Depends(get_db)],
 ) -> ElectionCandidateMunicipalitySeries:
     contest = db.scalar(
@@ -107,7 +110,7 @@ def list_candidate_municipality_series(
 )
 def get_municipality_election_history(
     ibge_code: str,
-    _context: Annotated[AuthContext, Depends(get_auth_context)],
+    _context: Annotated[AuthContext | None, Depends(get_reader_context)],
     db: Annotated[Session, Depends(get_db)],
 ) -> MunicipalityElectionHistory:
     municipality = db.get(Municipality, ibge_code)

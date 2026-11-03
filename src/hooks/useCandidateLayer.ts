@@ -1,86 +1,56 @@
-import { useCallback, useEffect, useState } from "react";
+/**
+ * Estado compartilhado entre a aba da candidata e a camada do mapa (mesmo pleito,
+ * mesma métrica, faixas ativas), persistido: a aba é desmontada na troca de aba
+ * e o estado precisa sobreviver a ela.
+ */
+import { useCallback } from "react";
+import { usePersistentState } from "./usePersistentState";
 import type { AnalysisBand } from "../types/analysis";
 import type {
   CandidateDataset,
   CandidateLayerState,
   CandidateRankingMetricId,
   ElectorateIndex,
-} from "../types/candidate";
-import { ALL_ANALYSIS_BANDS } from "../utils/analysis";
+} from "../types/candidate/index.ts";
+import { ALL_ANALYSIS_BANDS } from "../utils/analysis/index.ts";
 import {
   getDefaultCandidateLayerState,
   sanitizeCandidateLayerState,
   toggleCandidateLayerBand,
 } from "../utils/candidateLayer";
 
-/**
- * Estado compartilhado entre a aba da candidata e a camada do mapa: os dois usam o
- * mesmo pleito e a mesma métrica, e a aba é desmontada na troca de aba (com
- * estado local, sair e voltar perdia a escolha).
- */
-
-const CANDIDATE_LAYER_STORAGE_KEY = "acqr:candidato:v1";
-
-function readCandidateLayerState() {
-  if (typeof window === "undefined") return null;
-
-  try {
-    const value = window.localStorage.getItem(CANDIDATE_LAYER_STORAGE_KEY);
-    return value ? (JSON.parse(value) as unknown) : null;
-  } catch {
-    return null;
-  }
-}
-
-function writeCandidateLayerState(value: unknown) {
-  if (typeof window === "undefined") return;
-
-  try {
-    window.localStorage.setItem(
-      CANDIDATE_LAYER_STORAGE_KEY,
-      JSON.stringify(value),
-    );
-  } catch {
-    // O mapa continua funcional quando o armazenamento está indisponível.
-  }
-}
-
 export function useCandidateLayer(
   dataset: CandidateDataset,
   electorateIndex: ElectorateIndex,
 ) {
-  const [state, setState] = useState<CandidateLayerState>(() =>
-    sanitizeCandidateLayerState(
-      readCandidateLayerState(),
-      dataset,
-      electorateIndex,
-    ),
+  const [state, setState] = usePersistentState<CandidateLayerState>(
+    "candidato:v1",
+    (bruto) => sanitizeCandidateLayerState(bruto, dataset, electorateIndex),
   );
 
-  useEffect(() => writeCandidateLayerState(state), [state]);
 
   const setContestId = useCallback((contestId: string) => {
     setState((current) => ({ ...current, contestId }));
-  }, []);
+  }, [setState]);
 
   const setMetricId = useCallback((metricId: CandidateRankingMetricId) => {
     setState((current) => ({ ...current, metricId }));
-  }, []);
+  }, [setState]);
 
   const toggleBand = useCallback((band: AnalysisBand) => {
     setState((current) => ({
       ...current,
       activeBands: toggleCandidateLayerBand(current.activeBands, band),
     }));
-  }, []);
+  }, [setState]);
 
   const showAllBands = useCallback(() => {
     setState((current) => ({ ...current, activeBands: [...ALL_ANALYSIS_BANDS] }));
-  }, []);
+  }, [setState]);
 
   const reset = useCallback(
     () => setState(getDefaultCandidateLayerState(dataset, electorateIndex)),
-    [dataset, electorateIndex],
+    [dataset, electorateIndex, setState],
   );
 
   return { state, setContestId, setMetricId, toggleBand, showAllBands, reset };

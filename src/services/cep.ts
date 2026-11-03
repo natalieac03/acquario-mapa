@@ -1,3 +1,8 @@
+/**
+ * Consulta de CEP no ViaCEP. A resposta é validada campo a campo (campo de texto
+ * de outro tipo vira texto vazio) e CEP de fora do estado configurado é recusado
+ * com OUTSIDE_STATE; cancelamento (AbortError) passa adiante sem virar erro.
+ */
 import { getCepDigits } from "../utils/search.ts";
 import { ESTADO } from "../config/estado.ts";
 
@@ -34,6 +39,11 @@ export class CepLookupError extends Error {
   }
 }
 
+function texto(raw: Record<string, unknown>, campo: string) {
+  const valor = raw[campo];
+  return typeof valor === "string" ? valor : "";
+}
+
 export function parseViaCepResponse(data: unknown): ViaCepResult {
   if (!data || typeof data !== "object") {
     throw new CepLookupError(
@@ -48,11 +58,10 @@ export function parseViaCepResponse(data: unknown): ViaCepResult {
     throw new CepLookupError("CEP não encontrado.", "NOT_FOUND");
   }
 
-  const cep = typeof raw.cep === "string" ? raw.cep : "";
-  const localidade =
-    typeof raw.localidade === "string" ? raw.localidade : "";
-  const uf = typeof raw.uf === "string" ? raw.uf : "";
-  const ibge = typeof raw.ibge === "string" ? raw.ibge : "";
+  const cep = texto(raw, "cep");
+  const localidade = texto(raw, "localidade");
+  const uf = texto(raw, "uf");
+  const ibge = texto(raw, "ibge");
 
   if (uf && uf !== ESTADO.uf) {
     throw new CepLookupError(
@@ -70,9 +79,9 @@ export function parseViaCepResponse(data: unknown): ViaCepResult {
 
   return {
     cep,
-    logradouro: typeof raw.logradouro === "string" ? raw.logradouro : "",
-    complemento: typeof raw.complemento === "string" ? raw.complemento : "",
-    bairro: typeof raw.bairro === "string" ? raw.bairro : "",
+    logradouro: texto(raw, "logradouro"),
+    complemento: texto(raw, "complemento"),
+    bairro: texto(raw, "bairro"),
     localidade,
     uf,
     ibge,

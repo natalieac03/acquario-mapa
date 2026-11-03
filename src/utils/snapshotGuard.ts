@@ -1,22 +1,15 @@
 /**
  * Guarda de procedência dos snapshots: o dado em `src/data/` é DESTE estado?
- *
- * O buraco que isto fecha. `buildTerritorialDataset` já compara os snapshots
- * ENTRE SI — se o eleitorado e o socioeconômico discordarem do recorte, ele
- * levanta erro. O que ninguém comparava era o snapshot contra a instalação:
- * dois arquivos do estado anterior concordam perfeitamente um com o outro.
- *
- * O cenário real (já aconteceu uma vez, com -46.189 linhas de diff): extrair
- * um zip da campanha anterior por cima do repositório desta. Os arquivos vêm
- * com `status: "ok"`, então o `gerar_dados.sh` os considera prontos e não
- * regenera; os tipos batem, então o TypeScript compila; a marca no topo da
- * tela vem do `candidata.ts`, então continua dizendo o nome certo. O painel
- * abre inteiro, bonito, mostrando os municípios do estado errado.
- *
- * A guarda é barata e roda uma vez, na montagem do dataset. Snapshot ainda
- * placeholder (`status: "pendente"`) passa livre: ele não afirma dado nenhum.
+ * `buildTerritorialDataset` só compara os snapshots ENTRE SI; dois arquivos do estado
+ * anterior concordam perfeitamente um com o outro, então a comparação contra a
+ * instalação mora aqui. Nem `gerar_dados.sh` (status "ok"), nem o TypeScript, nem a
+ * marca da tela (vem do `candidata.ts`) acusam o dado de outro estado.
+ * - Barata, roda uma vez, na montagem do dataset; sigla comparada sem caixa.
+ * - Snapshot placeholder (`status: "pendente"`) ou sem estado declarado passa livre:
+ *   não afirma dado nenhum.
+ * - O erro leva o nome do arquivo (`rotulo`): "um dos snapshots" obrigaria a abrir
+ *   todos na mão.
  */
-
 import { ESTADO } from "../config/estado.ts";
 
 type MetadataComProcedencia = {
@@ -24,12 +17,6 @@ type MetadataComProcedencia = {
   status?: string;
 };
 
-/**
- * Levanta erro se o snapshot afirmar ser de outro estado.
- *
- * @param rotulo Nome do arquivo, para a mensagem dizer QUAL snapshot está
- *   errado — "um dos snapshots" obrigaria a abrir os cinco na mão.
- */
 export function conferirProcedencia(
   rotulo: string,
   metadata: MetadataComProcedencia | null | undefined,

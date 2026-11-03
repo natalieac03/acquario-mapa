@@ -1,12 +1,13 @@
-import { Download, FileSpreadsheet, FileText, ImageDown } from "lucide-react";
-import type { ReportFormat } from "../../hooks/useReportExport";
-
 /**
  * Bloco de exportação dos painéis do mapa. Os quatro formatos atendem públicos
  * diferentes: Excel (pasta formatada, com capa de procedência e filtros), PDF
  * (documento de leitura, com capa, destaques e o mapa), CSV (todas as colunas
  * técnicas, para cruzar em outra ferramenta) e PNG (só o mapa).
+ * csvLabel descreve o conteúdo do CSV e vira o title do botão.
  */
+import { Download, FileSpreadsheet, FileText, ImageDown } from "lucide-react";
+import type { ReportFormat } from "../../hooks/useReportExport";
+
 export function ExportActions({
   exportando,
   onExport,
@@ -21,7 +22,6 @@ export function ExportActions({
   onExport: (formato: ReportFormat) => void;
   onCsv: () => void;
   onImage: () => void;
-  /** Descrição do conteúdo do CSV, para o title do botão. */
   csvLabel: string;
   csvDisabled?: boolean;
   imageDisabled?: boolean;
@@ -46,7 +46,7 @@ export function ExportActions({
           className="panel-export__button"
           onClick={() => onExport("pdf")}
           disabled={csvDisabled || exportando !== null}
-          title="PDF com capa, destaques, mapa e tabela paginada. O anexo municipal completo é opção da janela de Estatísticas, e sai desligado."
+          title="Relatório em PDF com capa, números de destaque, mapa e tabela paginada. O anexo municipal completo é opção da janela de Estatísticas e sai desligado."
         >
           <FileText size={15} />
           {exportando === "pdf" ? "Gerando…" : "PDF"}

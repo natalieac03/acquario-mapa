@@ -1,0 +1,33 @@
+{
+  "_leiame": "Gerado por scripts/sincronizar_snapshots.py. Não edite: rode o script. SHA-256 de cada cópia em backend/data e o arquivo de origem.",
+  "arquivos": {
+    "electorate.json": {
+      "origem": "src/data/electorate.json",
+      "sha256": "894fc8401a828c9f99761ae5d8735c54a3129c8b6ff462ec6420dfcbc137b046"
+    },
+    "socioeconomic.json": {
+      "origem": "src/data/socioeconomic.json",
+      "sha256": "b243faf2d2f7ff67360f0c5cb1d0963772bf735404f2215f743fc9360ac3ae52"
+    },
+    "election-history.json": {
+      "origem": "src/data/election-history.json",
+      "sha256": "bfe75d9a98ee96a55bf889494c1259a7cfaee306f99fd98588c255c85000602a"
+    },
+    "party-spectrum.json": {
+      "origem": "src/data/party-spectrum.json",
+      "sha256": "ea173ac06a52e3e893cbfa1f9937e70dc37caa172381372ef837b7e13b714fd0"
+    },
+    "party-votes.json": {
+      "origem": "src/data/party-votes.json",
+      "sha256": "8e74e3be729cf09cf9df80678452935e5e4a6f92dd2d0b8d07f5561644847f65"
+    },
+    "agent-tools.json": {
+      "origem": "shared/agent-tools.json",
+      "sha256": "f1cb2dbf2b982061829f17c92527ab9141ef096fd02831858db6a55de966ba46"
+    },
+    "agent-tools.template.json": {
+      "origem": "shared/agent-tools.template.json",
+      "sha256": "f98456d985a35d493329a79aaa32b171d9b125a858db8da65c2fbdb034a53a14"
+    }
+  }
+}

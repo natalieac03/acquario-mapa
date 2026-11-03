@@ -1,3 +1,13 @@
+/**
+ * Protege a formatação das respostas do agente (utils/agentText): marcação Markdown do
+ * modelo (negrito, listas, títulos, crase) vira estrutura de blocos e trechos, e nenhum
+ * caractere de marcação cru chega à tela.
+ *
+ * - Payloads sintéticos inline: nenhum teste é pulado por falta de snapshot.
+ * - O primeiro caso de negrito é literal, copiado da tela do painel.
+ * - dividirTrechos só trata o destaque dentro da linha; tirar o "- " de lista é papel de
+ *   formatarRespostaAgente, coberto no teste do formato completo.
+ */
 import assert from "node:assert/strict";
 import test from "node:test";
 import {
@@ -5,16 +15,7 @@ import {
   formatarRespostaAgente,
 } from "../../src/utils/agentText.ts";
 
-/**
- * Payloads sintéticos inline: este teste NUNCA é pulado por falta de snapshot.
- *
- * O caso da primeira linha do primeiro teste é literal — foi o que apareceu na
- * tela do painel em produção, com os asteriscos crus no meio dos números.
- */
-
 test("negrito do modelo vira trecho forte, não asterisco na tela", () => {
-  // dividirTrechos cuida só do destaque dentro da linha; quem tira o "- " da
-  // lista é formatarRespostaAgente (coberto no teste do formato completo).
   const trechos = dividirTrechos(
     "**Eleitorado total (TSE 2026)**: Goiânia — 1.016.153 (1º)",
   );
@@ -25,7 +26,6 @@ test("negrito do modelo vira trecho forte, não asterisco na tela", () => {
   });
   assert.equal(trechos[1].forte, false);
   assert.equal(trechos[1].texto, ": Goiânia — 1.016.153 (1º)");
-  // O que importa de verdade: nenhum asterisco sobreviveu.
   assert.equal(
     trechos.some((trecho) => trecho.texto.includes("*")),
     false,

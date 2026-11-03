@@ -1,3 +1,16 @@
+/**
+ * Protege o modelo da aba de análise (utils/analysis): quintis, filtros de faixa, taxas
+ * derivadas, CSV do recorte e as lentes etárias e de alfabetização do Censo 2022.
+ *
+ * - Roda sobre os snapshots reais (pulado com a base pendente); os quintis esperados
+ *   foram contados à mão a partir dos limiares que o próprio snapshot declara.
+ * - Taxas saem do quociente, não de campo pronto: alfabetização 15+ = alfabetizados /
+ *   população 15+; as lentes etárias dividem pela população 16+, não pela total; o CSV
+ *   guarda o quociente com 4 casas.
+ * - Penetração acima de 100% é legítima (títulos não transferidos), não erro.
+ * - Sem estrutura etária ou alfabetização a lente é null e a célula do CSV fica vazia;
+ *   o app funciona tanto com os placeholders vazios quanto com os arquivos cheios.
+ */
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import test from "node:test";
@@ -19,9 +32,10 @@ import {
   getDefaultAnalysisState,
   sanitizeAnalysisState,
   toggleAnalysisBand,
-} from "../../src/utils/analysis.ts";
+} from "../../src/utils/analysis/index.ts";
 import { createCsv } from "../../src/utils/csv.ts";
 import { buildTerritorialDataset } from "../../src/utils/socioeconomic.ts";
+import { ESTADO } from "../../src/config/estado.ts";
 import { BASE_PENDENTE, INSTRUCAO_GERAR } from "./dadosPendentes.ts";
 
 function municipality(
@@ -173,13 +187,28 @@ test("os quintis reais do eleitorado permanecem iguais aos dados validados", { s
     dataset.metadata.stateElectorate,
   );
 
-  assert.equal(model.allItems.length, 246);
+  assert.equal(model.allItems.length, ESTADO.municipios);
   assert.deepEqual(model.thresholds, dataset.metadata.electorateThresholds);
-  assert.deepEqual(model.bandCounts, [100, 99, 100, 99, 99]);
-  assert.equal(model.filteredItems[0].municipality.name, "Porto Alegre");
+
+  const limiares = dataset.metadata.electorateThresholds;
+  const eleitorados = Object.values(dataset.municipalities).map((item) => item.electorate);
+  const esperado = [0, 0, 0, 0, 0];
+  for (const valor of eleitorados) {
+    const faixa = limiares.findIndex((limiar) => valor <= limiar);
+    esperado[faixa === -1 ? 4 : faixa] += 1;
+  }
+  assert.deepEqual(model.bandCounts, esperado);
+  for (const contagem of model.bandCounts) {
+    assert.ok(Math.abs(contagem - ESTADO.municipios / 5) <= 1, `faixa com ${contagem}`);
+  }
+
+  const maior = Object.values(dataset.municipalities).reduce((a, b) =>
+    b.electorate > a.electorate ? b : a,
+  );
+  assert.equal(model.filteredItems[0].municipality.ibgeCode, maior.ibgeCode);
 });
 
-test("as lentes TSE e as sete lentes IBGE principais cobrem os 246 municípios", { skip: BASE_PENDENTE ? INSTRUCAO_GERAR : false }, () => {
+test("as lentes TSE e as sete lentes IBGE principais cobrem todos os municípios do estado", { skip: BASE_PENDENTE ? INSTRUCAO_GERAR : false }, () => {
   const dataset = loadRealDataset();
   const municipalities = Object.values(dataset.municipalities);
 
@@ -204,10 +233,10 @@ test("as lentes TSE e as sete lentes IBGE principais cobrem os 246 municípios",
       dataset.metadata.stateElectorate,
     );
 
-    assert.equal(model.allItems.length, 246);
+    assert.equal(model.allItems.length, ESTADO.municipios);
     assert.equal(
       model.bandCounts.reduce((total, count) => total + count, 0),
-      246,
+      ESTADO.municipios,
     );
     assert.equal(model.allItems.every((item) => Number.isFinite(item.value)), true);
   }
@@ -292,7 +321,6 @@ const SAMPLE_LITERACY = {
 test("alfabetização 15+ é alfabetizados / população 15+, em %", { skip: BASE_PENDENTE ? INSTRUCAO_GERAR : false }, () => {
   const sample = municipality("1", "Teste", 600, { literacy: SAMPLE_LITERACY });
 
-  // 831 / 865 = 96,069...% — o valor sai do quociente, não do campo pronto.
   const value = getAnalysisMetricValue(sample, "literacyRate15Plus");
   assert.equal(value, (831 / 865) * 100);
   assert.equal(
@@ -315,11 +343,8 @@ test("calcula à mão as quatro métricas etárias do Censo 2022", { skip: BASE_
   const sample = municipality("1", "Teste", 600, { age: SAMPLE_AGE });
 
   assert.equal(getAnalysisMetricValue(sample, "population16Plus"), 800);
-  // 600 eleitores / 800 pessoas 16+ = 75%
   assert.equal(getAnalysisMetricValue(sample, "electoralPenetration"), 75);
-  // (40 + 120) / 800 = 20% — denominador é a população 16+, não a total
   assert.equal(getAnalysisMetricValue(sample, "share16to24"), 20);
-  // 200 / 800 = 25%
   assert.equal(getAnalysisMetricValue(sample, "share60Plus"), 25);
 });
 
@@ -347,7 +372,6 @@ test("sem estrutura etária (ou população 16+ zero) as lentes retornam null", 
 });
 
 test("penetração acima de 100% é valor legítimo, não erro", { skip: BASE_PENDENTE ? INSTRUCAO_GERAR : false }, () => {
-  // Títulos não transferidos: eleitorado maior que a população 16+ local.
   const sample = municipality("1", "Fronteira", 900, { age: SAMPLE_AGE });
   const value = getAnalysisMetricValue(sample, "electoralPenetration");
 
@@ -385,10 +409,9 @@ test("o app inteiro funciona com os placeholders etário e de alfabetização va
       dataset.metadata.stateElectorate,
     );
 
-    // Vale com o placeholder (0 + 246) e com o arquivo cheio (246 + 0).
     assert.equal(
       model.allItems.length + model.missingMunicipalityCount,
-      246,
+      ESTADO.municipios,
     );
     assert.equal(
       model.allItems.every((item) => Number.isFinite(item.value)),
@@ -420,7 +443,6 @@ test("CSV da análise deixa célula vazia para município sem estrutura etária"
 
   const covered = lines.find((line) => line.includes('"Com dado"'));
   const missing = lines.find((line) => line.includes('"Cidade cinza"'));
-  // (831 / 865) * 100 = 96,0693...% — o CSV guarda o quociente com 4 casas.
   assert.deepEqual(covered?.split(";").slice(-5), [
     '"800"',
     '"75"',

@@ -1,61 +1,47 @@
 #!/usr/bin/env python3
-"""Gera a votação por partido das eleições municipais de 2020 e 2024 em Goiás.
+"""Votação por partido nas municipais de 2020 e 2024, por município, para o frontend.
 
-Os ZIPs oficiais saem do portal de dados abertos do TSE:
-
-    https://dadosabertos.tse.jus.br/dataset/resultados-2020
-    https://dadosabertos.tse.jus.br/dataset/resultados-2024
-
-Em cada página, baixe o pacote "Votação partido por município e zona" da UF GO:
-
-    votacao_partido_munzona_2020_GO.zip
-    votacao_partido_munzona_2024_GO.zip
-
-Coloque os dois arquivos no mesmo diretório e aponte --input-dir para ele. O
-script lê os CSVs diretamente de dentro dos ZIPs (ISO-8859-1, separador ";"),
-soma as zonas eleitorais por município, cruza o código TSE com o código IBGE de
-src/data/electorate.json e grava o snapshot compacto usado pelo frontend.
-Usa apenas a biblioteca padrão do Python.
+Entrada: os ZIPs "Votação partido por município e zona" da UF (dadosabertos.tse.jus.br,
+datasets resultados-2020/2024: votacao_partido_munzona_<ano>_<UF>.zip) em --input-dir,
+lidos sem extrair (ISO-8859-1, ";"); zonas somadas por município e código TSE cruzado
+com o IBGE de src/data/electorate.json. Só biblioteca padrão; os módulos irmãos vêm do
+diretório do script. O TSE renomeou as colunas de voto entre 2020 e 2024: aceitamos as duas.
+Cobertura de Vereador (todo município elege vereador): falta pequena é realidade (eleição
+anulada e refeita como suplementar, resultado fora do pacote ordinário) e o município sai
+SEM DADO, que o mapa e a legenda já tratam; falta grande é bug de filtro, então abaixo de
+MINIMUM_COVERAGE_RATIO o script para. Acima, segue e lista os faltantes por nome (o nome
+do município só existe para esse alerta; silêncio nunca). Se ele também falta em Prefeito
+no mesmo ano, o pacote do TSE não o tem; se aparece em Prefeito e some em Vereador, é
+anomalia a investigar antes de virar mapa.
 """
 
 from __future__ import annotations
 
 import argparse
-import csv
-import hashlib
-import io
 import json
-import os
-import tempfile
+import sys
 from collections import defaultdict
 from collections.abc import Iterable
 from datetime import UTC, datetime
 from pathlib import Path
-from typing import Any, BinaryIO
+from typing import Any
 from zipfile import ZipFile
 
 SCHEMA_VERSION = 1
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+from estado import DE_NOME as STATE_NAME_DE  # noqa: E402
+from estado import EM_NOME as STATE_NAME_EM  # noqa: E402
 from estado import UF as STATE  # noqa: E402
+from tse_io import csv_reader, find_member, parse_int, sha256_file, write_json_atomic  # noqa: E402
+
 YEARS = (2020, 2024)
 OFFICES = {11: "Prefeito", 13: "Vereador"}
 FULL_COVERAGE_OFFICES = {13}
 from estado import MUNICIPIOS as EXPECTED_MUNICIPALITIES  # noqa: E402
 
-# Cobertura municipal mínima para o cargo de Vereador.
-#
-# O ideal é 100%: todo município elege vereador. Mas "ideal" e "real" se separam
-# de vez em quando — eleição anulada e refeita como suplementar em outro ano,
-# resultado publicado pelo TSE fora do pacote ordinário. Nesses casos o certo é
-# o município sair como SEM DADO (o mapa já sabe pintar assim e a legenda já
-# conta quantos são), não o processamento inteiro morrer.
-#
-# O que uma falta GRANDE continua indicando é bug de filtro meu — daí o piso.
-# Abaixo dele o script para; acima, ele segue e GRITA a lista de faltantes, com
-# nome, para conferência humana. Silêncio aqui nunca é opção.
 MINIMUM_COVERAGE_RATIO = 0.95
 ORDINARY_ELECTION_TYPE = 2
 SHARE_TOLERANCE = 0.01
-SOURCE_ENCODING = "latin-1"
 SOURCE_URL = "https://dadosabertos.tse.jus.br/dataset/resultados-2024"
 
 REQUIRED_COLUMNS = {
@@ -76,7 +62,6 @@ REQUIRED_COLUMNS = {
     "NM_PARTIDO",
 }
 
-# O TSE renomeou as colunas de voto entre 2020 e 2024; aceitamos as duas formas.
 NOMINAL_VOTE_COLUMNS = ("QT_VOTOS_NOMINAIS_VALIDOS", "QT_VOTOS_NOMINAIS")
 PARTY_VOTE_COLUMNS = ("QT_VOTOS_LEGENDA_VALIDOS", "QT_VOTOS_LEGENDA")
 
@@ -84,13 +69,13 @@ PARTY_VOTE_COLUMNS = ("QT_VOTOS_LEGENDA_VALIDOS", "QT_VOTOS_LEGENDA")
 def parse_args() -> argparse.Namespace:
     project_root = Path(__file__).resolve().parents[1]
     parser = argparse.ArgumentParser(
-        description="Gera a votação municipal por partido em Goiás (2020 e 2024).",
+        description=f"Gera a votação municipal por partido {STATE_NAME_EM} (2020 e 2024).",
     )
     parser.add_argument(
         "--input-dir",
         type=Path,
         required=True,
-        help="Diretório com os ZIPs votacao_partido_munzona_<ano>_RS.zip.",
+        help="Diretório com os ZIPs votacao_partido_munzona_<ano>_<UF>.zip.",
     )
     parser.add_argument(
         "--electorate-file",
@@ -132,21 +117,6 @@ def require_file(path: Path, label: str) -> None:
         raise FileNotFoundError(f"{label} não encontrado: {path}")
 
 
-def find_member(archive: ZipFile, suffix: str, label: str) -> str:
-    matches = [name for name in archive.namelist() if name.lower().endswith(suffix)]
-    if len(matches) != 1:
-        raise RuntimeError(
-            f"Esperado exatamente um {label} terminado em {suffix!r}; "
-            f"encontrados: {matches}"
-        )
-    return matches[0]
-
-
-def open_csv(raw: BinaryIO) -> csv.DictReader:
-    text = io.TextIOWrapper(raw, encoding=SOURCE_ENCODING, newline="")
-    return csv.DictReader(text, delimiter=";", quotechar='"')
-
-
 def validate_columns(
     fieldnames: Iterable[str] | None,
     required: set[str],
@@ -176,16 +146,6 @@ def resolve_vote_column(
     return found[0]
 
 
-def parse_int(value: str | None, field: str, row_number: int) -> int:
-    raw = (value or "").strip()
-    try:
-        return int(raw or "0")
-    except ValueError as error:
-        raise ValueError(
-            f"Valor inválido em {field}, linha {row_number}: {raw!r}"
-        ) from error
-
-
 def clean_label(value: str | None) -> str:
     return " ".join((value or "").strip().split())
 
@@ -203,23 +163,9 @@ def normalize_code(value: str | None) -> str:
     return (value or "").strip().zfill(5)
 
 
-def sha256(path: Path) -> str:
-    digest = hashlib.sha256()
-    with path.open("rb") as source:
-        for chunk in iter(lambda: source.read(1024 * 1024), b""):
-            digest.update(chunk)
-    return digest.hexdigest()
-
-
 def load_municipality_mapping(
     path: Path, expected: int
 ) -> tuple[dict[str, str], dict[str, str]]:
-    """Devolve (código TSE -> código IBGE, código IBGE -> nome).
-
-    O nome só serve para os alertas: "faltam 8 municípios" não diz nada a quem
-    lê; "faltam Anhanguera, Cachoeira Dourada, ..." pode ser conferido contra a
-    realidade em dois minutos.
-    """
     payload = json.loads(path.read_text(encoding="utf-8"))
     metadata = payload.get("metadata", {})
     records = payload.get("municipalities")
@@ -228,7 +174,9 @@ def load_municipality_mapping(
         or not isinstance(records, dict)
         or len(records) != expected
     ):
-        raise RuntimeError(f"A base municipal precisa conter os {expected} municípios de Goiás.")
+        raise RuntimeError(
+            f"A base municipal precisa conter os {expected} municípios {STATE_NAME_DE}."
+        )
 
     mapping: dict[str, str] = {}
     names: dict[str, str] = {}
@@ -274,6 +222,96 @@ def new_contest(year: int, round_number: int, office_code: int) -> dict[str, Any
     }
 
 
+def _linha_entra(
+    row: dict[str, str], row_number: int, year: int, member: str, counters: dict[str, int]
+) -> int | None:
+    if clean_label(row["SG_UF"]).upper() != STATE:
+        counters["outras_uf"] += 1
+        return None
+    election_type = parse_int(
+        row["CD_TIPO_ELEICAO"], "CD_TIPO_ELEICAO", row_number
+    )
+    if election_type != ORDINARY_ELECTION_TYPE:
+        counters["tipo_eleicao"] += 1
+        return None
+
+    row_year = parse_int(row["ANO_ELEICAO"], "ANO_ELEICAO", row_number)
+    if row_year != year:
+        raise RuntimeError(
+            f"Ano divergente em {member}, linha {row_number}: {row_year}."
+        )
+    office_code = parse_int(row["CD_CARGO"], "CD_CARGO", row_number)
+    if office_code not in OFFICES:
+        return None
+    return office_code
+
+
+def _registrar_partido(contest: dict[str, Any], party_code: str, party: dict[str, str]) -> None:
+    registry = contest["partyRegistry"]
+    previous = registry.get(party_code)
+    if previous and previous != party:
+        raise RuntimeError(
+            f"Cadastro conflitante para o partido {party_code} em {contest['id']}: "
+            f"{previous} e {party}."
+        )
+    registry[party_code] = party
+
+
+def _somar_linha(
+    row: dict[str, str],
+    row_number: int,
+    pacote: tuple[int, dict[str, str], tuple[str, str, str]],
+    destino: tuple[dict[str, dict[str, Any]], dict[str, int]],
+) -> None:
+    year, tse_to_ibge, (member, nominal_column, party_column) = pacote
+    contests, counters = destino
+    office_code = _linha_entra(row, row_number, year, member, counters)
+    if office_code is None:
+        return
+
+    tse_code = normalize_code(row["CD_MUNICIPIO"])
+    ibge_code = tse_to_ibge.get(tse_code)
+    if not ibge_code:
+        raise RuntimeError(
+            f"Município TSE {tse_code} sem correspondência, linha {row_number}."
+        )
+
+    party_code = clean_label(row["SG_PARTIDO"]).upper()
+    if not party_code:
+        raise RuntimeError(f"Sigla de partido vazia na linha {row_number}.")
+    party_number = str(parse_int(row["NR_PARTIDO"], "NR_PARTIDO", row_number))
+
+    nominal_votes = parse_int(row[nominal_column], nominal_column, row_number)
+    party_votes = parse_int(row[party_column], party_column, row_number)
+    if nominal_votes < 0 or party_votes < 0:
+        raise RuntimeError(f"Votos negativos na linha {row_number}.")
+    votes = nominal_votes + party_votes
+
+    round_number = parse_int(row["NR_TURNO"], "NR_TURNO", row_number)
+    if round_number not in (1, 2):
+        raise RuntimeError(f"Turno inválido na linha {row_number}.")
+
+    contest_id = f"{year}-{office_code}-{round_number}"
+    contest = contests.setdefault(
+        contest_id, new_contest(year, round_number, office_code)
+    )
+    contest["electionDates"].add(clean_label(row["DT_ELEICAO"]))
+    contest["generationDates"].add(clean_label(row["DT_GERACAO"]))
+    contest["electionCodes"].add(clean_label(row["CD_ELEICAO"]))
+    _registrar_partido(
+        contest, party_code, {"number": party_number, "name": display_name(row["NM_PARTIDO"])}
+    )
+
+    contest["partyTotals"][party_code] += votes
+    municipality = contest["municipalities"].setdefault(
+        ibge_code,
+        {"totalVotes": 0, "votes": defaultdict(int)},
+    )
+    municipality["totalVotes"] += votes
+    municipality["votes"][party_code] += votes
+    counters["selectedRows"] += 1
+
+
 def aggregate_party_votes(
     path: Path,
     year: int,
@@ -289,7 +327,7 @@ def aggregate_party_votes(
             f"CSV de votação por partido de {year}/{STATE}",
         )
         with archive.open(member) as raw:
-            reader = open_csv(raw)
+            reader = csv_reader(raw)
             validate_columns(reader.fieldnames, REQUIRED_COLUMNS, member)
             nominal_column = resolve_vote_column(
                 reader.fieldnames, NOMINAL_VOTE_COLUMNS, member
@@ -298,101 +336,20 @@ def aggregate_party_votes(
                 reader.fieldnames, PARTY_VOTE_COLUMNS, member
             )
 
+            colunas = (member, nominal_column, party_column)
             for row_number, row in enumerate(reader, start=2):
                 counters["sourceRows"] += 1
-                if clean_label(row["SG_UF"]).upper() != STATE:
-                    counters["outras_uf"] += 1
-                    continue
-                election_type = parse_int(
-                    row["CD_TIPO_ELEICAO"], "CD_TIPO_ELEICAO", row_number
-                )
-                if election_type != ORDINARY_ELECTION_TYPE:
-                    counters["tipo_eleicao"] += 1
-                    continue
-
-                row_year = parse_int(row["ANO_ELEICAO"], "ANO_ELEICAO", row_number)
-                if row_year != year:
-                    raise RuntimeError(
-                        f"Ano divergente em {member}, linha {row_number}: {row_year}."
-                    )
-                office_code = parse_int(row["CD_CARGO"], "CD_CARGO", row_number)
-                if office_code not in OFFICES:
-                    continue
-
-                tse_code = normalize_code(row["CD_MUNICIPIO"])
-                ibge_code = tse_to_ibge.get(tse_code)
-                if not ibge_code:
-                    raise RuntimeError(
-                        f"Município TSE {tse_code} sem correspondência, linha {row_number}."
-                    )
-
-                party_code = clean_label(row["SG_PARTIDO"]).upper()
-                if not party_code:
-                    raise RuntimeError(f"Sigla de partido vazia na linha {row_number}.")
-                party_number = str(parse_int(row["NR_PARTIDO"], "NR_PARTIDO", row_number))
-
-                nominal_votes = parse_int(row[nominal_column], nominal_column, row_number)
-                party_votes = parse_int(row[party_column], party_column, row_number)
-                if nominal_votes < 0 or party_votes < 0:
-                    raise RuntimeError(f"Votos negativos na linha {row_number}.")
-                votes = nominal_votes + party_votes
-
-                round_number = parse_int(row["NR_TURNO"], "NR_TURNO", row_number)
-                if round_number not in (1, 2):
-                    raise RuntimeError(f"Turno inválido na linha {row_number}.")
-
-                contest_id = f"{year}-{office_code}-{round_number}"
-                contest = contests.setdefault(
-                    contest_id, new_contest(year, round_number, office_code)
-                )
-                contest["electionDates"].add(clean_label(row["DT_ELEICAO"]))
-                contest["generationDates"].add(clean_label(row["DT_GERACAO"]))
-                contest["electionCodes"].add(clean_label(row["CD_ELEICAO"]))
-
-                registry = contest["partyRegistry"]
-                party = {"number": party_number, "name": display_name(row["NM_PARTIDO"])}
-                previous = registry.get(party_code)
-                if previous and previous != party:
-                    raise RuntimeError(
-                        f"Cadastro conflitante para o partido {party_code} em {contest_id}: "
-                        f"{previous} e {party}."
-                    )
-                registry[party_code] = party
-
-                contest["partyTotals"][party_code] += votes
-                municipality = contest["municipalities"].setdefault(
-                    ibge_code,
-                    {"totalVotes": 0, "votes": defaultdict(int)},
-                )
-                municipality["totalVotes"] += votes
-                municipality["votes"][party_code] += votes
-                counters["selectedRows"] += 1
+                _somar_linha(row, row_number, (year, tse_to_ibge, colunas), (contests, counters))
 
     if not contests:
         raise RuntimeError(f"Nenhum pleito ordinário encontrado em {path.name}.")
     return contests, counters
 
 
-def finalize_contest(
-    contest: dict[str, Any],
-    expected_municipalities: int,
-    municipality_names: dict[str, str] | None = None,
-) -> dict[str, Any]:
+def _conferir_cobertura(
+    contest: dict[str, Any], expected_municipalities: int, names: dict[str, str]
+) -> list[dict[str, str]]:
     contest_id = contest["id"]
-    names = municipality_names or {}
-    if len(contest["generationDates"]) != 1:
-        raise RuntimeError(
-            f"Datas de geração inesperadas em {contest_id}: {sorted(contest['generationDates'])}"
-        )
-    if len(contest["electionDates"]) != 1:
-        raise RuntimeError(
-            f"Datas de eleição inesperadas em {contest_id}: {sorted(contest['electionDates'])}"
-        )
-    if len(contest["electionCodes"]) != 1:
-        raise RuntimeError(
-            f"Códigos de eleição inesperados em {contest_id}: {sorted(contest['electionCodes'])}"
-        )
-
     municipal_results = contest["municipalities"]
     municipality_count = len(municipal_results)
     if municipality_count > expected_municipalities:
@@ -420,19 +377,12 @@ def finalize_contest(
                 f"município que isto é filtro errado, não realidade"
                 + (f": {detalhe}." if detalhe else ".")
             )
+    return missing_municipalities
 
-    state_total_votes = sum(item["totalVotes"] for item in municipal_results.values())
-    party_totals = {
-        code: total for code, total in contest["partyTotals"].items() if total > 0
-    }
-    if state_total_votes <= 0:
-        raise RuntimeError(f"Total de votos inválido em {contest_id}.")
-    if sum(party_totals.values()) != state_total_votes:
-        raise RuntimeError(
-            f"Votos por partido e por município não fecham em {contest_id}: "
-            f"{sum(party_totals.values())} e {state_total_votes}."
-        )
 
+def _municipios_de_saida(
+    contest_id: str, municipal_results: dict[str, dict[str, Any]]
+) -> tuple[dict[str, dict[str, Any]], dict[str, int]]:
     leading_counts: dict[str, int] = defaultdict(int)
     output_municipalities: dict[str, dict[str, Any]] = {}
     for ibge_code, result in sorted(municipal_results.items()):
@@ -448,7 +398,15 @@ def finalize_contest(
             "leadingPartyCode": leading_code,
             "votes": votes,
         }
+    return output_municipalities, leading_counts
 
+
+def _partidos_de_saida(
+    contest: dict[str, Any],
+    party_totals: dict[str, int],
+    state_total_votes: int,
+    leading_counts: dict[str, int],
+) -> list[dict[str, Any]]:
     output_parties: list[dict[str, Any]] = []
     for party_code in sorted(party_totals, key=lambda code: (-party_totals[code], code)):
         total = party_totals[party_code]
@@ -463,6 +421,47 @@ def finalize_contest(
                 "municipalitiesLed": leading_counts[party_code],
             }
         )
+    return output_parties
+
+
+def finalize_contest(
+    contest: dict[str, Any],
+    expected_municipalities: int,
+    municipality_names: dict[str, str] | None = None,
+) -> dict[str, Any]:
+    contest_id = contest["id"]
+    names = municipality_names or {}
+    if len(contest["generationDates"]) != 1:
+        raise RuntimeError(
+            f"Datas de geração inesperadas em {contest_id}: {sorted(contest['generationDates'])}"
+        )
+    if len(contest["electionDates"]) != 1:
+        raise RuntimeError(
+            f"Datas de eleição inesperadas em {contest_id}: {sorted(contest['electionDates'])}"
+        )
+    if len(contest["electionCodes"]) != 1:
+        raise RuntimeError(
+            f"Códigos de eleição inesperados em {contest_id}: {sorted(contest['electionCodes'])}"
+        )
+
+    municipal_results = contest["municipalities"]
+    municipality_count = len(municipal_results)
+    missing_municipalities = _conferir_cobertura(contest, expected_municipalities, names)
+
+    state_total_votes = sum(item["totalVotes"] for item in municipal_results.values())
+    party_totals = {
+        code: total for code, total in contest["partyTotals"].items() if total > 0
+    }
+    if state_total_votes <= 0:
+        raise RuntimeError(f"Total de votos inválido em {contest_id}.")
+    if sum(party_totals.values()) != state_total_votes:
+        raise RuntimeError(
+            f"Votos por partido e por município não fecham em {contest_id}: "
+            f"{sum(party_totals.values())} e {state_total_votes}."
+        )
+
+    output_municipalities, leading_counts = _municipios_de_saida(contest_id, municipal_results)
+    output_parties = _partidos_de_saida(contest, party_totals, state_total_votes, leading_counts)
 
     share_total = sum(party["stateSharePct"] for party in output_parties)
     if abs(share_total - 100) > SHARE_TOLERANCE:
@@ -494,19 +493,7 @@ def unmapped_parties(
     return sorted(totals.items(), key=lambda item: (-item[1], item[0]))
 
 
-def write_json_atomic(payload: dict[str, Any], output: Path) -> None:
-    output.parent.mkdir(parents=True, exist_ok=True)
-    serialized = json.dumps(payload, ensure_ascii=False, separators=(",", ":")) + "\n"
-    with tempfile.NamedTemporaryFile(
-        "w", encoding="utf-8", dir=output.parent, delete=False
-    ) as temporary:
-        temporary.write(serialized)
-        temporary_path = Path(temporary.name)
-    os.replace(temporary_path, output)
-
-
-def main() -> None:
-    args = parse_args()
+def _arquivos_de_entrada(args: argparse.Namespace) -> dict[int, Path]:
     input_dir = args.input_dir.resolve()
     if not input_dir.is_dir():
         raise FileNotFoundError(f"Diretório de entrada não encontrado: {input_dir}")
@@ -515,16 +502,15 @@ def main() -> None:
     }
     for year, path in paths.items():
         require_file(path, f"ZIP oficial de votação por partido de {year}")
+    return paths
 
-    expected_municipalities = args.expected_municipalities
-    if expected_municipalities < 1:
-        raise RuntimeError("A cobertura municipal esperada precisa ser positiva.")
 
-    tse_to_ibge, municipality_names = load_municipality_mapping(
-        args.electorate_file.resolve(), expected_municipalities
-    )
-    known_party_codes = load_spectrum_codes(args.spectrum_file.resolve())
-
+def _apurar_anos(
+    paths: dict[int, Path],
+    expected_municipalities: int,
+    municipios: tuple[dict[str, str], dict[str, str]],
+) -> tuple[list[dict[str, Any]], dict[str, int]]:
+    tse_to_ibge, municipality_names = municipios
     finalized_contests: list[dict[str, Any]] = []
     totals = {"sourceRows": 0, "selectedRows": 0, "tipo_eleicao": 0, "outras_uf": 0}
     for year in YEARS:
@@ -546,8 +532,16 @@ def main() -> None:
     contest_ids = [contest["id"] for contest in finalized_contests]
     if len(contest_ids) != len(set(contest_ids)):
         raise RuntimeError(f"Pleitos duplicados na saída: {sorted(contest_ids)}.")
+    return finalized_contests, totals
 
-    payload = {
+
+def _montar_payload(
+    paths: dict[int, Path],
+    expected_municipalities: int,
+    finalized_contests: list[dict[str, Any]],
+    totals: dict[str, int],
+) -> dict[str, Any]:
+    return {
         "metadata": {
             "schemaVersion": SCHEMA_VERSION,
             "state": STATE,
@@ -568,7 +562,7 @@ def main() -> None:
             "inputFiles": {
                 f"partyVotes{year}": {
                     "name": paths[year].name,
-                    "sha256": sha256(paths[year]),
+                    "sha256": sha256_file(paths[year]),
                 }
                 for year in YEARS
             },
@@ -576,12 +570,10 @@ def main() -> None:
         "contests": finalized_contests,
     }
 
-    output = args.output.resolve()
-    if args.dry_run:
-        print(f"Execução em modo --dry-run; nada foi gravado em {output}.")
-    else:
-        write_json_atomic(payload, output)
 
+def _resumo_dos_pleitos(
+    finalized_contests: list[dict[str, Any]], totals: dict[str, int], expected_municipalities: int
+) -> None:
     print(f"Linhas lidas: {totals['sourceRows']:,}")
     print(f"Linhas agregadas: {totals['selectedRows']:,}")
     print(
@@ -601,11 +593,10 @@ def main() -> None:
             f"{len(contest['parties'])} partidos{coverage}"
         )
 
-    # Cobertura parcial: nome por nome, com o cruzamento que separa "não houve
-    # eleição ali" de "meu filtro comeu o dado". Se o município também falta em
-    # Prefeito do mesmo ano, o pacote inteiro do TSE não tem aquele município —
-    # é realidade. Se ele APARECE em Prefeito e some em Vereador, é anomalia e
-    # precisa de investigação antes de virar mapa.
+
+def _alertas_de_cobertura(
+    finalized_contests: list[dict[str, Any]], expected_municipalities: int
+) -> None:
     por_ano_cargo = {
         (contest["electionYear"], contest["officeCode"]): set(contest["municipalities"])
         for contest in finalized_contests
@@ -626,6 +617,10 @@ def main() -> None:
             )
             print(f"  {item['name']} ({item['ibgeCode']}) · {tambem}")
 
+
+def _alertas_de_siglas(
+    finalized_contests: list[dict[str, Any]], known_party_codes: set[str]
+) -> None:
     missing_parties = unmapped_parties(finalized_contests, known_party_codes)
     if missing_parties:
         singular = len(missing_parties) == 1
@@ -639,6 +634,31 @@ def main() -> None:
             print(f"  {party_code}: {votes:,} votos")
     else:
         print("Todas as siglas encontradas constam em party-spectrum.json.")
+
+
+def main() -> None:
+    args = parse_args()
+    paths = _arquivos_de_entrada(args)
+    expected_municipalities = args.expected_municipalities
+    if expected_municipalities < 1:
+        raise RuntimeError("A cobertura municipal esperada precisa ser positiva.")
+
+    municipios = load_municipality_mapping(
+        args.electorate_file.resolve(), expected_municipalities
+    )
+    known_party_codes = load_spectrum_codes(args.spectrum_file.resolve())
+    finalized_contests, totals = _apurar_anos(paths, expected_municipalities, municipios)
+    payload = _montar_payload(paths, expected_municipalities, finalized_contests, totals)
+
+    output = args.output.resolve()
+    if args.dry_run:
+        print(f"Execução em modo --dry-run; nada foi gravado em {output}.")
+    else:
+        write_json_atomic(payload, output)
+
+    _resumo_dos_pleitos(finalized_contests, totals, expected_municipalities)
+    _alertas_de_cobertura(finalized_contests, expected_municipalities)
+    _alertas_de_siglas(finalized_contests, known_party_codes)
 
     if not args.dry_run:
         print(f"JSON gerado em: {output}")

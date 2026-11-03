@@ -1,3 +1,18 @@
+/**
+ * Protege a camada "candidato" (coroplético do desempenho dela). Payload sintético no
+ * shape de process_candidato_foco.py: as regras de ausência valem antes de gerar_dados.sh.
+ *
+ * - Pleito MUNICIPAL: só a cidade da disputa é pintada; as outras ficam fora da escala
+ *   com votos null, nunca zero, mesmo se o arquivo trouxer duas cidades (a régua é o
+ *   cargo). Com um valor só não há quintis e todas as faixas ficam ativas.
+ * - Pleito ESTADUAL: município ausente do arquivo é zero voto apurado (dado), mas sem
+ *   eleitorado (Delta, fora do índice) ou sem válidos a taxa é null (ausência).
+ * - Trocar métrica ou pleito recalcula faixas e ranking: Alfa lidera em votos, Beta por
+ *   1.000 eleitores. Pleito inexistente ou estado guardado inválido volta ao padrão.
+ * - Trajetória pendente não oferece a camada; a camada não muta os insumos que a
+ *   análise, o espectro e os locais compartilham.
+ * - O denominador (eleitorado apto) é sempre declarado, na forma curta no cartão ativo.
+ */
 import assert from "node:assert/strict";
 import test from "node:test";
 import type {
@@ -7,12 +22,12 @@ import type {
   CandidateLayerState,
   CandidateMunicipio,
   ElectorateIndex,
-} from "../../src/types/candidate.ts";
+} from "../../src/types/candidate/index.ts";
 import type { MunicipalityProfile } from "../../src/types/electorate.ts";
 import {
   buildAnalysisModel,
   getDefaultAnalysisState,
-} from "../../src/utils/analysis.ts";
+} from "../../src/utils/analysis/index.ts";
 import {
   buildCandidateLayerModel,
   CANDIDATE_LAYER_COLORS,
@@ -22,25 +37,7 @@ import {
   getDefaultCandidateLayerState,
   sanitizeCandidateLayerState,
 } from "../../src/utils/candidateLayer.ts";
-import { POLLING_CANDIDATE_COLORS } from "../../src/utils/pollingPlaces.ts";
-
-/**
- * Camada "candidato" — o coroplético do desempenho DELA.
- *
- * Payload SINTÉTICO e inline, no shape de `process_candidato_foco.py`: os
- * snapshots de `src/data` desta instalação são placeholders, e as regras de
- * ausência precisam ser verificáveis antes de qualquer `gerar_dados.sh`.
- *
- * O que estes testes existem para travar:
- *
- * - pleito MUNICIPAL: só a cidade da disputa é pintada; os outros municípios
- *   ficam fora da escala com votos NULL — nunca zero;
- * - pleito ESTADUAL: município ausente do pleito é zero voto APURADO (dado),
- *   mas sem eleitorado a taxa é null (ausência). São coisas diferentes;
- * - trocar métrica ou pleito recalcula faixas e ranking;
- * - trajetória pendente não oferece a camada;
- * - a camada não mexe no que as outras abas pintam.
- */
+import { POLLING_CANDIDATE_COLORS } from "../../src/utils/pollingPlaces/index.ts";
 
 const ALFA = "5200001";
 const BETA = "5200002";
@@ -54,7 +51,6 @@ const MUNICIPIOS: CandidateLayerMunicipio[] = [
   { ibgeCode: DELTA, name: "Cidade Delta" },
 ];
 
-/** Delta fica FORA do índice: município sem eleitorado apurado. */
 const ELEITORADO: ElectorateIndex = {
   [ALFA]: 10_000,
   [BETA]: 1_000,
@@ -113,13 +109,6 @@ function contest(
   };
 }
 
-/**
- * Estadual: ela estava na urna do estado inteiro. Alfa e Beta apuraram voto;
- * Gama e Delta não aparecem no arquivo — zero voto apurado.
- * Por votos absolutos Alfa lidera; por 1.000 eleitores, Beta (250/mil) passa
- * na frente de Alfa (100/mil). É o par que prova que trocar a métrica muda a
- * leitura do mapa, não só o número.
- */
 const estadual2022 = contest("2022-6-1", 2022, {
   municipios: {
     [ALFA]: municipio("Cidade Alfa", 1000, {
@@ -143,7 +132,6 @@ const estadual2018 = contest("2018-7-1", 2018, {
   },
 });
 
-/** Municipal: prefeita em Cidade Beta. As outras cidades não tinham o nome dela na urna. */
 const municipal2020 = contest("2020-11-1", 2020, {
   officeCode: 11,
   officeName: "Prefeito",
@@ -210,7 +198,6 @@ test("pleito municipal: só a cidade da disputa é pintada; o resto fica fora da
   for (const ibge of [ALFA, GAMA, DELTA]) {
     const fora = item(model, ibge);
     assert.equal(fora.status, "foraDaDisputa");
-    // A distinção que o mapa inteiro depende: ausência, não zero.
     assert.equal(fora.votos, null);
     assert.notEqual(fora.votos, 0);
     assert.equal(fora.value, null);
@@ -220,7 +207,6 @@ test("pleito municipal: só a cidade da disputa é pintada; o resto fica fora da
 
   assert.equal(model.foraDaDisputaCount, 3);
   assert.equal(model.medidosCount, 1);
-  // Com um valor só não existe distribuição: nada de quintis inventados.
   assert.equal(model.escalaPorQuantil, false);
   assert.deepEqual(model.thresholds, []);
 });
@@ -228,17 +214,11 @@ test("pleito municipal: só a cidade da disputa é pintada; o resto fica fora da
 test("pleito municipal: faixa herdada de outro pleito não apaga a cidade da disputa", () => {
   const model = build({ contestId: municipal2020.id, activeBands: [4] });
   assert.ok(model);
-  // Sem escala, filtrar faixa não faz sentido — todas ficam ativas para a
-  // única cidade pintada continuar visível.
   assert.deepEqual(model.activeBands, [0, 1, 2, 3, 4]);
   assert.ok(model.activeBands.includes(item(model, BETA).band as number));
 });
 
 test("pleito municipal com mais de uma cidade no arquivo: as demais seguem fora da disputa", () => {
-  // Anomalia possível no dado (duas cidades num pleito de prefeita). A régua
-  // continua sendo o cargo: quem não aparece no pleito não teve o nome dela na
-  // urna — nunca vira zero voto só porque o escopo de cidade única não se
-  // aplicou.
   const duasCidades = contest("2020-11-2", 2020, {
     officeCode: 11,
     officeName: "Prefeito",
@@ -259,7 +239,6 @@ test("pleito municipal com mais de uma cidade no arquivo: as demais seguem fora 
   assert.equal(item(model, ALFA).votos, null);
   assert.equal(item(model, DELTA).status, "foraDaDisputa");
   assert.equal(model.foraDaDisputaCount, 2);
-  // Com dois valores volta a existir distribuição — e faixas.
   assert.equal(model.escalaPorQuantil, true);
 });
 
@@ -268,15 +247,12 @@ test("pleito estadual: município ausente do pleito é ZERO apurado; sem eleitor
   assert.ok(model);
   assert.equal(model.escopoMunicipal, null);
 
-  // Gama não aparece no arquivo dela: ela estava na urna, o município apurou
-  // zero voto — e zero, com eleitorado, tem taxa (0), faixa e entra na escala.
   const gama = item(model, GAMA);
   assert.equal(gama.votos, 0);
   assert.equal(gama.value, 0);
   assert.equal(gama.status, "medido");
   assert.notEqual(gama.band, null);
 
-  // Delta também apurou zero, mas não tem eleitorado: taxa não existe.
   const delta = item(model, DELTA);
   assert.equal(delta.votos, 0);
   assert.equal(delta.value, null);
@@ -296,8 +272,6 @@ test("pleito estadual em % dos válidos: sem denominador apurado o município sa
   assert.equal(item(model, ALFA).value, 20);
   for (const ibge of [GAMA, DELTA]) {
     const semDenominador = item(model, ibge);
-    // Zero voto apurado continua sendo zero VOTO; o percentual é que não
-    // existe sem os válidos daquele município.
     assert.equal(semDenominador.votos, 0);
     assert.equal(semDenominador.value, null);
     assert.equal(semDenominador.status, "semDenominador");
@@ -312,8 +286,6 @@ test("trocar a métrica recalcula faixas e a leitura do mapa", () => {
   assert.ok(porMil && votos);
 
   assert.notDeepEqual(porMil.thresholds, votos.thresholds);
-  // Em votos absolutos Alfa lidera; por 1.000 eleitores quem lidera é Beta —
-  // é exatamente por isso que a métrica escolhida no painel tem de pintar.
   assert.equal(item(votos, ALFA).rank, 1);
   assert.equal(item(porMil, BETA).rank, 1);
   assert.equal(porMil.metricId, "votosPorMilEleitores");
@@ -332,7 +304,6 @@ test("trocar o pleito recalcula faixas, valores e escopo", () => {
   assert.equal(item(em2018, GAMA).votos, 600);
   assert.equal(item(em2018, BETA).votos, 0);
   assert.notDeepEqual(em2022.thresholds, em2018.thresholds);
-  // Pleito inexistente cai no primeiro do arquivo em vez de quebrar a camada.
   const inexistente = build({ contestId: "9999-6-1" });
   assert.equal(inexistente?.contest.id, dataset.contests[0].id);
 });
@@ -382,8 +353,6 @@ test("a camada não altera o que as outras abas pintam", () => {
     state: state({ contestId: municipal2020.id }),
   });
 
-  // Nada de mutar insumo compartilhado: o mesmo array de municípios e o mesmo
-  // índice de eleitorado alimentam a análise, o espectro e os locais.
   assert.deepEqual(MUNICIPIOS, municipiosClone);
   assert.deepEqual(ELEITORADO, eleitoradoClone);
   assert.deepEqual(dataset, datasetClone);
@@ -425,7 +394,6 @@ test("estado guardado: pleito sumido e métrica sem denominador voltam ao padrã
   assert.equal(semEleitorado.contestId, municipal2020.id);
   assert.equal(semEleitorado.metricId, "votos");
   assert.deepEqual(semEleitorado.activeBands, [0, 1, 2, 3, 4]);
-  // Lixo no armazenamento não pode derrubar a camada.
   assert.deepEqual(
     sanitizeCandidateLayerState("{}", dataset, ELEITORADO),
     getDefaultCandidateLayerState(dataset, ELEITORADO),
@@ -437,9 +405,7 @@ test("o denominador da taxa é o eleitorado apto, e a camada escreve isso", () =
   assert.ok(model);
   assert.match(model.denominadorNota ?? "", /eleitorado apto/);
   assert.match(model.denominadorNota ?? "", /não a população/);
-  // No cartão estreito da camada ativa a nota vai na forma curta — mas vai.
   assert.match(describeCandidateLayer(model), /não habitantes/);
-  // Votos absolutos não têm denominador nenhum para declarar.
   assert.equal(build({ metricId: "votos" })?.denominadorNota, null);
 });
 
@@ -460,7 +426,6 @@ test("os dois cinzas têm frases diferentes no tooltip", () => {
   assert.match(foraDaDisputa, /Cidade Beta/);
   assert.match(semDenominador, /sem eleitorado apurado/);
   assert.notEqual(foraDaDisputa, semDenominador);
-  // Município medido mostra valor e votos, sem inventar unidade.
   assert.match(
     describeCandidateLayerItem(estadual, item(estadual, ALFA)),
     /100 · 1\.000 votos/,

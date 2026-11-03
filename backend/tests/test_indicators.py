@@ -1,3 +1,5 @@
+"""Catálogo de indicadores e série municipal por indicador."""
+
 from __future__ import annotations
 
 from conftest import login_admin
@@ -17,17 +19,17 @@ def seed_indicator_sample() -> None:
         db.add_all(
             [
                 Municipality(
-                    ibge_code="4314902",
-                    tse_code="88013",
-                    name="Porto Alegre",
+                    ibge_code="5208707",
+                    tse_code="93734",
+                    name="Goiânia",
                     uf="GO",
                     electorate_2026=1_061_485,
                     state_rank=1,
                 ),
                 Municipality(
-                    ibge_code="4304606",
-                    tse_code="85873",
-                    name="Canoas",
+                    ibge_code="5201108",
+                    tse_code="92215",
+                    name="Anápolis",
                     uf="GO",
                     electorate_2026=252_875,
                     state_rank=3,
@@ -51,13 +53,13 @@ def seed_indicator_sample() -> None:
         db.add_all(
             [
                 MunicipalityIndicatorValue(
-                    municipality_ibge_code="4314902",
+                    municipality_ibge_code="5208707",
                     indicator_code="populationEstimate",
                     reference_year=2025,
                     value=1_388_794,
                 ),
                 MunicipalityIndicatorValue(
-                    municipality_ibge_code="4304606",
+                    municipality_ibge_code="5201108",
                     indicator_code="populationEstimate",
                     reference_year=2025,
                     value=359_840,
@@ -84,13 +86,13 @@ def test_indicator_catalog_bulk_series_and_municipality_detail(
     assert series.json()["coverage_count"] == 2
     assert series.json()["missing_count"] == 0
     assert {item["municipality_name"] for item in series.json()["items"]} == {
-        "Canoas",
-        "Porto Alegre",
+        "Anápolis",
+        "Goiânia",
     }
 
-    detail = client.get("/api/v1/municipalities/4314902/indicators")
+    detail = client.get("/api/v1/municipalities/5208707/indicators")
     assert detail.status_code == 200
-    assert detail.json()["municipality_name"] == "Porto Alegre"
+    assert detail.json()["municipality_name"] == "Goiânia"
     assert detail.json()["items"][0]["value"] == 1_388_794
 
     assert client.get("/api/v1/indicators/inexistente/municipalities").status_code == 404

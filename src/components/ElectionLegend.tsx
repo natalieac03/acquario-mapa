@@ -1,8 +1,9 @@
+/** Legenda das métricas eleitorais: cinco faixas clicáveis com contagem de municípios. */
 import { RotateCcw, Vote } from "lucide-react";
 import type { AnalysisBand } from "../types/analysis";
 import type { ElectionMetricId } from "../types/elections";
-import { ALL_ANALYSIS_BANDS } from "../utils/analysis";
-import { getElectionRangeLabel } from "../utils/elections";
+import { ALL_ANALYSIS_BANDS } from "../utils/analysis/index.ts";
+import { getElectionRangeLabel } from "../utils/elections/index.ts";
 import { ELECTORATE_COLORS } from "../utils/electorate";
 
 type ElectionLegendProps = {

@@ -1,10 +1,3 @@
-import { useCallback, useState } from "react";
-import { exportReportAsExcel } from "../utils/exportExcel";
-import { exportReportAsPdf } from "../utils/exportPdf";
-import type { ReportDocument } from "../utils/reportModel";
-
-export type ReportFormat = "excel" | "pdf";
-
 /**
  * Geração dos arquivos de entrega (.xlsx e .pdf) a partir de um documento
  * montado pelo painel.
@@ -14,6 +7,13 @@ export type ReportFormat = "excel" | "pdf";
  * Falhas viram mensagem no aviso do painel. `build` recebe o formato porque o
  * PDF embute a imagem do mapa e o Excel não.
  */
+import { useCallback, useState } from "react";
+import { exportReportAsExcel } from "../utils/exportExcel";
+import { exportReportAsPdf } from "../utils/exportPdf";
+import type { ReportDocument } from "../utils/reportModel/index.ts";
+
+export type ReportFormat = "excel" | "pdf";
+
 export function useReportExport(
   build: (formato: ReportFormat) => ReportDocument | null,
   onMessage: (mensagem: string) => void,

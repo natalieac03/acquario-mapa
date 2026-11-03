@@ -1,0 +1,51 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  frontend:
+    name: Frontend (lint, testes, build)
+    runs-on: ubuntu-latest
+    env:
+      # O build não chama o Google: a chave só precisa existir para o Vite.
+      VITE_GOOGLE_MAPS_API_KEY: dummy
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npm run check
+
+  backend:
+    name: Backend e pipeline de dados
+    runs-on: ubuntu-latest
+    env:
+      # Nenhum teste fala com o OpenRouter (o conftest também zera a chave).
+      OPENROUTER_API_KEY: ""
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+          cache-dependency-path: backend/requirements*.txt
+      - run: pip install -r backend/requirements-dev.txt
+      - name: Ruff e pytest do backend
+        working-directory: backend
+        run: |
+          ruff check .
+          pytest
+      - name: Pipeline de ponta a ponta sobre os fixtures do TSE
+        run: python -m pytest scripts/tests/test_pipeline.py

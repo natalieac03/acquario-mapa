@@ -1,59 +1,46 @@
 /**
- * Matriz de características territoriais e similaridade de Gower — Rodada 2.
- *
- * ESCALA: municipal, e só. Os indicadores ricos do IBGE (renda, PIB per
- * capita, densidade, saneamento) existem por município; o comportamento
- * eleitoral fino existe por seção. Comparar uma seção da capital com um
- * município inteiro é possível, mas é comparação entre universos diferentes,
- * e o resultado carrega uma confiança que não se recupera depois. Enquanto
- * não houver dado socioeconômico na granularidade da seção, este módulo se
- * mantém municipal e diz isso em voz alta, em vez de misturar as escalas e
- * apresentar o resultado como se fossem a mesma coisa.
- *
- * Por que Gower e não distância euclidiana: as variáveis estão em unidades
- * incomparáveis (reais, pessoas por km², percentuais, contagem). Gower
- * normaliza cada uma pelo próprio intervalo observado antes de comparar, e
- * — o que mais importa aqui — lida com AUSENTE sem transformar em zero:
- * variável que falta nos dois lados simplesmente sai da conta daquele par,
- * com o peso redistribuído. Zerar um ausente diria "esse município tem renda
- * zero", que é falso e empurraria o território para um canto do espaço.
+ * Matriz de características territoriais e similaridade de Gower, só em escala MUNICIPAL
+ * (o IBGE é por município; seção × município mistura universos, e o módulo diz isso).
+ * territorioDaMatriz busca por código IBGE num índice por matriz (primeira ocorrência).
+ * - Gower, não euclidiana: unidades incomparáveis, cada diferença dividida pelo intervalo
+ *   observado. Ausente (null, nunca zero) em qualquer lado sai da conta e do denominador,
+ *   peso redistribuído (zero diria "iguais", um diria "opostos"); nada comparável dá null.
+ *   Variável constante no estado fica de fora (inflaria a similaridade de todo par).
+ * - Features: percentuais e razões, não contagens (tamanho é tratado à parte); quatro das
+ *   cinco faixas etárias (somam 100%) e só a taxa de alfabetização, para não contar a
+ *   mesma informação duas vezes. Raça, deficiência e nome social ficam FORA por recusa
+ *   deliberada de usar atributo sensível como sinal político. Cada uma leva fonte e ano.
+ * - minimoDeFeatures descarta pares quase todo ausentes (98% por acaso). Similaridade 0-100
+ *   contra âncoras de desempenho comprovado mede "parecido com as bases" sem clusterizar.
  */
-
 import type { AgeStructureDataset } from "../types/ageStructure";
 import type { ElectorateDataset } from "../types/electorate";
 import type { LiteracyDataset } from "../types/literacy";
 import type { SocioeconomicDataset } from "../types/socioeconomic";
 
-/** Uma variável da matriz, com procedência para a interface exibir. */
 export type FeatureDefinition = {
   id: string;
   label: string;
-  /** Fonte oficial e ano — a interface precisa mostrar isto junto do número. */
   fonte: string;
-  /** Peso relativo na distância de Gower. */
   peso: number;
 };
 
 export type TerritoryFeatures = {
   ibgeCode: string;
   nome: string;
-  /** id da feature -> valor; null = dado indisponível, nunca zero. */
   valores: Record<string, number | null>;
 };
 
 export type FeatureMatrix = {
   definicoes: FeatureDefinition[];
   territorios: TerritoryFeatures[];
-  /** Intervalo observado por feature, usado para normalizar as diferenças. */
   intervalos: Record<string, { min: number; max: number } | null>;
-  /** Quantos territórios têm valor para cada feature. */
   cobertura: Record<string, number>;
 };
 
 export type SimilarityDetail = {
   featureId: string;
   label: string;
-  /** 0 = idêntico, 1 = extremos opostos do intervalo observado. */
   distancia: number;
   valorA: number | null;
   valorB: number | null;
@@ -62,37 +49,13 @@ export type SimilarityDetail = {
 export type SimilarityResult = {
   ibgeCode: string;
   nome: string;
-  /** 0–100. */
   similaridade: number;
-  /** Quantas features entraram na conta (as duas pontas tinham valor). */
   featuresComparadas: number;
-  /** Quantas ficaram de fora por ausência. */
   featuresAusentes: number;
-  /** As que mais aproximam, menor distância primeiro. */
   aproximam: SimilarityDetail[];
-  /** As que mais afastam, maior distância primeiro. */
   afastam: SimilarityDetail[];
 };
 
-/**
- * Definição das features.
- *
- * Escolhas deliberadas:
- *
- * - PERCENTUAIS e razões, não contagens absolutas. População absoluta faria a
- *   similaridade virar "tamanho parecido", e tamanho já é tratado à parte
- *   (escala) nas métricas da Rodada 1.
- *
- * - Das cinco faixas etárias, entram QUATRO. As cinco somam 100% por
- *   construção, então a quinta é redundante: mantê-la conta a mesma
- *   informação duas vezes e infla o peso de idade sobre o resto. É o mesmo
- *   motivo pelo qual só entra a taxa de alfabetização, e não também a de
- *   não-alfabetização.
- *
- * - Nada de raça, deficiência ou nome social. Não é limitação técnica: esses
- *   dados existem no snapshot do eleitorado. É recusa deliberada de usar
- *   atributo sensível como sinal político.
- */
 export const FEATURES: FeatureDefinition[] = [
   { id: "densidade", label: "Densidade demográfica", fonte: "IBGE Censo 2022", peso: 1 },
   { id: "pibPerCapita", label: "PIB per capita", fonte: "IBGE 2023", peso: 1 },
@@ -117,7 +80,56 @@ function razao(numerador: number | null | undefined, denominador: number | null 
   return Number.isFinite(valor) ? valor : null;
 }
 
-/** Monta a matriz a partir dos snapshots já existentes no projeto. */
+type Fontes = Parameters<typeof buildFeatureMatrix>[0];
+type ValoresSocio = NonNullable<Fontes["socioeconomic"]>["municipalities"][string]["values"];
+type Idade = NonNullable<Fontes["ageStructure"]>["municipalities"][string];
+
+function doSnapshotSocioeconomico(socio: ValoresSocio | null) {
+  return {
+    densidade: socio?.populationDensity ?? null,
+    pibPerCapita: socio?.gdpPerCapita ?? null,
+    salarioMedio: socio?.formalAverageSalary ?? null,
+    ocupacao: socio?.occupiedPopulation ?? null,
+    baixaRenda: socio?.lowIncomePopulation ?? null,
+    escolarizacao: socio?.schoolAttendance ?? null,
+    saneamento: socio?.adequateSanitation ?? null,
+  };
+}
+
+function daEstruturaEtaria(idade: Idade | null) {
+  const pop16 = idade?.population16Plus ?? null;
+  return {
+    jovens18a24: razao(idade?.bands?.a18to24, pop16),
+    adultos25a39: razao(idade?.bands?.a25to39, pop16),
+    adultos40a59: razao(idade?.bands?.a40to59, pop16),
+    idosos60mais: razao(idade?.bands?.a60plus, pop16),
+  };
+}
+
+function registrosDoTerritorio(ibgeCode: string, sources: Fontes) {
+  return {
+    socioeconomico: sources.socioeconomic?.municipalities?.[ibgeCode],
+    idade: sources.ageStructure?.municipalities?.[ibgeCode] ?? null,
+    alfa: sources.literacy?.municipalities?.[ibgeCode] ?? null,
+    eleitoral: sources.electorate?.municipalities?.[ibgeCode] ?? null,
+  };
+}
+
+function featuresDoTerritorio(ibgeCode: string, sources: Fontes): TerritoryFeatures {
+  const { socioeconomico, idade, alfa, eleitoral } = registrosDoTerritorio(ibgeCode, sources);
+  return {
+    ibgeCode,
+    nome: eleitoral?.name ?? socioeconomico?.name ?? "",
+    valores: {
+      ...doSnapshotSocioeconomico(socioeconomico?.values ?? null),
+      alfabetizacao: alfa?.literacyRate ?? null,
+      ...daEstruturaEtaria(idade),
+      eleitoradoSobrePop: razao(eleitoral?.electorate, idade?.populationTotal),
+      biometria: razao(eleitoral?.biometrics, eleitoral?.electorate),
+    },
+  };
+}
+
 export function buildFeatureMatrix(sources: {
   socioeconomic: SocioeconomicDataset | null;
   ageStructure: AgeStructureDataset | null;
@@ -132,35 +144,9 @@ export function buildFeatureMatrix(sources: {
     codigos.add(municipio);
   }
 
-  const territorios: TerritoryFeatures[] = [...codigos].sort().map((ibgeCode) => {
-    const socio = sources.socioeconomic?.municipalities?.[ibgeCode]?.values ?? null;
-    const idade = sources.ageStructure?.municipalities?.[ibgeCode] ?? null;
-    const alfa = sources.literacy?.municipalities?.[ibgeCode] ?? null;
-    const eleitoral = sources.electorate?.municipalities?.[ibgeCode] ?? null;
-
-    const pop16 = idade?.population16Plus ?? null;
-
-    return {
-      ibgeCode,
-      nome: eleitoral?.name ?? sources.socioeconomic?.municipalities?.[ibgeCode]?.name ?? "",
-      valores: {
-        densidade: socio?.populationDensity ?? null,
-        pibPerCapita: socio?.gdpPerCapita ?? null,
-        salarioMedio: socio?.formalAverageSalary ?? null,
-        ocupacao: socio?.occupiedPopulation ?? null,
-        baixaRenda: socio?.lowIncomePopulation ?? null,
-        escolarizacao: socio?.schoolAttendance ?? null,
-        saneamento: socio?.adequateSanitation ?? null,
-        alfabetizacao: alfa?.literacyRate ?? null,
-        jovens18a24: razao(idade?.bands?.a18to24, pop16),
-        adultos25a39: razao(idade?.bands?.a25to39, pop16),
-        adultos40a59: razao(idade?.bands?.a40to59, pop16),
-        idosos60mais: razao(idade?.bands?.a60plus, pop16),
-        eleitoradoSobrePop: razao(eleitoral?.electorate, idade?.populationTotal),
-        biometria: razao(eleitoral?.biometrics, eleitoral?.electorate),
-      },
-    };
-  });
+  const territorios: TerritoryFeatures[] = [...codigos]
+    .sort()
+    .map((ibgeCode) => featuresDoTerritorio(ibgeCode, sources));
 
   const intervalos: FeatureMatrix["intervalos"] = {};
   const cobertura: FeatureMatrix["cobertura"] = {};
@@ -180,21 +166,6 @@ export function buildFeatureMatrix(sources: {
   return { definicoes: FEATURES, territorios, intervalos, cobertura };
 }
 
-/**
- * Distância de Gower entre dois territórios.
- *
- * Para cada variável presente nos DOIS, a diferença absoluta é dividida pelo
- * intervalo observado da variável — o que a põe em [0,1] e torna comparável
- * com as demais. A distância final é a média ponderada dessas diferenças.
- *
- * Variável ausente em qualquer um dos lados sai da conta e do denominador:
- * o peso é redistribuído entre as que restaram, em vez de virar zero (que
- * significaria "iguais") ou um (que significaria "opostos"). As duas
- * alternativas seriam invenção.
- *
- * Devolve null quando nenhuma variável é comparável — não zero, que seria
- * lido como "idênticos".
- */
 export function gowerDistance(
   a: TerritoryFeatures,
   b: TerritoryFeatures,
@@ -216,8 +187,6 @@ export function gowerDistance(
     }
 
     const amplitude = intervalo.max - intervalo.min;
-    // Variável constante em todo o estado não distingue ninguém: incluí-la
-    // com distância 0 inflaria artificialmente a similaridade de todo par.
     if (amplitude <= 0) {
       ausentes += 1;
       continue;
@@ -242,13 +211,6 @@ export function gowerDistance(
   };
 }
 
-/**
- * Territórios mais parecidos com uma âncora, do mais para o menos parecido.
- *
- * `minimoDeFeatures` evita o caso perverso em que dois territórios com quase
- * tudo ausente batem numa única variável e aparecem como 98% similares. Com
- * poucas variáveis comparadas, a similaridade não é informação, é acaso.
- */
 export function findSimilarTerritories(
   ancoraIbge: string,
   matriz: FeatureMatrix,
@@ -288,21 +250,27 @@ export function findSimilarTerritories(
     .slice(0, opcoes.limite ?? resultados.length);
 }
 
-/**
- * Similaridade média de um território contra um CONJUNTO de âncoras.
- *
- * É assim que "parecido com as bases onde o candidato vai bem" é medido sem
- * clusterização: em vez de descobrir grupos, usamos como âncora os
- * territórios de desempenho comprovado (que as métricas da Rodada 1 já
- * identificam) e perguntamos quão perto cada outro território está deles.
- */
+const indicesDaMatriz = new WeakMap<TerritoryFeatures[], Map<string, TerritoryFeatures>>();
+
+export function territorioDaMatriz(matriz: FeatureMatrix, ibgeCode: string) {
+  let indice = indicesDaMatriz.get(matriz.territorios);
+  if (!indice) {
+    indice = new Map();
+    for (const territorio of matriz.territorios) {
+      if (!indice.has(territorio.ibgeCode)) indice.set(territorio.ibgeCode, territorio);
+    }
+    indicesDaMatriz.set(matriz.territorios, indice);
+  }
+  return indice.get(ibgeCode);
+}
+
 export function similarityToAnchors(
   ibgeCode: string,
   ancoras: string[],
   matriz: FeatureMatrix,
   opcoes: { minimoDeFeatures?: number } = {},
 ): { similaridade: number | null; comparacoes: number } {
-  const alvo = matriz.territorios.find((t) => t.ibgeCode === ibgeCode);
+  const alvo = territorioDaMatriz(matriz, ibgeCode);
   if (!alvo) return { similaridade: null, comparacoes: 0 };
 
   const minimo = opcoes.minimoDeFeatures ?? 6;
@@ -310,7 +278,7 @@ export function similarityToAnchors(
 
   for (const ancoraIbge of ancoras) {
     if (ancoraIbge === ibgeCode) continue;
-    const ancora = matriz.territorios.find((t) => t.ibgeCode === ancoraIbge);
+    const ancora = territorioDaMatriz(matriz, ancoraIbge);
     if (!ancora) continue;
     const { distancia, detalhes } = gowerDistance(alvo, ancora, matriz);
     if (distancia === null || detalhes.length < minimo) continue;

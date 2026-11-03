@@ -5,9 +5,11 @@
  * modelo de linguagem. Escopo pequeno de propósito (negrito, listas, títulos
  * curtos); o que não for reconhecido perde a pontuação decorativa e volta como
  * texto limpo, nunca como asterisco órfão.
+ *
+ * - Só pares COMPLETOS de ** viram negrito; asterisco, sublinhado ou crase que não
+ *   fechou par é lixo de formatação e sai da string.
+ * - Trocar de tipo de lista (numerada/marcadores) no meio começa uma lista nova.
  */
-
-/** Um pedaço de linha: texto comum ou destacado. */
 export type TrechoAgente = {
   texto: string;
   forte: boolean;
@@ -22,10 +24,6 @@ const MARCADOR_LISTA = /^\s{0,4}[-*•–]\s+/;
 const MARCADOR_ORDENADA = /^\s{0,4}(\d{1,2})[.)]\s+/;
 const MARCADOR_TITULO = /^\s{0,3}#{1,6}\s+/;
 
-/**
- * Quebra uma linha em trechos comuns e fortes. Só pares COMPLETOS de ** viram
- * negrito; asterisco sozinho é lixo de formatação e sai da string.
- */
 export function dividirTrechos(linha: string): TrechoAgente[] {
   const trechos: TrechoAgente[] = [];
   const padrao = /\*\*(.+?)\*\*|__(.+?)__/g;
@@ -46,13 +44,11 @@ export function dividirTrechos(linha: string): TrechoAgente[] {
   return trechos
     .map((trecho) => ({
       ...trecho,
-      // Asteriscos e crases remanescentes não fecharam par: viram texto limpo.
       texto: trecho.texto.replace(/[*_`]/g, ""),
     }))
     .filter((trecho) => trecho.texto.length > 0);
 }
 
-/** Converte a resposta do agente em blocos prontos para render. */
 export function formatarRespostaAgente(texto: string): BlocoAgente[] {
   const blocos: BlocoAgente[] = [];
   const linhas = texto.replace(/\r\n/g, "\n").split("\n");
@@ -90,7 +86,6 @@ export function formatarRespostaAgente(texto: string): BlocoAgente[] {
       const conteudo = linha.replace(ehOrdenada ? MARCADOR_ORDENADA : MARCADOR_LISTA, "");
       const trechos = dividirTrechos(conteudo);
       if (trechos.length === 0) continue;
-      // Trocar de tipo de lista no meio começa uma lista nova.
       if (!listaAtual || listaAtual.ordenada !== ehOrdenada) {
         fecharLista();
         listaAtual = { ordenada: ehOrdenada, itens: [] };

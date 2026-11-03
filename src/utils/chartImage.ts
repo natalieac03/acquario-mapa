@@ -1,22 +1,19 @@
-import type { ReportImage } from "./reportModel.ts";
-
 /**
- * Rasterização de gráficos e mapas para o PDF.
- *
- * jsPDF aceita imagem, não SVG, e a aparência dos gráficos vem de CLASSES CSS
- * (`.stats-chart-tick`, `.stats-traj-fill`): serializar o SVG cru rasterizaria
- * fora do documento, sem a folha de estilo, preto sobre branco. Por isso as
- * propriedades computadas são copiadas para atributos de apresentação no CLONE
- * antes de serializar. Depende de DOM e canvas, logo fora dos testes de modelo.
- * O relatório de um pleito não passa por aqui: seus gráficos são vetor
- * desenhado em `pdfDraw.ts`.
+ * Rasterização de gráficos e mapas para o PDF (o relatório de um pleito não passa por
+ * aqui: seus gráficos são vetor em `pdfDraw.ts`). Depende de DOM e canvas.
+ * - jsPDF aceita imagem, não SVG, e a aparência vem de CLASSES CSS: o SVG cru sairia
+ *   sem a folha de estilo, preto sobre branco. As propriedades computadas são copiadas
+ *   para atributos de apresentação no CLONE antes de serializar.
+ * - Lista curta de propriedades de propósito: todo o getComputedStyle daria centenas de
+ *   atributos por nó e travaria gráficos densos. `fill: none` sobrevive ao clone (linha
+ *   sem preenchimento), ao contrário dos demais "none".
+ * - `scale` 2× mantém o texto nítido; fundo branco explícito (PNG transparente vira
+ *   fundo preto em alguns leitores). Imagem que não decodifica dá null: o relatório sai
+ *   sem o gráfico, nunca com um retângulo vazio.
  */
+import type { ReportImage } from "./reportModel/index.ts";
 
-/**
- * Propriedades que definem a aparência de uma marca ou rótulo. Lista curta de
- * propósito: copiar todo o `getComputedStyle` produziria centenas de atributos
- * por nó e travaria o navegador em gráficos densos.
- */
+
 const PROPRIEDADES = [
   "fill",
   "fill-opacity",
@@ -43,8 +40,6 @@ function copiarEstilos(origem: Element, destino: Element) {
     if (valor && valor !== "none" && valor !== "normal") {
       partes.push(`${propriedade}:${valor}`);
     } else if (propriedade === "fill" && valor === "none") {
-      // `fill: none` é significativo (linha sem preenchimento) e precisa
-      // sobreviver ao clone, ao contrário dos demais "none".
       partes.push("fill:none");
     }
   }
@@ -58,13 +53,6 @@ function copiarEstilos(origem: Element, destino: Element) {
   });
 }
 
-/**
- * Converte um `<svg>` da tela em PNG (data URL) pronto para o PDF.
- *
- * `scale` multiplica a resolução: 2× mantém o texto nítido ao imprimir ou
- * ampliar. Devolve `null` se o navegador não decodificar a imagem; o relatório
- * sai sem o gráfico, nunca com um retângulo vazio no lugar.
- */
 export async function svgToReportImage(
   svg: SVGSVGElement,
   input: { title: string; caption?: string; scale?: number },
@@ -101,8 +89,6 @@ export async function svgToReportImage(
     canvas.height = Math.round(altura * escala);
     const contexto = canvas.getContext("2d");
     if (!contexto) return null;
-    // Fundo branco explícito: o PDF é impresso, e um PNG transparente vira
-    // fundo preto em alguns leitores.
     contexto.fillStyle = "#ffffff";
     contexto.fillRect(0, 0, canvas.width, canvas.height);
     contexto.drawImage(imagem, 0, 0, canvas.width, canvas.height);
@@ -119,7 +105,6 @@ export async function svgToReportImage(
   }
 }
 
-/** Envelopa um canvas já desenhado (o PNG do mapa) como imagem do relatório. */
 export function canvasToReportImage(
   canvas: HTMLCanvasElement,
   input: { title: string; caption?: string },

@@ -1,46 +1,29 @@
+/**
+ * Contexto do município selecionado, fixo no topo do painel, acima do conteúdo de
+ * qualquer aba: UMA implementação do conceito em vez de uma por aba, para nenhuma
+ * aba fingir que nada foi selecionado.
+ *
+ * - A leitura muda de aba para aba (em Análise a métrica escolhida, em Eleições os
+ *   votos, em Emendas o valor recebido). Quem calcula é o painel, que tem os modelos
+ *   à mão; aqui só se exibe: o valor chega formatado (a formatação é de cada domínio),
+ *   com posição no ranking estadual quando a aba tiver ranking.
+ * - A faixa e a cor fazem o ponto colorido casar com o mapa; sem cor, usa a rampa
+ *   padrão do eleitorado.
+ * - Ausência declarada, nunca zero: `ausente` é a frase quando a aba não tem número
+ *   para o município ("sem dado nesta aba" e "recebeu R$ 0" são afirmações diferentes).
+ */
 import { MapPin, X } from "lucide-react";
 import type { AnalysisBand } from "../../types/analysis";
 import { ELECTORATE_COLORS } from "../../utils/electorate";
 
-/**
- * Contexto do município selecionado, fixo no topo do painel.
- *
- * O PROBLEMA QUE ELA RESOLVE
- * --------------------------
- * Selecionar Anápolis no mapa e clicar em "Análise" dava a impressão de que
- * o painel tinha voltado para o estado inteiro. Não tinha: metade das abas
- * já recebia o município e mostrava um cartão dele — só que ENTERRADO
- * depois dos totais estaduais, dos filtros e do topo do ranking. A outra
- * metade (Análise, Emendas, Anúncios, Redes) nunca soube da seleção.
- *
- * Resolver aba por aba seria seis implementações do mesmo conceito, com seis
- * chances de divergir. Esta barra é UMA, renderizada pelo painel acima do
- * conteúdo de qualquer aba: toda aba herda o contexto de graça, e as que
- * ainda não sabem ler um município ao menos param de fingir que nada foi
- * selecionado.
- *
- * A leitura muda de aba para aba — em Análise é a métrica escolhida, em
- * Eleições os votos, em Emendas o valor destinado — porque o que interessa
- * saber sobre Anápolis depende do que se está olhando. Quem calcula esse
- * valor é o painel, que tem todos os modelos à mão; aqui só se exibe.
- */
 
 export type ContextoDoMunicipio = {
-  /** Rótulo do que está sendo medido na aba atual ("Eleitorado total"). */
   rotulo: string;
-  /** Valor já formatado — a formatação é de cada domínio, não daqui. */
   valor: string;
-  /** Posição no ranking estadual, quando a aba tiver ranking. */
   posicao?: number | null;
-  /** Faixa da escala, para o ponto colorido casar com o mapa. */
   band?: AnalysisBand | null;
-  /** Cor da faixa; se ausente, usa a rampa padrão do eleitorado. */
   cor?: string | null;
-  /** Frase curta quando a aba não tem número para este município. */
   ausente?: string;
-  /** Ressalva que acompanha o número — o que o valor sozinho não diz
-   *  (ex.: parcela supramunicipal excluída, destinado sem desembolso). */
-  nota?: string;
 };
 
 export function MunicipalityContextBar({
@@ -66,8 +49,6 @@ export function MunicipalityContextBar({
 
       {contexto ? (
         contexto.ausente ? (
-          // Ausência declarada, nunca zero: "sem dado nesta aba" e "recebeu
-          // R$ 0" são afirmações diferentes, e a segunda seria falsa.
           <p className="contexto-municipio__ausente">{contexto.ausente}</p>
         ) : (
           <div className="contexto-municipio__medida">
@@ -87,9 +68,6 @@ export function MunicipalityContextBar({
             </strong>
             {contexto.posicao ? (
               <small>{contexto.posicao}º no estado</small>
-            ) : null}
-            {contexto.nota ? (
-              <small className="contexto-municipio__nota">{contexto.nota}</small>
             ) : null}
           </div>
         )

@@ -1,3 +1,12 @@
+/**
+ * Recorte territorial (até MAX_TERRITORIAL_SELECTION municípios): seleção, agregados,
+ * CSV e o estado compartilhado por URL.
+ * - Somas na ordem da lista, o que fixa o arredondamento.
+ * - Municípios sem dado etário ficam fora do numerador E do denominador; a lacuna vira
+ *   contagem informada, nunca zero.
+ * - Alfabetização 15+ é soma de numerador e denominador dos municípios com dado, nunca
+ *   média das taxas municipais; sem cobertura o resultado é null.
+ */
 import type { MunicipalityAgeStructure } from "../types/ageStructure";
 import type { MunicipalityLiteracy } from "../types/literacy";
 import type { AnalysisState } from "../types/analysis";
@@ -6,7 +15,7 @@ import type {
   SharedWorkspaceState,
   TerritorialSelectionSummary,
 } from "../types/selection";
-import { getAnalysisMetricValue, sanitizeAnalysisState } from "./analysis.ts";
+import { getAnalysisMetricValue, sanitizeAnalysisState } from "./analysis/index.ts";
 import { createCsv, formatCsvDecimal } from "./csv.ts";
 import { percentage } from "./electorate.ts";
 
@@ -62,21 +71,11 @@ export function addTerritorialSelectionIds(
   );
 }
 
-export function aggregateTerritorialSelection(
-  municipalities: MunicipalityProfile[],
-  stateElectorate: number,
-): TerritorialSelectionSummary {
-  const electorate = municipalities.reduce(
-    (total, municipality) => total + municipality.electorate,
-    0,
-  );
-  const populationEstimate = municipalities.reduce(
-    (total, municipality) =>
-      total + (municipality.socioeconomic.populationEstimate ?? 0),
-    0,
-  );
-  // Municípios sem dado etário ficam fora do numerador E do denominador;
-  // a lacuna vira contagem informada, nunca zero.
+function somar<T>(itens: readonly T[], valor: (item: T) => number) {
+  return itens.reduce((total, item) => total + valor(item), 0);
+}
+
+function agregadoEtario(municipalities: MunicipalityProfile[]) {
   const withAge = municipalities.filter(
     (
       municipality,
@@ -84,25 +83,19 @@ export function aggregateTerritorialSelection(
       age: MunicipalityAgeStructure;
     } => municipality.age !== null,
   );
-  const population16Plus = withAge.reduce(
-    (total, municipality) => total + municipality.age.population16Plus,
-    0,
-  );
-  const electorateWithAge = withAge.reduce(
-    (total, municipality) => total + municipality.electorate,
-    0,
-  );
-  const population16to24 = withAge.reduce(
-    (total, municipality) =>
-      total + municipality.age.bands.a16to17 + municipality.age.bands.a18to24,
-    0,
-  );
-  const population60Plus = withAge.reduce(
-    (total, municipality) => total + municipality.age.bands.a60plus,
-    0,
-  );
-  // Alfabetização 15+: soma de numerador e denominador dos municípios com
-  // dado, nunca média das taxas municipais; sem cobertura o resultado é null.
+  return {
+    comDado: withAge.length,
+    population16Plus: somar(withAge, (municipality) => municipality.age.population16Plus),
+    electorateWithAge: somar(withAge, (municipality) => municipality.electorate),
+    population16to24: somar(
+      withAge,
+      (municipality) => municipality.age.bands.a16to17 + municipality.age.bands.a18to24,
+    ),
+    population60Plus: somar(withAge, (municipality) => municipality.age.bands.a60plus),
+  };
+}
+
+function agregadoDeAlfabetizacao(municipalities: MunicipalityProfile[]) {
   const withLiteracy = municipalities.filter(
     (
       municipality,
@@ -110,147 +103,147 @@ export function aggregateTerritorialSelection(
       literacy: MunicipalityLiteracy;
     } => municipality.literacy !== null,
   );
-  const literate15Plus = withLiteracy.reduce(
-    (total, municipality) => total + municipality.literacy.literate15Plus,
-    0,
-  );
-  const population15Plus = withLiteracy.reduce(
-    (total, municipality) => total + municipality.literacy.population15Plus,
-    0,
-  );
-  const biometrics = municipalities.reduce(
-    (total, municipality) => total + municipality.biometrics,
-    0,
-  );
-  const registeredDisability = municipalities.reduce(
-    (total, municipality) => total + municipality.registeredDisability,
-    0,
-  );
-  const female = municipalities.reduce(
-    (total, municipality) => total + municipality.gender.female,
-    0,
-  );
-  const socialName = municipalities.reduce(
-    (total, municipality) => total + municipality.socialName,
-    0,
-  );
-  const largestMunicipality =
+  return {
+    comDado: withLiteracy.length,
+    literate15Plus: somar(withLiteracy, (municipality) => municipality.literacy.literate15Plus),
+    population15Plus: somar(withLiteracy, (municipality) => municipality.literacy.population15Plus),
+  };
+}
+
+function maiorMunicipio(municipalities: MunicipalityProfile[]) {
+  return (
     municipalities
       .slice()
       .sort(
         (a, b) =>
           b.electorate - a.electorate ||
           a.name.localeCompare(b.name, "pt-BR"),
-      )[0] ?? null;
+      )[0] ?? null
+  );
+}
+
+const sobre16Mais = (parte: number, population16Plus: number) =>
+  population16Plus > 0 ? percentage(parte, population16Plus) : null;
+
+export function aggregateTerritorialSelection(
+  municipalities: MunicipalityProfile[],
+  stateElectorate: number,
+): TerritorialSelectionSummary {
+  const electorate = somar(municipalities, (municipality) => municipality.electorate);
+  const populationEstimate = somar(
+    municipalities,
+    (municipality) => municipality.socioeconomic.populationEstimate ?? 0,
+  );
+  const idade = agregadoEtario(municipalities);
+  const alfabetizacao = agregadoDeAlfabetizacao(municipalities);
+  const socialName = somar(municipalities, (municipality) => municipality.socialName);
 
   return {
     municipalityCount: municipalities.length,
     electorate,
     populationEstimate,
-    population16Plus,
-    electoralPenetrationPct:
-      population16Plus > 0
-        ? percentage(electorateWithAge, population16Plus)
-        : null,
-    share16to24Pct:
-      population16Plus > 0
-        ? percentage(population16to24, population16Plus)
-        : null,
-    share60PlusPct:
-      population16Plus > 0
-        ? percentage(population60Plus, population16Plus)
-        : null,
-    missingAgeCount: municipalities.length - withAge.length,
+    population16Plus: idade.population16Plus,
+    electoralPenetrationPct: sobre16Mais(idade.electorateWithAge, idade.population16Plus),
+    share16to24Pct: sobre16Mais(idade.population16to24, idade.population16Plus),
+    share60PlusPct: sobre16Mais(idade.population60Plus, idade.population16Plus),
+    missingAgeCount: municipalities.length - idade.comDado,
     literacyRatePct:
-      population15Plus > 0
-        ? percentage(literate15Plus, population15Plus)
+      alfabetizacao.population15Plus > 0
+        ? percentage(alfabetizacao.literate15Plus, alfabetizacao.population15Plus)
         : null,
-    missingLiteracyCount: municipalities.length - withLiteracy.length,
+    missingLiteracyCount: municipalities.length - alfabetizacao.comDado,
     stateSharePct: percentage(electorate, stateElectorate),
-    biometricsPct: percentage(biometrics, electorate),
-    disabilityPct: percentage(registeredDisability, electorate),
-    femalePct: percentage(female, electorate),
+    biometricsPct: percentage(somar(municipalities, (municipality) => municipality.biometrics), electorate),
+    disabilityPct: percentage(
+      somar(municipalities, (municipality) => municipality.registeredDisability),
+      electorate,
+    ),
+    femalePct: percentage(somar(municipalities, (municipality) => municipality.gender.female), electorate),
     socialNamePerTenThousand:
       electorate > 0 ? (socialName / electorate) * 10_000 : 0,
-    largestMunicipality,
+    largestMunicipality: maiorMunicipio(municipalities),
   };
+}
+
+const CABECALHO_DO_RECORTE = [
+  "ano",
+  "codigo_ibge",
+  "codigo_tse",
+  "municipio",
+  "eleitorado_total",
+  "participacao_estado_percentual",
+  "biometria_percentual",
+  "deficiencia_cadastrada_percentual",
+  "mulheres_percentual",
+  "nome_social_por_10_mil",
+  "zonas_informadas_no_municipio",
+  "ranking_eleitorado_estado",
+  "populacao_estimada_2025",
+  "populacao_censo_2022",
+  "densidade_demografica_2022",
+  "pib_per_capita_2023",
+  "escolarizacao_6_a_14_2022_percentual",
+  "populacao_ocupada_2022_percentual",
+  "salario_formal_medio_2024_salarios_minimos",
+  "saneamento_adequado_2022_percentual",
+  "renda_baixa_2010_percentual",
+  "populacao_16_mais_2022",
+  "penetracao_eleitoral_percentual",
+  "populacao_16_a_24_2022_percentual",
+  "populacao_60_mais_2022_percentual",
+  "alfabetizacao_15_mais_2022_percentual",
+];
+
+function linhaDoRecorte(municipality: MunicipalityProfile, year: number) {
+  return [
+    year,
+    municipality.ibgeCode,
+    municipality.tseCode,
+    municipality.name,
+    municipality.electorate,
+    formatCsvDecimal(municipality.stateSharePct),
+    formatCsvDecimal(municipality.biometricsPct),
+    formatCsvDecimal(
+      percentage(municipality.registeredDisability, municipality.electorate),
+    ),
+    formatCsvDecimal(
+      percentage(municipality.gender.female, municipality.electorate),
+    ),
+    formatCsvDecimal(
+      (municipality.socialName / municipality.electorate) * 10_000,
+    ),
+    municipality.zoneCount,
+    municipality.stateRank,
+    nullableCsvDecimal(municipality.socioeconomic.populationEstimate),
+    nullableCsvDecimal(municipality.socioeconomic.censusPopulation),
+    nullableCsvDecimal(municipality.socioeconomic.populationDensity),
+    nullableCsvDecimal(municipality.socioeconomic.gdpPerCapita),
+    nullableCsvDecimal(municipality.socioeconomic.schoolAttendance),
+    nullableCsvDecimal(municipality.socioeconomic.occupiedPopulation),
+    nullableCsvDecimal(municipality.socioeconomic.formalAverageSalary),
+    nullableCsvDecimal(municipality.socioeconomic.adequateSanitation),
+    nullableCsvDecimal(municipality.socioeconomic.lowIncomePopulation),
+    nullableCsvDecimal(getAnalysisMetricValue(municipality, "population16Plus")),
+    nullableCsvDecimal(
+      getAnalysisMetricValue(municipality, "electoralPenetration"),
+    ),
+    nullableCsvDecimal(getAnalysisMetricValue(municipality, "share16to24")),
+    nullableCsvDecimal(getAnalysisMetricValue(municipality, "share60Plus")),
+    nullableCsvDecimal(
+      getAnalysisMetricValue(municipality, "literacyRate15Plus"),
+    ),
+  ];
 }
 
 export function createTerritorialSelectionCsv(
   municipalities: MunicipalityProfile[],
   year: number,
 ) {
-  const headers = [
-    "ano",
-    "codigo_ibge",
-    "codigo_tse",
-    "municipio",
-    "eleitorado_total",
-    "participacao_rs_percentual",
-    "biometria_percentual",
-    "deficiencia_cadastrada_percentual",
-    "mulheres_percentual",
-    "nome_social_por_10_mil",
-    "zonas_informadas_no_municipio",
-    "ranking_eleitorado_rs",
-    "populacao_estimada_2025",
-    "populacao_censo_2022",
-    "densidade_demografica_2022",
-    "pib_per_capita_2023",
-    "escolarizacao_6_a_14_2022_percentual",
-    "populacao_ocupada_2022_percentual",
-    "salario_formal_medio_2024_salarios_minimos",
-    "saneamento_adequado_2022_percentual",
-    "renda_baixa_2010_percentual",
-    "populacao_16_mais_2022",
-    "penetracao_eleitoral_percentual",
-    "populacao_16_a_24_2022_percentual",
-    "populacao_60_mais_2022_percentual",
-    "alfabetizacao_15_mais_2022_percentual",
-  ];
   const rows = municipalities
     .slice()
     .sort((a, b) => a.name.localeCompare(b.name, "pt-BR"))
-    .map((municipality) => [
-      year,
-      municipality.ibgeCode,
-      municipality.tseCode,
-      municipality.name,
-      municipality.electorate,
-      formatCsvDecimal(municipality.stateSharePct),
-      formatCsvDecimal(municipality.biometricsPct),
-      formatCsvDecimal(
-        percentage(municipality.registeredDisability, municipality.electorate),
-      ),
-      formatCsvDecimal(
-        percentage(municipality.gender.female, municipality.electorate),
-      ),
-      formatCsvDecimal(
-        (municipality.socialName / municipality.electorate) * 10_000,
-      ),
-      municipality.zoneCount,
-      municipality.stateRank,
-      nullableCsvDecimal(municipality.socioeconomic.populationEstimate),
-      nullableCsvDecimal(municipality.socioeconomic.censusPopulation),
-      nullableCsvDecimal(municipality.socioeconomic.populationDensity),
-      nullableCsvDecimal(municipality.socioeconomic.gdpPerCapita),
-      nullableCsvDecimal(municipality.socioeconomic.schoolAttendance),
-      nullableCsvDecimal(municipality.socioeconomic.occupiedPopulation),
-      nullableCsvDecimal(municipality.socioeconomic.formalAverageSalary),
-      nullableCsvDecimal(municipality.socioeconomic.adequateSanitation),
-      nullableCsvDecimal(municipality.socioeconomic.lowIncomePopulation),
-      nullableCsvDecimal(getAnalysisMetricValue(municipality, "population16Plus")),
-      nullableCsvDecimal(
-        getAnalysisMetricValue(municipality, "electoralPenetration"),
-      ),
-      nullableCsvDecimal(getAnalysisMetricValue(municipality, "share16to24")),
-      nullableCsvDecimal(getAnalysisMetricValue(municipality, "share60Plus")),
-      nullableCsvDecimal(
-        getAnalysisMetricValue(municipality, "literacyRate15Plus"),
-      ),
-    ]);
-
-  return createCsv(headers, rows);
+    .map((municipality) => linhaDoRecorte(municipality, year));
+  return createCsv(CABECALHO_DO_RECORTE, rows);
 }
 
 export function getTerritorialSelectionCsvFilename() {

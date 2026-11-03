@@ -1,67 +1,18 @@
 #!/usr/bin/env python3
-"""Gera a alfabetização das pessoas de 15 anos ou mais dos 246 municípios de Goiás.
+"""Alfabetização das pessoas de 15+ dos municípios do estado (Censo 2022, tabela 9542, var. 950).
 
-A fonte é a tabela 9542 do Censo Demográfico 2022 — "Pessoas de 15 anos ou mais
-de idade, total e as alfabetizadas, por sexo, cor ou raça e grupos de idade" —,
-variável 950 (Pessoas de 15 anos ou mais de idade, em pessoas, 0 casas
-decimais), classificação C59 (Alfabetização: 93024 Total, 1023 Alfabetizadas,
-1024 Não alfabetizadas). A 9542 foi preferida à 9543 ("Taxa de alfabetização…")
-por trazer os VALORES ABSOLUTOS: com alfabetizados e população 15+ separados dá
-para agregar recortes territoriais somando numerador e denominador — nunca
-média de médias — e a taxa municipal sai daqui mesmo (alfabetizadas / total,
-em % com 1 casa). O script aceita duas variantes de API:
-
-1. API de agregados v3 (padrão, --api agregados):
-
-       https://servicodados.ibge.gov.br/api/v3/agregados/9542/periodos/2022/
-           variaveis/950?localidades=N6[4314902,...]&classificacao=59[all]
-
-   Documentação: https://servicodados.ibge.gov.br/api/docs/agregados?versao=3
-
-2. API SIDRA (--api sidra):
-
-       https://apisidra.ibge.gov.br/values/t/9542/n6/4314902,.../v/950/p/2022/
-           c59/all?formato=json
-
-   Documentação: https://apisidra.ibge.gov.br/home/ajuda
-   Estrutura da tabela: https://apisidra.ibge.gov.br/desctabapi.aspx?c=9542
-
-Nas duas variantes as classificações não listadas (C2 Sexo, C86 Cor ou raça e
-C287 Idade) devem voltar na categoria "Total"; por segurança o parser também
-filtra pelo nome da categoria e descarta qualquer recorte que não seja "Total"
-nessas dimensões. Como a variável 950 já é restrita a 15 anos ou mais, o
-"Total" da idade É a população de 15+ — e o script confere o nome da variável
-na resposta e FALHA se ele não disser "15 anos ou mais" (proteção contra
-apontar para outra tabela ou outro recorte etário por engano).
-
-Fechamentos exigidos (falha ruidosa em qualquer inconsistência):
-
-* por localidade: Alfabetizadas + Não alfabetizadas == Total;
-* estadual: a soma municipal de alfabetizadas e de população 15+ bate EXATA
-  com a consulta do estado (N3 52);
-* cobertura: os 246 municípios de src/data/electorate.json, nem um a menos
-  nem uma localidade estranha a mais.
-
-Como o scripts/process_ibge_age.py, este script guarda a resposta bruta da
-API: com --cache-dir cada lote vira um arquivo JSON em disco, com SHA-256
-registrado num manifest.json e repetido no metadado da saída. Com --from-cache
-ele processa do cache sem rede (verificando os hashes) — é assim que o teste
-roda:
-
-    python3 scripts/tests/literacy_fixture.py
-    python3 scripts/process_ibge_literacy.py \
-        --electorate-file scripts/tests/fixtures/literacy/electorate-fixture.json \
-        --cache-dir scripts/tests/fixtures/literacy/cache \
-        --from-cache \
-        --expected-municipalities 2 \
-        --output scripts/tests/fixtures/literacy/out/literacy.json
-    python3 scripts/tests/literacy_fixture.py \
-        --check scripts/tests/fixtures/literacy/out/literacy.json
-
-A saída (src/data/literacy.json) tem, por município, literate15Plus,
-population15Plus e literacyRate (0-100, 1 casa decimal). Enquanto o arquivo
-não é gerado o app usa o placeholder com status "pendente" e municipalities
-vazio — dado ausente vira null no frontend, nunca zero.
+- A 9542 (e não a 9543, de taxas) traz VALORES ABSOLUTOS: recortes territoriais agregam somando
+  numerador e denominador, nunca média de médias; a taxa sai aqui (alfabetizadas / total, % 1 casa).
+- APIs: agregados v3 (padrão) ou SIDRA (--api sidra). C2, C86 e C287 vêm em "Total" e o parser
+  descarta pelo nome qualquer outro recorte; C59 é reconhecida pelo nome normalizado da categoria.
+- A variável 950 já é 15+: o nome dela na resposta tem de dizer "15 anos ou mais", senão FALHA.
+- Fechamentos (falha ruidosa): Alfabetizadas + Não alfabetizadas == Total por localidade; soma
+  municipal EXATA contra o estado (N3, código de scripts/estado.py); os municípios cobertos são os
+  de src/data/electorate.json, nem um a menos nem localidade estranha a mais.
+- Guarda o bruto como o process_ibge_age.py (--cache-dir com SHA-256 no manifest.json; --from-cache
+  sem rede, como roda o literacy_fixture.py). "-" é zero verdadeiro; "..", "..." e "X", ausência.
+- Sem o arquivo gerado o app usa o placeholder "pendente": ausente vira null, nunca zero.
+  Módulos irmãos (estado, arquivos) vêm do diretório do script, qualquer que seja o cwd.
 """
 
 from __future__ import annotations
@@ -70,11 +21,11 @@ import argparse
 import gzip
 import hashlib
 import json
-import os
 import re
-import tempfile
+import sys
 import time
 import unicodedata
+from dataclasses import dataclass
 from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any
@@ -82,17 +33,18 @@ from urllib.error import HTTPError, URLError
 from urllib.request import Request, urlopen
 
 SCHEMA_VERSION = 1
-from estado import UF as STATE  # noqa: E402
-# Código IBGE (N3) da unidade federativa consultada. 52 é Goiás — 43 seria o
-# Rio Grande do Sul, esquecido aqui na primeira geração do fork (mesmo bug do
-# process_ibge_age.py): a soma municipal batia com Goiás, mas o total estadual
-# de conferência vinha de outro estado, e o fechamento estourava sem explicar.
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+from arquivos import escrever_atomico  # noqa: E402
 from estado import CODIGO_IBGE as STATE_IBGE_CODE  # noqa: E402
+from estado import DE_NOME as STATE_NAME_DE  # noqa: E402
+from estado import UF as STATE  # noqa: E402
+
 AGGREGATE = "9542"
 VARIABLE = "950"
 LITERACY_CLASSIFICATION = "59"
 REFERENCE_YEAR = 2022
 from estado import MUNICIPIOS as EXPECTED_MUNICIPALITIES  # noqa: E402
+
 API_VARIANTS = ("agregados", "sidra")
 AGREGADOS_ROOT = "https://servicodados.ibge.gov.br/api/v3/agregados"
 SIDRA_ROOT = "https://apisidra.ibge.gov.br/values"
@@ -112,11 +64,9 @@ RETRY_BACKOFF_SECONDS = 2.0
 BATCH_PAUSE_SECONDS = 0.3
 VARIABLE_AGE_MARKER = "15 anos ou mais"
 
-# Convenção SIDRA/agregados: "-" é zero verdadeiro; os demais marcam ausência.
 ZERO_MARKER = "-"
 MISSING_MARKERS = {"..", "...", "X"}
 
-# Categorias da C59 (Alfabetização) reconhecidas pelo nome normalizado.
 CATEGORY_FIELDS = {
     "total": "total",
     "alfabetizadas": "literate",
@@ -133,7 +83,7 @@ def parse_args() -> argparse.Namespace:
     project_root = Path(__file__).resolve().parents[1]
     parser = argparse.ArgumentParser(
         description=(
-            "Gera a alfabetização 15+ municipal de Goiás (Censo 2022, tabela 9542)."
+            f"Gera a alfabetização 15+ municipal {STATE_NAME_DE} (Censo 2022, tabela 9542)."
         ),
     )
     parser.add_argument(
@@ -175,7 +125,7 @@ def parse_args() -> argparse.Namespace:
         default=EXPECTED_MUNICIPALITIES,
         help=(
             "Cobertura municipal esperada. Só mude para rodar sobre o fixture "
-            "sintético de testes; a produção usa 246."
+            f"sintético de testes; a produção usa {EXPECTED_MUNICIPALITIES}."
         ),
     )
     parser.add_argument(
@@ -238,7 +188,7 @@ def http_get(url: str, timeout: int) -> bytes:
         url,
         headers={
             "Accept": "application/json",
-            "User-Agent": "PIMENTA-Mapa/1.0 (alfabetizacao 15+; dados publicos agregados)",
+            "User-Agent": "ACCORSI-Mapa/1.0 (alfabetizacao 15+; dados publicos agregados)",
         },
     )
     last_error: Exception | None = None
@@ -270,11 +220,7 @@ def decode_json(raw: bytes, label: str) -> Any:
 
 
 def write_bytes_atomic(raw: bytes, output: Path) -> None:
-    output.parent.mkdir(parents=True, exist_ok=True)
-    with tempfile.NamedTemporaryFile("wb", dir=output.parent, delete=False) as temporary:
-        temporary.write(raw)
-        temporary_path = Path(temporary.name)
-    os.replace(temporary_path, output)
+    escrever_atomico(raw, output)
 
 
 def write_json_atomic(payload: dict[str, Any], output: Path) -> None:
@@ -289,7 +235,6 @@ def fetch_all(
     timeout: int,
     cache_dir: Path | None,
 ) -> tuple[dict[str, Any], list[tuple[dict[str, Any], Any]]]:
-    """Consulta o estado (N3) e os municípios (N6) em lotes; devolve manifesto e payloads."""
     if not 1 <= batch_size <= 100:
         raise SystemExit("--batch-size deve estar entre 1 e 100.")
     plan: list[tuple[str, str, list[str]]] = [("state", "N3", [STATE_IBGE_CODE])]
@@ -367,7 +312,6 @@ def new_entry() -> dict[str, Any]:
 
 
 def check_variable_age(name: str, label: str) -> None:
-    """A variável 950 é 'Pessoas de 15 anos ou mais de idade'; outro recorte é erro."""
     if VARIABLE_AGE_MARKER not in normalize(name):
         raise RuntimeError(
             f"{label}: a variável {VARIABLE} veio nomeada {name!r}, sem o recorte "
@@ -413,6 +357,28 @@ def record_value(
     entry[field] = value
 
 
+def _categoria_do_resultado(resultado: dict[str, Any], label: str) -> tuple[str, bool]:
+    category_name: str | None = None
+    others_total = True
+    for classification in resultado.get("classificacoes", []):
+        names = list(classification.get("categoria", {}).values())
+        if len(names) != 1:
+            raise RuntimeError(
+                f"{label}: classificação com {len(names)} categorias num mesmo "
+                "resultado; esperada exatamente uma."
+            )
+        if str(classification.get("id")) == LITERACY_CLASSIFICATION:
+            category_name = str(names[0])
+        elif normalize(str(names[0])) != "total":
+            others_total = False
+    if category_name is None:
+        raise RuntimeError(
+            f"{label}: resultado sem a classificação de alfabetização "
+            f"(C{LITERACY_CLASSIFICATION})."
+        )
+    return category_name, others_total
+
+
 def parse_agregados(payload: Any, label: str, entries: dict[str, dict[str, Any]]) -> None:
     if not isinstance(payload, list) or not payload:
         raise RuntimeError(
@@ -424,24 +390,7 @@ def parse_agregados(payload: Any, label: str, entries: dict[str, dict[str, Any]]
             continue
         check_variable_age(str(variable.get("variavel", "")), label)
         for resultado in variable.get("resultados", []):
-            category_name: str | None = None
-            others_total = True
-            for classification in resultado.get("classificacoes", []):
-                names = list(classification.get("categoria", {}).values())
-                if len(names) != 1:
-                    raise RuntimeError(
-                        f"{label}: classificação com {len(names)} categorias num mesmo "
-                        "resultado; esperada exatamente uma."
-                    )
-                if str(classification.get("id")) == LITERACY_CLASSIFICATION:
-                    category_name = str(names[0])
-                elif normalize(str(names[0])) != "total":
-                    others_total = False
-            if category_name is None:
-                raise RuntimeError(
-                    f"{label}: resultado sem a classificação de alfabetização "
-                    f"(C{LITERACY_CLASSIFICATION})."
-                )
+            category_name, others_total = _categoria_do_resultado(resultado, label)
             if not others_total:
                 continue
             for serie in resultado.get("series", []):
@@ -455,13 +404,17 @@ def parse_agregados(payload: Any, label: str, entries: dict[str, dict[str, Any]]
                     record_value(entries, code, category_name, value, label)
 
 
-def parse_sidra(payload: Any, label: str, entries: dict[str, dict[str, Any]]) -> None:
-    if not isinstance(payload, list) or len(payload) < 2 or not isinstance(payload[0], dict):
-        raise RuntimeError(
-            f"{label}: resposta do SIDRA não tem cabeçalho e linhas; recebido: "
-            f"{json.dumps(payload, ensure_ascii=False)[:300]!r}"
-        )
-    header = payload[0]
+@dataclass
+class ChavesDoSidra:
+    locality: str
+    category_name: str
+    variable: str | None
+    variable_name: str | None
+    period: str | None
+    other_names: list[str]
+
+
+def _chaves_do_sidra(header: dict[str, Any], label: str) -> ChavesDoSidra:
     locality_key = category_name_key = variable_key = period_key = None
     variable_name_key: str | None = None
     other_name_keys: list[str] = []
@@ -485,17 +438,34 @@ def parse_sidra(payload: Any, label: str, entries: dict[str, dict[str, Any]]) ->
             f"{label}: cabeçalho do SIDRA sem dimensão de localidade ou de alfabetização; "
             f"cabeçalho: {json.dumps(header, ensure_ascii=False)[:500]}"
         )
+    return ChavesDoSidra(
+        locality_key, category_name_key, variable_key, variable_name_key, period_key,
+        other_name_keys,
+    )
+
+
+def _linha_do_sidra_entra(row: dict[str, Any], chaves: ChavesDoSidra, label: str) -> bool:
+    if chaves.variable and str(row.get(chaves.variable)) != VARIABLE:
+        return False
+    if chaves.variable_name and row.get(chaves.variable_name) is not None:
+        check_variable_age(str(row.get(chaves.variable_name)), label)
+    if chaves.period and str(row.get(chaves.period)) != str(REFERENCE_YEAR):
+        return False
+    return all(normalize(str(row.get(key, ""))) == "total" for key in chaves.other_names)
+
+
+def parse_sidra(payload: Any, label: str, entries: dict[str, dict[str, Any]]) -> None:
+    if not isinstance(payload, list) or len(payload) < 2 or not isinstance(payload[0], dict):
+        raise RuntimeError(
+            f"{label}: resposta do SIDRA não tem cabeçalho e linhas; recebido: "
+            f"{json.dumps(payload, ensure_ascii=False)[:300]!r}"
+        )
+    chaves = _chaves_do_sidra(payload[0], label)
     for row in payload[1:]:
-        if variable_key and str(row.get(variable_key)) != VARIABLE:
+        if not _linha_do_sidra_entra(row, chaves, label):
             continue
-        if variable_name_key and row.get(variable_name_key) is not None:
-            check_variable_age(str(row.get(variable_name_key)), label)
-        if period_key and str(row.get(period_key)) != str(REFERENCE_YEAR):
-            continue
-        if any(normalize(str(row.get(key, ""))) != "total" for key in other_name_keys):
-            continue
-        code = str(row.get(locality_key, "")).strip()
-        category_name = str(row.get(category_name_key, ""))
+        code = str(row.get(chaves.locality, "")).strip()
+        category_name = str(row.get(chaves.category_name, ""))
         value = parse_value(row.get("V"), label, f"{category_name!r} em {code}")
         if code and value is not None:
             record_value(entries, code, category_name, value, label)
@@ -514,7 +484,6 @@ def parse_batches(
 
 
 def derive_locality(entry: dict[str, Any], label: str) -> dict[str, Any]:
-    """Deriva alfabetizados, população 15+ e taxa de uma localidade, com fechamento."""
     missing = [FIELD_LABELS[field] for field in FIELD_LABELS if entry[field] is None]
     if missing:
         raise RuntimeError(
@@ -546,7 +515,6 @@ def derive_locality(entry: dict[str, Any], label: str) -> dict[str, Any]:
 def check_state_closure(
     state_record: dict[str, Any], records: dict[str, dict[str, Any]]
 ) -> list[tuple[str, int, int]]:
-    """Compara a soma municipal com o estado (exata); devolve (campo, soma, estado)."""
     checks: list[tuple[str, int, int]] = []
     for field in ("literate15Plus", "population15Plus"):
         municipal_sum = sum(record[field] for record in records.values())

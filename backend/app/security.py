@@ -1,7 +1,17 @@
+"""Senhas, tokens, cookies de sessão/CSRF, hash de segredos e throttle de login.
+
+hash_registration_reference: HMAC da referência externa de um cadastro (deduplicação sem
+guardar o valor) com REGISTRATION_HMAC_KEY. Sem ela, cai no SESSION_SECRET, a chave com que
+as bases antigas foram gravadas: HMAC não se recalcula a partir do hash, então trocar de
+chave quebraria a deduplicação delas. O aviso no log lembra que instalação nova deve definir
+a chave própria.
+"""
+
 from __future__ import annotations
 
 import hashlib
 import hmac
+import logging
 import secrets
 import threading
 from collections import defaultdict, deque
@@ -11,6 +21,8 @@ from fastapi import Response
 from pwdlib import PasswordHash
 
 from .config import get_settings
+
+logger = logging.getLogger(__name__)
 
 SESSION_COOKIE = "acqr_session"
 CSRF_COOKIE = "acqr_csrf"
@@ -22,6 +34,25 @@ DUMMY_PASSWORD_HASH = password_hash.hash("painel-dummy-password-never-used-2026!
 def hash_secret(value: str) -> str:
     secret = get_settings().session_secret.encode("utf-8")
     return hmac.new(secret, value.encode("utf-8"), hashlib.sha256).hexdigest()
+
+
+_avisou_chave_de_cadastro = False
+
+
+def hash_registration_reference(value: str) -> str:
+    global _avisou_chave_de_cadastro
+    settings = get_settings()
+    chave = settings.registration_hmac_key
+    if chave is None:
+        if not _avisou_chave_de_cadastro:
+            logger.warning(
+                "REGISTRATION_HMAC_KEY não definida: usando SESSION_SECRET para o "
+                "HMAC da referência externa dos cadastros. Defina a chave própria "
+                "em instalação nova; em base existente, mantenha assim."
+            )
+            _avisou_chave_de_cadastro = True
+        chave = settings.session_secret
+    return hmac.new(chave.encode("utf-8"), value.encode("utf-8"), hashlib.sha256).hexdigest()
 
 
 def create_token() -> str:

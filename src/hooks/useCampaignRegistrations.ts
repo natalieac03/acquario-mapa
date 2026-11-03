@@ -1,37 +1,32 @@
+/**
+ * Cadastros de apoiadores para o mapa, em dois modos.
+ *
+ * - "synthetic-demo": base sintética local mais os acréscimos do usuário, salvos
+ *   no navegador só neste modo e agregados no navegador.
+ * - "api": SÓ o resumo agregado do servidor (/registrations/summary, filtros base
+ *   do painel na URL), relido a cada troca de filtro, com k-anonimato aplicado lá.
+ *   Nenhum registro individual vem para o navegador; a listagem individual é
+ *   restrita no backend e o painel não a usa. Inclusão e importação vão ao
+ *   servidor e o mapa relê o agregado (o registro criado não fica aqui).
+ * - Na demonstração pública o modo nunca é "api" (lá a rota responde 403).
+ */
+import { registrationDemoDataset } from "../data";
 import { useCallback, useEffect, useMemo, useState } from "react";
-import demoJson from "../data/campaign-registrations-demo.json";
 import { apiRequest } from "../auth/api";
+import { parseLocalRegistrations } from "../data/parsers";
+import { usePersistentState } from "./usePersistentState";
+import { modoCadastros } from "../config/publicDemo";
 import type {
   CampaignRegistration,
-  CampaignRegistrationDataset,
   RegistrationApiList,
+  RegistrationApiSummary,
   RegistrationCreateInput,
   RegistrationDataMode,
-} from "../types/registrations";
-import { toLocalRegistration } from "../utils/registrations";
+  RegistrationState } from "../types/registrations";
+import { registrationSummaryQuery, toLocalRegistration } from "../utils/registrations/index.ts";
 
-const demoDataset = demoJson as unknown as CampaignRegistrationDataset;
-const STORAGE_KEY = "acqr:campaign-registrations:demo:v1";
-const configuredMode: RegistrationDataMode =
-  import.meta.env.VITE_REGISTRATIONS_MODE === "api" ? "api" : "synthetic-demo";
-
-function readLocalRecords() {
-  if (typeof window === "undefined") return [];
-  try {
-    const parsed = JSON.parse(window.localStorage.getItem(STORAGE_KEY) ?? "[]");
-    return Array.isArray(parsed) ? (parsed as CampaignRegistration[]) : [];
-  } catch {
-    return [];
-  }
-}
-
-function writeLocalRecords(records: CampaignRegistration[]) {
-  try {
-    window.localStorage.setItem(STORAGE_KEY, JSON.stringify(records));
-  } catch {
-    // O modo demonstrativo continua com os dados da sessão atual.
-  }
-}
+const demoDataset = registrationDemoDataset;
+const configuredMode: RegistrationDataMode = modoCadastros(import.meta.env);
 
 function fromApi(item: RegistrationApiList["items"][number]): CampaignRegistration {
   return {
@@ -78,30 +73,21 @@ function newLocalId() {
     : `local-${Date.now()}-${Math.random().toString(16).slice(2)}`;
 }
 
-export function useCampaignRegistrations() {
-  const [localRecords, setLocalRecords] = useState<CampaignRegistration[]>(readLocalRecords);
-  const [apiRecords, setApiRecords] = useState<CampaignRegistration[]>([]);
+export type FiltrosDoResumo = Pick<RegistrationState, "window" | "sources" | "statuses">;
+
+function useResumoDoServidor(query: string) {
+  const [summary, setSummary] = useState<RegistrationApiSummary | null>(null);
   const [loading, setLoading] = useState(configuredMode === "api");
   const [error, setError] = useState<string | null>(null);
 
-  const loadApiRecords = useCallback(async () => {
+  const loadSummary = useCallback(async () => {
     if (configuredMode !== "api") return;
     setLoading(true);
     setError(null);
     try {
-      const loaded: CampaignRegistration[] = [];
-      let offset = 0;
-      let total = 0;
-      do {
-        const response = await apiRequest<RegistrationApiList>(
-          `/registrations?offset=${offset}&limit=1000&include_revoked=true`,
-        );
-        loaded.push(...response.items.map(fromApi));
-        total = response.total;
-        offset += response.items.length;
-        if (response.items.length === 0) break;
-      } while (offset < total);
-      setApiRecords(loaded);
+      setSummary(
+        await apiRequest<RegistrationApiSummary>(`/registrations/summary?${query}`),
+      );
     } catch (loadError) {
       setError(
         loadError instanceof Error
@@ -111,24 +97,21 @@ export function useCampaignRegistrations() {
     } finally {
       setLoading(false);
     }
-  }, []);
+  }, [query]);
 
   useEffect(() => {
-    void loadApiRecords();
-  }, [loadApiRecords]);
+    void loadSummary();
+  }, [loadSummary]);
+  return { summary, loading, error, setError, loadSummary };
+}
 
-  useEffect(() => {
-    if (configuredMode === "synthetic-demo") writeLocalRecords(localRecords);
-  }, [localRecords]);
+type GravarLocais = (atualizar: (current: CampaignRegistration[]) => CampaignRegistration[]) => void;
 
-  const records = useMemo(
-    () =>
-      configuredMode === "api"
-        ? apiRecords
-        : [...demoDataset.records, ...localRecords],
-    [apiRecords, localRecords],
-  );
-
+function useEscritaDeCadastros(
+  loadSummary: () => Promise<void>,
+  setLocalRecords: GravarLocais,
+  setError: (erro: string | null) => void,
+) {
   const addRegistration = useCallback(async (input: RegistrationCreateInput) => {
     setError(null);
     if (configuredMode === "api") {
@@ -136,13 +119,13 @@ export function useCampaignRegistrations() {
         "/registrations",
         { method: "POST", body: JSON.stringify(toApi(input)) },
       );
-      setApiRecords((current) => [fromApi(created), ...current]);
+      void loadSummary();
       return fromApi(created);
     }
     const created = toLocalRegistration(input, newLocalId());
     setLocalRecords((current) => [created, ...current]);
     return created;
-  }, []);
+  }, [loadSummary, setLocalRecords, setError]);
 
   const importRegistrations = useCallback(
     async (inputs: RegistrationCreateInput[]) => {
@@ -155,10 +138,7 @@ export function useCampaignRegistrations() {
           method: "POST",
           body: JSON.stringify({ items: inputs.map(toApi) }),
         });
-        setApiRecords((current) => [
-          ...response.items.map(fromApi),
-          ...current,
-        ]);
+        void loadSummary();
         return response.imported_count;
       }
       const created = inputs.map((input) =>
@@ -167,26 +147,47 @@ export function useCampaignRegistrations() {
       setLocalRecords((current) => [...created, ...current]);
       return created.length;
     },
-    [],
+    [loadSummary, setLocalRecords, setError],
   );
+  return { addRegistration, importRegistrations };
+}
 
-  const clearLocalAdditions = useCallback(() => setLocalRecords([]), []);
+export function useCampaignRegistrations(filtros: FiltrosDoResumo) {
+  const [localRecords, setLocalRecords] = usePersistentState(
+    "campaign-registrations:demo:v1",
+    parseLocalRegistrations,
+    { gravar: configuredMode === "synthetic-demo" },
+  );
+  const { summary, loading, error, setError, loadSummary } = useResumoDoServidor(
+    registrationSummaryQuery(filtros),
+  );
+  const records = useMemo(
+    () => (configuredMode === "api" ? [] : [...demoDataset.records, ...localRecords]),
+    [localRecords],
+  );
+  const { addRegistration, importRegistrations } = useEscritaDeCadastros(
+    loadSummary,
+    setLocalRecords,
+    setError,
+  );
+  const clearLocalAdditions = useCallback(() => setLocalRecords([]), [setLocalRecords]);
 
   return {
     mode: configuredMode,
     records,
+    summary,
     loading,
     error,
     referenceDate:
       configuredMode === "synthetic-demo"
         ? demoDataset.metadata.referenceDate
-        : new Date().toISOString().slice(0, 10),
-    privacyThreshold: demoDataset.metadata.privacyThreshold,
+        : (summary?.reference_date ?? new Date().toISOString().slice(0, 10)),
+    privacyThreshold: summary?.privacy_threshold ?? demoDataset.metadata.privacyThreshold,
     syntheticRecordCount: demoDataset.records.length,
     localRecordCount: localRecords.length,
     addRegistration,
     importRegistrations,
     clearLocalAdditions,
-    reload: loadApiRecords,
+    reload: loadSummary,
   };
 }

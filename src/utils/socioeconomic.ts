@@ -1,3 +1,10 @@
+/**
+ * Junta eleitorado (TSE), indicadores IBGE, estrutura etária e alfabetização num perfil
+ * por município, e formata a data de coleta das fontes.
+ * - TSE e IBGE precisam ter o mesmo recorte (UF, contagem, código e nome): divergência
+ *   é erro, não junção parcial.
+ * - Idade e alfabetização com cobertura parcial (ou snapshot vazio) viram null, nunca zero.
+ */
 import type { AgeStructureDataset } from "../types/ageStructure";
 import type { LiteracyDataset } from "../types/literacy";
 import type {
@@ -5,11 +12,7 @@ import type {
   MunicipalityProfile,
   TerritorialDataset,
 } from "../types/electorate";
-import type {
-  SocioeconomicDataset,
-  SocioeconomicIndicatorDefinition,
-  SocioeconomicIndicatorId,
-} from "../types/socioeconomic";
+import type { SocioeconomicDataset } from "../types/socioeconomic";
 
 export function buildTerritorialDataset(
   electorate: ElectorateDataset,
@@ -39,7 +42,6 @@ export function buildTerritorialDataset(
     municipalities[id] = {
       ...electoral,
       socioeconomic: ibge.values,
-      // Cobertura parcial (ou placeholder vazio) vira null, nunca zero.
       age: ageStructure.municipalities[id] ?? null,
       literacy: literacy.municipalities[id] ?? null,
     };
@@ -50,13 +52,6 @@ export function buildTerritorialDataset(
     socioeconomicMetadata: socioeconomic.metadata,
     municipalities,
   };
-}
-
-export function getSocioeconomicDefinition(
-  metadata: { indicators: SocioeconomicIndicatorDefinition[] },
-  indicatorId: SocioeconomicIndicatorId,
-) {
-  return metadata.indicators.find((indicator) => indicator.code === indicatorId);
 }
 
 export function formatSourceRetrievalDate(value: string) {

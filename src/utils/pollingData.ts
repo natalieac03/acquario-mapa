@@ -1,3 +1,16 @@
+/**
+ * Carregamento sob demanda da camada de locais: locais (por UF) e votos (por pleito).
+ *
+ * - Os JSON de src/data/polling saem como arquivo estático com hash (/assets, cache
+ *   imutável) e são lidos por fetch: nunca entram no bundle, e JSON.parse custa
+ *   menos que avaliar o mesmo dado como módulo JS.
+ * - Sem ETL rodado nenhum arquivo casa e o carregador devolve null; erro de rede
+ *   ou de validação também vira null, guardado em cache como qualquer resultado.
+ * - Uma requisição por chave: pedidos simultâneos compartilham a mesma promessa.
+ * - hasNeighborhoodMesh é o gancho da malha de bairros, hoje sempre falso: um
+ *   src/data/neighborhoods-{ibge}.geojson passaria a ser achado pelo glob e a
+ *   camada poderia pintar o polígono em vez da bolha agregada.
+ */
 import type {
   PollingPlacesDataset,
   PollingVotesDataset,
@@ -5,36 +18,40 @@ import type {
 import {
   parsePollingPlacesDataset,
   parsePollingVotesDataset,
-} from "./pollingPlaces.ts";
+} from "./pollingPlaces/index.ts";
 import { STATE_UF } from "./state.ts";
 
-/**
- * CARREGAMENTO SOB DEMANDA dos arquivos da camada submunicipal.
- *
- * Os arquivos de locais e de votos somam vários MB e não podem entrar no
- * bundle principal: `import.meta.glob` sem `eager` gera um chunk por JSON,
- * buscado só quando a camada é ativada (locais) ou o pleito é escolhido
- * (votos), com cache de módulo.
- *
- * Sem ETL rodado, o glob não casa com nenhum arquivo (ou casa com o
- * placeholder vazio) e os carregadores devolvem `null`.
- */
 type JsonLoader = () => Promise<unknown>;
 
-const placesModules = import.meta.glob("../data/polling/places-*.json", {
-  import: "default",
-}) as Record<string, JsonLoader>;
+function carregadoresPorFetch(urls: Record<string, string>): Record<string, JsonLoader> {
+  return Object.fromEntries(
+    Object.entries(urls).map(([caminho, url]) => [
+      caminho,
+      async () => {
+        const resposta = await fetch(url);
+        if (!resposta.ok) throw new Error(`${caminho}: HTTP ${resposta.status}`);
+        return resposta.json();
+      },
+    ]),
+  );
+}
 
-const votesModules = import.meta.glob("../data/polling/votes-*.json", {
-  import: "default",
-}) as Record<string, JsonLoader>;
+const placesModules = carregadoresPorFetch(
+  import.meta.glob("../data/polling/places-*.json", {
+    query: "?url",
+    import: "default",
+    eager: true,
+  }) as Record<string, string>,
+);
 
-/**
- * GANCHO DE MALHA DE BAIRROS (hoje sempre falso). Não existe polígono de
- * bairro no projeto. Se um `src/data/neighborhoods-{ibge}.geojson` for
- * adicionado, este glob passa a encontrá-lo e a camada pode pintar o polígono
- * em vez da bolha agregada.
- */
+const votesModules = carregadoresPorFetch(
+  import.meta.glob("../data/polling/votes-*.json", {
+    query: "?url",
+    import: "default",
+    eager: true,
+  }) as Record<string, string>,
+);
+
 const neighborhoodMeshModules = import.meta.glob(
   "../data/neighborhoods-*.geojson",
   { query: "?raw", import: "default" },
@@ -48,14 +65,6 @@ const placesCache = new Map<string, PollingPlacesDataset | null>();
 const votesCache = new Map<string, PollingVotesDataset | null>();
 const placesRequests = new Map<string, Promise<PollingPlacesDataset | null>>();
 const votesRequests = new Map<string, Promise<PollingVotesDataset | null>>();
-
-export function getCachedPollingPlaces(state = STATE_UF) {
-  return placesCache.get(state) ?? null;
-}
-
-export function getCachedPollingVotes(contestId: string) {
-  return votesCache.get(contestId) ?? null;
-}
 
 export async function loadPollingPlaces(
   state = STATE_UF,

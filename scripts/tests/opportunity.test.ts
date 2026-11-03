@@ -1,9 +1,24 @@
+/**
+ * Métricas da aba de oportunidades: suavização, prior, concentração, lift e ranking.
+ *
+ * - Fixtures sintéticos inline com números conferíveis de cabeça: nada depende de
+ *   src/data, nenhum teste fica SKIP antes do gerar_dados.sh.
+ * - Taxa suavizada: em território grande o prior é ruído; no minúsculo puxa para a
+ *   média (3 de 7 = 42,9% bruto vira (3+5)/(7+50) = 14,0%).
+ * - Prior estimado (método dos momentos) só quando a distribuição sustenta; amostra
+ *   pequena ou variância quase nula (ponto flutuante não dá zero exato) usa o
+ *   configurado; estimado forte demais é limitado pelo teto e marcado.
+ * - Ausência nunca vira zero: sem válidos, denominador ou eleitorado é null e contado,
+ *   e o ranking exclui quem não tem valor. Votos por mil é sobre o eleitorado apto.
+ * - Lift com municípios grandes para o prior não dominar; contra pares fortes o mesmo
+ *   território parece menos excepcional. Desempate do ranking: votos, depois nome.
+ */
 import assert from "node:assert/strict";
 import test from "node:test";
 import type {
   CandidateContest,
   CandidateMunicipio,
-} from "../../src/types/candidate.ts";
+} from "../../src/types/candidate/index.ts";
 import {
   buildContestMetrics,
   estimateBetaPrior,
@@ -13,12 +28,6 @@ import {
   summarizeConcentration,
   SUAVIZACAO_PADRAO,
 } from "../../src/utils/opportunity.ts";
-
-/**
- * Fixtures SINTÉTICOS, inline: nenhum teste aqui depende de `src/data`, então
- * nenhum fica SKIP antes de rodar o `gerar_dados.sh`. Os números foram
- * escolhidos para serem conferíveis de cabeça — é esse o ponto da Rodada 1.
- */
 
 function municipio(
   nome: string,
@@ -71,11 +80,8 @@ function pleito(
   } as CandidateContest;
 }
 
-// --------------------------------------------------------------- suavização --
-
 test("taxa suavizada converge para a bruta quando o território é grande", () => {
   const prior = { alpha: 5, beta: 45, strength: 50, mean: 0.1, origin: "configurado" as const, capped: false };
-  // 100.000 válidos: o prior de 50 votos é ruído.
   const grande = smoothRate(20_000, 100_000, prior);
   assert.ok(grande !== null);
   assert.ok(Math.abs(grande - 0.2) < 0.001);
@@ -83,7 +89,6 @@ test("taxa suavizada converge para a bruta quando o território é grande", () =
 
 test("taxa suavizada puxa o território minúsculo para a média", () => {
   const prior = { alpha: 5, beta: 45, strength: 50, mean: 0.1, origin: "configurado" as const, capped: false };
-  // 3 de 7 válidos = 42,9% bruto. Suavizado: (3+5)/(7+50) = 14,0%.
   const bruta = 3 / 7;
   const suave = smoothRate(3, 7, prior);
   assert.ok(suave !== null);
@@ -97,20 +102,14 @@ test("sem válidos não existe taxa suavizada — e não vira zero", () => {
 });
 
 test("prior estimado da distribuição quando ela sustenta; configurado quando não", () => {
-  // Taxas dispersas -> variância real -> estimativa sustentável.
   const dispersas = Array.from({ length: 40 }, (_, i) => 0.05 + (i % 8) * 0.02);
   const estimado = estimateBetaPrior(dispersas);
   assert.equal(estimado.origin, "estimado");
 
-  // Amostra pequena demais não sustenta estimativa de variância.
   assert.equal(estimateBetaPrior([0.1, 0.3, 0.2]).origin, "configurado");
 });
 
 test("variância praticamente nula não vira prior astronômico", () => {
-  // REGRESSÃO: 40 taxas idênticas dão variância ~7e-33 em ponto flutuante,
-  // não zero. Com a guarda antiga (`variancia <= 0`), a fórmula devolvia
-  // força ~2e+31 — um prior que puxaria TODO território para a média exata,
-  // apagando o sinal que a aba existe para achar.
   const identicas = Array.from({ length: 40 }, () => 0.2);
   const prior = estimateBetaPrior(identicas);
   assert.equal(prior.origin, "configurado");
@@ -119,7 +118,6 @@ test("variância praticamente nula não vira prior astronômico", () => {
 });
 
 test("prior estimado forte demais é limitado pelo teto, e isso fica registrado", () => {
-  // Taxas muito concentradas -> método dos momentos pede força enorme.
   const concentradas = Array.from({ length: 40 }, (_, i) => 0.1 + (i % 5) * 0.002);
   const prior = estimateBetaPrior(concentradas);
   assert.equal(prior.origin, "estimado");
@@ -142,22 +140,16 @@ test("prior sempre tem média entre 0 e 1, mesmo com entrada degenerada", () => 
   }
 });
 
-// ------------------------------------------------------------- concentração --
-
 test("concentração: top-N, HHI e territórios para metade", () => {
-  // 4 territórios: 500, 300, 150, 50 -> total 1000.
   const resumo = summarizeConcentration([500, 300, 150, 50], 1000);
   assert.ok(Math.abs(resumo.top5 - 1) < 1e-9, "só há 4, então top5 é tudo");
-  // HHI = (0,5² + 0,3² + 0,15² + 0,05²) * 10000 = 3650
   assert.ok(Math.abs(resumo.hhi - 3650) < 1e-6);
-  // 500 já é 50% -> um território basta.
   assert.equal(resumo.territoriosParaMetade, 1);
 });
 
 test("concentração pulverizada tem HHI baixo", () => {
   const iguais = Array.from({ length: 100 }, () => 10);
   const resumo = summarizeConcentration(iguais, 1000);
-  // 100 territórios iguais -> HHI = 10000/100 = 100
   assert.ok(Math.abs(resumo.hhi - 100) < 1e-6);
   assert.equal(resumo.territoriosParaMetade, 50);
 });
@@ -167,8 +159,6 @@ test("concentração sem total apurado não divide por zero", () => {
   assert.equal(resumo.hhi, 0);
   assert.equal(resumo.top5, 0);
 });
-
-// ------------------------------------------------------ métricas do pleito --
 
 test("soma dos municípios é reportada separada do total do estado", () => {
   const contest = pleito(
@@ -182,7 +172,6 @@ test("soma dos municípios é reportada separada do total do estado", () => {
   assert.equal(m.votosSomados, 1000);
   assert.equal(m.votosNoEstado, 1000);
   assert.equal(m.validosSomados, 5000);
-  // taxa de referência = 1000 / 5000 = 20%
   assert.ok(m.taxaReferencia !== null && Math.abs(m.taxaReferencia - 0.2) < 1e-9);
 });
 
@@ -214,7 +203,6 @@ test("votos por mil usa o ELEITORADO apto, não os válidos", () => {
   const contest = pleito({ "5208707": municipio("Capital", 500, 2000) }, 500);
   const m = buildContestMetrics(contest, { "5208707": 100_000 });
   const capital = m.territorios[0];
-  // 500 / 100000 * 1000 = 5 por mil — e NÃO 500/2000*1000 = 250.
   assert.ok(capital.votosPorMil !== null);
   assert.ok(Math.abs(capital.votosPorMil - 5) < 1e-9);
 });
@@ -242,7 +230,6 @@ test("participação no bloco vem do percentual do partido, em fração", () => 
 
 test("lift acima de 1 em território forte, abaixo em fraco", () => {
   const municipios: Record<string, CandidateMunicipio> = {};
-  // 30 municípios em 10%, um em 30% — todos grandes, para o prior não dominar.
   for (let i = 0; i < 30; i += 1) {
     municipios[`52000${String(i).padStart(2, "0")}`] = municipio(
       `Media ${i}`,
@@ -278,11 +265,8 @@ test("lift contra o conjunto responde pergunta diferente do lift estadual", () =
   const aConjunto = contraConjunto.get("5208707");
   const aEstado = contraEstado.get("5208707");
   assert.ok(aConjunto !== null && aEstado !== null);
-  // Contra os pares fortes o mesmo território parece menos excepcional.
   assert.ok((aConjunto ?? 0) < (aEstado ?? 0));
 });
-
-// ------------------------------------------------------------------ ranking --
 
 test("ranking exclui território sem valor em vez de mandá-lo para o fim com zero", () => {
   const contest = pleito(
@@ -324,8 +308,6 @@ test("desempate é estável e determinístico: votos, depois nome", () => {
   const primeira = rankTerritories(m, "taxaSuavizada").map((r) => r.ibgeCode);
   const segunda = rankTerritories(m, "taxaSuavizada").map((r) => r.ibgeCode);
   assert.deepEqual(primeira, segunda, "duas execuções, mesma ordem");
-  // Mesma taxa (10%): quem tem mais votos vem antes; empatados em votos, o
-  // desempate é o NOME — "Alfa" (5200002) antes de "Zeta" (5200001).
   assert.deepEqual(primeira, ["5200003", "5200002", "5200001"]);
 });
 

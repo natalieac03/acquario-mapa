@@ -1,3 +1,7 @@
+/**
+ * Formatação pt-BR (inteiro, decimal com uma casa, moeda, p.p.) e a paleta do eleitorado.
+ * percentage() devolve 0 quando o total não é positivo.
+ */
 const integerFormatter = new Intl.NumberFormat("pt-BR");
 
 const decimalFormatter = new Intl.NumberFormat("pt-BR", {
@@ -46,7 +50,3 @@ export function percentage(part: number, total: number) {
   return (part / total) * 100;
 }
 
-export function getElectorateColor(value: number, thresholds: number[]) {
-  const bucket = thresholds.findIndex((threshold) => value <= threshold);
-  return ELECTORATE_COLORS[bucket === -1 ? ELECTORATE_COLORS.length - 1 : bucket];
-}

@@ -1,21 +1,21 @@
 /**
- * HARNESS VISUAL descartável — monta componentes reais com dados SINTÉTICOS
- * para screenshot. Nunca entra no bundle de produção (ver vite.config.ts ao
- * lado). Escolha a vista pela query string:
- *
- *   /?view=stats     janela Estatísticas (fixtures no lugar dos snapshots)
- *   /?view=chat      painel do agente aberto (status do agente é mockado)
- *   /?view=login     tela de login (contexto de auth mockado)
- *   /?view=pimenta   aba lateral "Pimenta" (trajetória + bairros de Goiânia)
- *   /?view=camada    camada "candidato" do mapa (legenda + malha simulada)
- *   /?view=locais    painel "Locais de votação" na medida de votos da candidatura
+ * HARNESS VISUAL descartável: componentes reais, dados SINTÉTICOS, para screenshot;
+ * nunca entra no bundle (vite.config.ts ao lado). ?view=stats (Estatísticas com
+ * fixtures), chat (agente aberto; o fetch de /agent/status é interceptado, pois sem
+ * backend o painel não monta, e o FAB é clicado ao montar), login (auth mockado),
+ * municipio (cartão da candidata em Goiânia, com dois universos de disputa, e num
+ * município comum), accorsi (aba inteira na largura real, com bairros de Goiânia),
+ * camada (legenda real e "malha" de quadrados na cor do polígono, sem Google Maps)
+ * e locais (votos nominais por local, terceira medida, locais e votos inline). A
+ * aba e a camada leem o MESMO estado (pleito + métrica). ?pleito=<id> abre num
+ * pleito sem clique (2020-11-1: caso municipal, Anápolis fora e um local não
+ * casado; sem ele, locais abre no primeiro pleito dela com locais). O chat usa
+ * cópias alias-safe dos placeholders reais (coerentes entre si; o motor aceita
+ * "pendente"); o eleitorado sintético é o denominador "por 1.000 eleitores".
  */
 import { StrictMode } from "react";
 import { createRoot } from "react-dom/client";
 import { AuthContext } from "@src/auth/context";
-// Cópias dos placeholders REAIS com nome alias-safe: o alias do harness troca
-// os snapshots pelo sintético só para a janela Estatísticas; a vista do chat
-// precisa dos placeholders originais coerentes entre si (mesmo recorte).
 import ageStructureJson from "./fixtures/age-structure-go-pendente.json";
 import electorateJson from "./fixtures/electorate-go-pendente.json";
 import literacyJson from "./fixtures/literacy-go-pendente.json";
@@ -39,7 +39,7 @@ import {
   getDefaultCandidateLayerState,
 } from "@src/utils/candidateLayer";
 import { MISSING_DATA_COLOR } from "@src/utils/electorate";
-import { buildPollingModel } from "@src/utils/pollingPlaces";
+import { buildPollingModel } from "@src/utils/pollingPlaces/index.ts";
 import { buildPartySpectrumIndex } from "@src/utils/spectrum";
 import type {
   CandidateDataset,
@@ -52,17 +52,13 @@ import type {
   PartySpectrumRegistry,
   SpectrumSourceContest,
 } from "@src/types/spectrum";
-import candidatoFixture from "./fixtures/candidata-principal.json";
-// Eleitorado SINTÉTICO do harness: é o denominador da métrica "por 1.000
-// eleitores" da camada dela (o snapshot real do checkout é placeholder).
+import candidatoFixture from "./fixtures/adriana-accorsi.json";
 import electorateGoJson from "./fixtures/electorate.json";
 import { useState } from "react";
 import "@src/index.css";
 
 const vista = new URLSearchParams(window.location.search).get("view") ?? "stats";
 
-// O painel do agente só se monta quando /api/v1/agent/status diz que existe
-// chave no servidor; no harness não há backend, então o fetch é interceptado.
 if (vista === "chat") {
   const fetchOriginal = window.fetch.bind(window);
   window.fetch = (entrada, init) => {
@@ -81,8 +77,6 @@ if (vista === "chat") {
 
 function VistaChat() {
   const dados = {
-    // Snapshots reais do checkout (placeholders "pendente" são suportados
-    // pelo motor); o harness só precisa do painel aberto para screenshot.
     eleitorado: electorateJson,
     socioeconomico: socioeconomicJson,
     estruturaEtaria: ageStructureJson,
@@ -100,7 +94,6 @@ function VistaChat() {
   );
 }
 
-/** Clica no FAB assim que ele monta, para o screenshot pegar o painel aberto. */
 function AbrirChat() {
   setTimeout(() => {
     const fab = document.querySelector<HTMLButtonElement>(".agent-fab");
@@ -127,8 +120,6 @@ function VistaLogin() {
   );
 }
 
-/* Cartão da candidatura no município clicado, nos dois casos que importam:
-   Goiânia (dois universos de disputa) e um município comum (um só). */
 function VistaMunicipio() {
   return (
     <div className="app">
@@ -145,12 +136,6 @@ function VistaMunicipio() {
   );
 }
 
-/* -------------------------------------------------------------------------
- * Aba "Pimenta" e a camada do mapa que ela pinta.
- *
- * As duas telas leem o MESMO estado (pleito + métrica) — é o ponto do
- * recorte —, então o harness monta esse estado uma vez e passa para as duas.
- * ------------------------------------------------------------------------- */
 const candidatoHarness = candidatoFixture as unknown as CandidateDataset;
 const eleitoradoHarness = buildElectorateIndex(
   electorateGoJson as unknown as ElectorateSource,
@@ -164,8 +149,6 @@ const municipiosHarness: CandidateLayerMunicipio[] = Object.entries(
 function useCamadaHarness() {
   const [estado, setEstado] = useState<CandidateLayerState>(() => {
     const padrao = getDefaultCandidateLayerState(candidatoHarness, eleitoradoHarness);
-    // ?pleito=<id> abre direto num pleito — é assim que o screenshot pega o
-    // caso do pleito municipal sem depender de clique.
     const pedido = new URLSearchParams(window.location.search).get("pleito");
     return pedido && candidatoHarness.contests.some((item) => item.id === pedido)
       ? { ...padrao, contestId: pedido }
@@ -180,9 +163,7 @@ function useCamadaHarness() {
   return { estado, setEstado, modelo };
 }
 
-/* Aba "Pimenta" inteira, na largura real da barra lateral: é onde mora a
-   seção de bairros de Goiânia, que segue o cargo do pleito selecionado. */
-function VistaPimenta() {
+function VistaAccorsi() {
   const { estado, setEstado, modelo } = useCamadaHarness();
   return (
     <div className="app">
@@ -202,10 +183,6 @@ function VistaPimenta() {
   );
 }
 
-/* Camada "candidato": legenda real + uma "malha" simulada (um quadrado por
-   município, na cor que o polígono receberia). Não há Google Maps no harness,
-   e o que precisa ser conferido aqui é justamente a cor, o texto do tooltip e
-   o caso do pleito municipal — quase todo cinza, com a explicação junto. */
 function VistaCamada() {
   const { estado, setEstado, modelo } = useCamadaHarness();
   if (!modelo) return <p>Trajetória pendente: a camada não é oferecida.</p>;
@@ -256,15 +233,6 @@ function VistaCamada() {
   );
 }
 
-/* -------------------------------------------------------------------------
- * Vista "locais": o painel da camada submunicipal na TERCEIRA medida — os
- * votos nominais da candidatura por local de votação.
- *
- * Os locais e os votos por sigla são sintéticos e inline (o checkout tem
- * placeholder "pendente" em src/data/polling), e a trajetória vem da fixture
- * do harness. Serve só para conferir o texto renderizado, a rampa vermelha e
- * a coerência da tela; nada disso entra no bundle de produção.
- * ------------------------------------------------------------------------- */
 const registroHarness = partySpectrumJson as unknown as PartySpectrumRegistry;
 const indiceHarness = buildPartySpectrumIndex(registroHarness);
 
@@ -358,8 +326,6 @@ function VistaLocais() {
     viewMode: "places",
     municipalityId: null,
     partyCode: null,
-    // ?pleito=2020-11-1 mostra o caso MUNICIPAL (Anápolis fora da disputa e um
-    // local não casado); sem o parâmetro, o primeiro pleito dela com locais.
     candidateContestId:
       new URLSearchParams(window.location.search).get("pleito") ??
       (candidatoFixture as unknown as CandidateDataset).contests.find(
@@ -450,7 +416,7 @@ function VistaLocais() {
 function Raiz() {
   if (vista === "login") return <VistaLogin />;
   if (vista === "locais") return <VistaLocais />;
-  if (vista === "pimenta") return <VistaPimenta />;
+  if (vista === "accorsi") return <VistaAccorsi />;
   if (vista === "camada") return <VistaCamada />;
   if (vista === "chat") return <VistaChat />;
   if (vista === "municipio") return <VistaMunicipio />;

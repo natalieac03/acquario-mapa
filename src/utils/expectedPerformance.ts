@@ -1,41 +1,27 @@
 /**
- * Modelo de desempenho esperado — Elastic Net com validação cruzada.
- *
- * Objetivo: estimar qual seria a taxa de votos de um território dadas as suas
- * características, e chamar de LACUNA a diferença entre o estimado e o
- * observado. A palavra importa: lacuna é "resultado abaixo do observado em
- * territórios estatisticamente semelhantes", nunca "votos garantidos".
- *
- * Escolhas e seus motivos:
- *
- * - Elastic Net, não árvore: o pedido é um modelo INTERPRETÁVEL. Coeficientes
- *   lineares sobre variáveis padronizadas dizem quanto cada característica
- *   pesa e em que direção; uma floresta diria "confia em mim".
- *
- * - Alvo em logit da taxa: taxa vive em (0,1) e um modelo linear em cima dela
- *   prevê valores fora do intervalo. O logit resolve isso e, de quebra, torna
- *   os efeitos multiplicativos, que é como razão de votos se comporta.
- *
- * - Padronização e imputação calculadas DENTRO de cada dobra de treino. Usar
- *   a média do conjunto inteiro vazaria informação do teste para o treino e
- *   inflaria o R² — que é exatamente o número usado para decidir se o modelo
- *   sobe. Um vazamento aqui não deixa o modelo pior: deixa o gate cego.
+ * Desempenho esperado: Elastic Net (coordinate descent, peso = votos válidos) com
+ * validação cruzada. LACUNA é "resultado abaixo do observado em territórios
+ * estatisticamente semelhantes", nunca "votos garantidos"; truncada em zero (acima do
+ * estimado é outro fenômeno, força pessoal, com tipo próprio).
+ * - Elastic Net (alpha 0 = Ridge, 1 = Lasso), não árvore: INTERPRETÁVEL (explainModel).
+ * - Alvo em logit da taxa (0,1): o linear não sai do intervalo e os efeitos ficam
+ *   multiplicativos. A previsão volta por sigmoide presa ao intervalo ABERTO (1 seria
+ *   "todos os válidos", 0 dividiria por zero).
+ * - Imputação (média, ausente = null) e padronização com ESTATÍSTICAS DO TREINO de cada
+ *   dobra, aplicadas ao teste: vazamento inflaria o R² e deixaria o gate cego.
+ * - Dobras determinísticas (fatias por índice após ordenar por id): mesmo dado, mesmo R².
+ *   O R² que decide é o fora da amostra, nunca o do modelo final treinado em tudo, e R²
+ *   negativo é legítimo (prevê pior que a média): nunca truncado, é o sinal do gate.
  */
-
 export type ModelObservation = {
   id: string;
-  /** Features na ordem de `featureIds`; null = ausente. */
   features: (number | null)[];
-  /** Taxa observada em (0,1). */
   taxa: number;
-  /** Peso da observação (votos válidos): território maior informa mais. */
   peso: number;
 };
 
 export type ElasticNetConfig = {
-  /** Força da regularização. */
   lambda: number;
-  /** 0 = Ridge puro, 1 = Lasso puro. */
   alpha: number;
   maxIteracoes: number;
   tolerancia: number;
@@ -57,9 +43,7 @@ export type ModelFit = {
 };
 
 export type CrossValidationResult = {
-  /** R² fora da amostra, agregado sobre as dobras. */
   r2ForaDaAmostra: number;
-  /** R² dentro da amostra, para comparação — sobreajuste fica visível. */
   r2DentroDaAmostra: number;
   dobras: number;
   observacoes: number;
@@ -77,7 +61,6 @@ function sigmoide(x: number): number {
   return 1 / (1 + Math.exp(-x));
 }
 
-/** Média de uma coluna ignorando ausentes; null se a coluna for toda ausente. */
 function mediaDaColuna(linhas: (number | null)[][], coluna: number): number | null {
   const valores = linhas
     .map((linha) => linha[coluna])
@@ -86,12 +69,6 @@ function mediaDaColuna(linhas: (number | null)[][], coluna: number): number | nu
   return valores.reduce((soma, v) => soma + v, 0) / valores.length;
 }
 
-/**
- * Imputa ausentes e padroniza usando ESTATÍSTICAS DE TREINO.
- *
- * Devolve as estatísticas para que o conjunto de teste seja transformado com
- * elas — e não com as próprias, que é como o vazamento acontece.
- */
 function prepararTreino(observacoes: ModelObservation[]): {
   matriz: number[][];
   medias: number[];
@@ -143,14 +120,12 @@ function aplicarTransformacao(
   );
 }
 
-/** Soft-thresholding do coordinate descent. */
 function softThreshold(valor: number, limiar: number): number {
   if (valor > limiar) return valor - limiar;
   if (valor < -limiar) return valor + limiar;
   return 0;
 }
 
-/** Ajusta Elastic Net por coordinate descent, com pesos por observação. */
 export function fitElasticNet(
   matriz: number[][],
   alvo: number[],
@@ -174,7 +149,6 @@ export function fitElasticNet(
       let denominador = 0;
       for (let i = 0; i < n; i += 1) {
         const xij = matriz[i][j];
-        // Resíduo parcial: tira a contribuição atual desta coluna.
         const parcial = residuos[i] + coeficientes[j] * xij;
         numerador += pesos[i] * xij * parcial;
         denominador += pesos[i] * xij * xij;
@@ -198,7 +172,6 @@ export function fitElasticNet(
       }
     }
 
-    // Reajusta o intercepto com os resíduos correntes.
     const ajuste = residuos.reduce((soma, r, i) => soma + r * pesos[i], 0) / somaPesos;
     intercepto += ajuste;
     for (let i = 0; i < n; i += 1) residuos[i] -= ajuste;
@@ -218,19 +191,44 @@ function calcularR2(observado: number[], previsto: number[], pesos: number[]): n
     sqr += pesos[i] * (observado[i] - previsto[i]) ** 2;
     sqt += pesos[i] * (observado[i] - media) ** 2;
   }
-  // R² negativo é resultado LEGÍTIMO: significa que o modelo prevê pior que a
-  // média. Não deve ser truncado em zero — é justamente o sinal que o gate
-  // precisa ver.
   return sqt > 0 ? 1 - sqr / sqt : 0;
 }
 
-/**
- * Validação cruzada em k dobras.
- *
- * As dobras são determinísticas (fatiamento por índice após ordenação por id),
- * não embaralhadas ao acaso: o mesmo dado precisa dar o mesmo R², senão o gate
- * aprovaria ou reprovaria conforme a sorte da execução.
- */
+type ForaDaAmostra = { observadosFora: number[]; previstosFora: number[]; pesosFora: number[] };
+
+function avaliarDobra(
+  validas: ModelObservation[],
+  { dobra, dobras, config }: { dobra: number; dobras: number; config: ElasticNetConfig },
+  saida: ForaDaAmostra,
+) {
+  const treino: ModelObservation[] = [];
+  const teste: ModelObservation[] = [];
+  validas.forEach((o, indice) => {
+    if (indice % dobras === dobra) teste.push(o);
+    else treino.push(o);
+  });
+  if (treino.length === 0 || teste.length === 0) return;
+
+  const { matriz, medias, desvios } = prepararTreino(treino);
+  const alvoTreino = treino.map((o) => logit(o.taxa));
+  const pesosTreino = treino.map((o) => o.peso);
+  const { intercepto, coeficientes } = fitElasticNet(
+    matriz,
+    alvoTreino,
+    pesosTreino,
+    config,
+  );
+
+  const matrizTeste = aplicarTransformacao(teste, medias, desvios);
+  matrizTeste.forEach((linha, i) => {
+    const previsto =
+      intercepto + linha.reduce((soma, x, j) => soma + x * coeficientes[j], 0);
+    saida.observadosFora.push(logit(teste[i].taxa));
+    saida.previstosFora.push(previsto);
+    saida.pesosFora.push(teste[i].peso);
+  });
+}
+
 export function crossValidate(
   observacoes: ModelObservation[],
   featureIds: string[],
@@ -253,38 +251,11 @@ export function crossValidate(
   const pesosFora: number[] = [];
 
   for (let dobra = 0; dobra < dobras; dobra += 1) {
-    const treino: ModelObservation[] = [];
-    const teste: ModelObservation[] = [];
-    validas.forEach((o, indice) => {
-      if (indice % dobras === dobra) teste.push(o);
-      else treino.push(o);
-    });
-    if (treino.length === 0 || teste.length === 0) continue;
-
-    const { matriz, medias, desvios } = prepararTreino(treino);
-    const alvoTreino = treino.map((o) => logit(o.taxa));
-    const pesosTreino = treino.map((o) => o.peso);
-    const { intercepto, coeficientes } = fitElasticNet(
-      matriz,
-      alvoTreino,
-      pesosTreino,
-      config,
-    );
-
-    const matrizTeste = aplicarTransformacao(teste, medias, desvios);
-    matrizTeste.forEach((linha, i) => {
-      const previsto =
-        intercepto + linha.reduce((soma, x, j) => soma + x * coeficientes[j], 0);
-      observadosFora.push(logit(teste[i].taxa));
-      previstosFora.push(previsto);
-      pesosFora.push(teste[i].peso);
-    });
+    avaliarDobra(validas, { dobra, dobras, config }, { observadosFora, previstosFora, pesosFora });
   }
 
   if (observadosFora.length === 0) return null;
 
-  // Modelo final: treinado em TUDO, para ser o que a interface usa. O R² que
-  // decide, porém, é o das dobras — nunca o deste ajuste.
   const { matriz, medias, desvios } = prepararTreino(validas);
   const { intercepto, coeficientes } = fitElasticNet(
     matriz,
@@ -305,7 +276,6 @@ export function crossValidate(
   };
 }
 
-/** Taxa estimada para um território, de volta à escala (0,1). */
 export function predictRate(modelo: ModelFit, features: (number | null)[]): number {
   const linha = features.map((valor, coluna) => {
     const bruto =
@@ -315,23 +285,13 @@ export function predictRate(modelo: ModelFit, features: (number | null)[]): numb
   const logitPrevisto =
     modelo.intercepto +
     linha.reduce((soma, x, j) => soma + x * modelo.coeficientes[j], 0);
-  // Extrapolação distante satura a sigmoide em 0 ou 1 exatos por ponto
-  // flutuante. Taxa 1 significaria "todos os votos válidos", e 0 dividiria
-  // por zero nas contas seguintes: o intervalo precisa ser ABERTO.
   return Math.min(1 - EPSILON, Math.max(EPSILON, sigmoide(logitPrevisto)));
 }
 
-/**
- * Lacuna: quanto o observado fica abaixo do estimado.
- *
- * Truncada em zero: desempenho ACIMA do estimado não é "lacuna negativa", é
- * outro fenômeno (força pessoal), e já tem tipo próprio na Rodada 2.
- */
 export function performanceGap(estimado: number, observado: number): number {
   return Math.max(0, estimado - observado);
 }
 
-/** Coeficientes ordenados por magnitude — a explicação do modelo. */
 export function explainModel(
   modelo: ModelFit,
 ): { featureId: string; coeficiente: number; direcao: "positiva" | "negativa" }[] {

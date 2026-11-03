@@ -1,3 +1,16 @@
+/**
+ * Cadastros de apoiadores: registro, base (sintética local ou resumo agregado da
+ * API), estado do painel, modelo da camada e formatos da API (snake_case).
+ * - metadata.state é string: a conferência de que a base é do estado configurado
+ *   é de runtime, contra `ESTADO.uf`, feita por quem carrega o arquivo.
+ * - GET /registrations/summary é o único formato em que cadastros do banco chegam
+ *   ao navegador: nunca traz registro individual, município com 1 a 4 cadastros
+ *   vem com contagens null (k-anonimato) e cluster abaixo do limiar nem aparece.
+ * - suppressed: município com cadastros mas abaixo do limiar (modo "api"); fica
+ *   sem faixa, como zero, e a interface diz "menos de N" em vez de "nenhum".
+ * - No cluster, neighborhoodKey é a chave normalizada (sem acento, minúscula,
+ *   espaços colapsados) e neighborhood a grafia mais frequente do grupo.
+ */
 import type { AnalysisBand, AnalysisSortDirection } from "./analysis";
 import type { MunicipalityProfile } from "./electorate";
 
@@ -32,13 +45,7 @@ export type CampaignRegistration = {
 
 export type CampaignRegistrationDataset = {
   metadata: {
-    mode: "synthetic-demo";
-    /**
-   * UF do snapshot. Era o literal "GO" no tipo, o que fazia o compilador
-   * IMPOR o estado errado em qualquer outra instalação. A conferência de que
-   * o snapshot pertence ao estado configurado é de runtime, contra
-   * `ESTADO.uf`, feita por quem carrega o arquivo.
-   */
+    mode: RegistrationDataMode;
   state: string;
     referenceDate: string;
     privacyThreshold: number;
@@ -71,15 +78,14 @@ export type RegistrationMunicipalityItem = {
   value: number;
   band: AnalysisBand | null;
   rank: number;
+  suppressed?: boolean;
 };
 
 export type RegistrationCluster = {
   id: string;
   municipalityId: string;
   municipalityName: string;
-  /** Normalized key (no diacritics, lower case, collapsed spaces). */
   neighborhoodKey: string;
-  /** Display name: the most frequent spelling within the group. */
   neighborhood: string;
   cepPrefix: string;
   latitude: number;
@@ -100,6 +106,7 @@ export type RegistrationModel = {
   pendingRecordCount: number;
   coveredMunicipalityCount: number;
   suppressedClusterCount: number;
+  suppressedMunicipalityCount: number;
   availableMunicipalities: Array<{
     municipalityId: string;
     municipalityName: string;
@@ -152,4 +159,35 @@ export type RegistrationApiList = {
   total: number;
   offset: number;
   limit: number;
+};
+
+export type RegistrationApiSummary = {
+  privacy_threshold: number;
+  reference_date: string;
+  window: RegistrationWindow;
+  recent_days: number;
+  total_active: number;
+  municipality_count: number;
+  suppressed_municipality_count: number;
+  suppressed_cluster_count: number;
+  by_status: Partial<Record<RegistrationFollowUpStatus, number | null>>;
+  by_source: Partial<Record<RegistrationSource, number | null>>;
+  municipalities: Array<{
+    municipality_ibge_code: string;
+    municipality_name: string;
+    count: number | null;
+    recent_count: number | null;
+    pending_count: number | null;
+  }>;
+  clusters: Array<{
+    municipality_ibge_code: string;
+    municipality_name: string;
+    neighborhood: string;
+    cep_prefix: string;
+    latitude: number;
+    longitude: number;
+    count: number;
+    recent_count: number;
+    pending_count: number;
+  }>;
 };

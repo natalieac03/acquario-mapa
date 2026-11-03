@@ -1,13 +1,13 @@
 {
   "metadata": {
     "schemaVersion": 1,
-    "state": "RS",
+    "state": "GO",
     "municipalityCount": 1
   },
   "municipalities": {
-    "4314902": {
-      "ibgeCode": "4314902",
-      "tseCode": "88013",
+    "5208707": {
+      "ibgeCode": "5208707",
+      "tseCode": "93734",
       "name": "TESTELANDIA",
       "electorate": 600
     }

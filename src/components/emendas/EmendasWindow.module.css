@@ -1,0 +1,140 @@
+/*
+ * Estilos da janela de emendas parlamentares (menu ☰), em módulo CSS.
+ *
+ * O aviso de cobertura não é nota de rodapé: fica no fluxo, antes dos números por
+ * partido, porque é condição para lê-los. As duas categorias sem legenda ficam
+ * em cinza: contam no total, mas não competem visualmente com partidos.
+ */
+.emendas-totais {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+  gap: var(--espaco-3);
+  padding: 16px 20px 8px;
+}
+.emendas-totais article {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: 12px 14px;
+  border: 1px solid var(--linha, var(--borda));
+  border-radius: var(--raio-md);
+  background: var(--superficie, var(--superficie));
+}
+.emendas-totais span { font-size: 0.75rem; color: #6b615c; }
+.emendas-totais strong { font-size: 1.25rem; font-variant-numeric: tabular-nums; }
+.emendas-totais small { font-size: 0.7rem; color: var(--texto-apagado); }
+
+.emendas-cobertura {
+  margin: 4px 20px 12px;
+  padding: 10px 12px;
+  border-left: 3px solid #c8a86b;
+  background: #fdf8ef;
+  border-radius: 0 8px 8px 0;
+  font-size: 0.78rem;
+  line-height: 1.45;
+  color: #5c5148;
+}
+
+.emendas-recorte { display: flex; gap: 6px; padding: 0 20px 8px; }
+.emendas-recorte button {
+  padding: 5px 12px;
+  border: 1px solid var(--linha, var(--borda));
+  border-radius: var(--raio-pilula);
+  background: transparent;
+  font-size: 0.78rem;
+  cursor: pointer;
+}
+.emendas-recorte button:global(.is-active) {
+  background: var(--acento, var(--estado-sucesso));
+  border-color: var(--acento, var(--estado-sucesso));
+  color: var(--superficie);
+}
+
+.emendas-secao { padding: 12px 20px; }
+.emendas-secao h3 {
+  margin: 0 0 10px;
+  font-size: 0.8rem;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  color: #6b615c;
+}
+
+.emendas-barras, .emendas-ranking { list-style: none; margin: 0; padding: 0; }
+.emendas-barras li, .emendas-ranking li {
+  display: grid;
+  align-items: center;
+  gap: 10px;
+  padding: 5px 0;
+  font-size: 0.82rem;
+}
+.emendas-barras li { grid-template-columns: minmax(120px, 1.1fr) 3fr minmax(120px, auto); }
+.emendas-ranking li { grid-template-columns: 22px minmax(110px, 1.2fr) 3fr minmax(130px, auto); }
+
+.emendas-barras__trilho, .emendas-ranking__trilho {
+  height: 8px;
+  border-radius: var(--raio-pilula);
+  background: #efeae7;
+  overflow: hidden;
+  position: relative;
+}
+.emendas-barras__trilho::before, .emendas-ranking__trilho::before {
+  content: "";
+  position: absolute;
+  inset: 0 auto 0 0;
+  width: var(--fatia, 0%);
+  border-radius: var(--raio-pilula);
+  background: var(--acento, var(--estado-sucesso));
+}
+.emendas-barras li.is-sem-legenda .emendas-barras__trilho::before { background: #a9a09a; }
+.emendas-barras li.is-sem-legenda .emendas-barras__rotulo { color: #6b615c; font-style: italic; }
+
+.emendas-barras__valor, .emendas-ranking__valor {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  font-variant-numeric: tabular-nums;
+}
+.emendas-barras__valor small, .emendas-ranking__valor small { font-size: 0.68rem; color: var(--texto-apagado); }
+.emendas-ranking__posicao { font-size: 0.7rem; color: #a9a09a; text-align: right; }
+
+.emendas-tabela { width: 100%; border-collapse: collapse; font-size: 0.8rem; }
+.emendas-tabela th {
+  text-align: left;
+  font-size: 0.7rem;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  color: var(--texto-apagado);
+  padding: 6px 8px;
+  border-bottom: 1px solid var(--linha, var(--borda));
+}
+.emendas-tabela td { padding: 6px 8px; border-bottom: 1px solid #f2eeec; }
+.emendas-tabela td:nth-child(3), .emendas-tabela td:nth-child(4) {
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+.emendas-tabela td.is-sem-legenda { color: var(--texto-apagado); font-style: italic; }
+.emendas-tabela small { color: #a9a09a; font-style: normal; }
+
+.emendas-rodape {
+  padding: 12px 20px 18px;
+  font-size: 0.72rem;
+  line-height: 1.5;
+  color: var(--texto-apagado);
+  border-top: 1px solid var(--linha, var(--borda));
+}
+
+.emendas-janela { display: flex; gap: 6px; padding: 12px 20px 0; }
+.emendas-janela button {
+  padding: 4px 11px;
+  border: 1px solid var(--linha, var(--borda));
+  border-radius: var(--raio-pilula);
+  background: transparent;
+  font-size: 0.75rem;
+  cursor: pointer;
+}
+.emendas-janela button:global(.is-active) {
+  background: #2f2a27;
+  border-color: #2f2a27;
+  color: var(--superficie);
+}

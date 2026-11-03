@@ -1,8 +1,10 @@
+"""Sondas /health/live e /health/ready."""
+
 from __future__ import annotations
 
-from app import candidata
-
 from fastapi.testclient import TestClient
+
+from app import candidata
 
 
 def test_health_checks_and_security_headers(client: TestClient):

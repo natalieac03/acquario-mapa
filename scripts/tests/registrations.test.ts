@@ -1,6 +1,18 @@
+/**
+ * Protege o modelo de cadastros de campanha sobre a base sintética de demonstração: a base é
+ * minimizada (sem CEP completo), o modelo mantém todo município, distingue zero de ausência e
+ * suprime grupos pequenos, e a exportação só leva agregados.
+ * - Totais esperados são contados direto da base (não revogados), e os moldes vêm de registros
+ *   reais da capital, para o teste não depender de números fixos além do tamanho da base.
+ * - Filtro de bairro casa grafia com caixa e acento diferentes (a "suja" é sem acento e em
+ *   maiúsculas) e bairro que não casa devolve recorte vazio, nunca tudo.
+ * - Coordenadas do modelo de importação são negativas no Brasil inteiro: saem entre aspas e sem
+ *   o apóstrofo que planilhas acrescentam, e o CSV antigo com apóstrofo ainda reimporta.
+ */
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import test from "node:test";
+import { ESTADO } from "../../src/config/estado.ts";
 import type { AgeStructureDataset } from "../../src/types/ageStructure.ts";
 import type { ElectorateDataset } from "../../src/types/electorate.ts";
 import type { LiteracyDataset } from "../../src/types/literacy.ts";
@@ -18,7 +30,7 @@ import {
   parseRegistrationImportCsv,
   sanitizeRegistrationState,
   toLocalRegistration,
-} from "../../src/utils/registrations.ts";
+} from "../../src/utils/registrations/index.ts";
 import { buildTerritorialDataset } from "../../src/utils/socioeconomic.ts";
 import { BASE_PENDENTE, INSTRUCAO_GERAR } from "./dadosPendentes.ts";
 
@@ -50,6 +62,42 @@ function loadData() {
   };
 }
 
+const CAPITAL = ESTADO.capital;
+
+function totalNaBase(records: CampaignRegistration[], municipalityId: string): number {
+  return records.filter(
+    (record) => record.municipalityId === municipalityId && record.revokedAt === null,
+  ).length;
+}
+
+function registroDaCapital(records: CampaignRegistration[]): CampaignRegistration {
+  const registro = records.find((record) => record.municipalityId === CAPITAL.codigoIbge);
+  assert.ok(registro, "a base sintética precisa ter cadastros na capital");
+  return registro;
+}
+
+function bairroComAcento(records: CampaignRegistration[]) {
+  const contagem = new Map<string, { municipalityId: string; neighborhood: string; total: number }>();
+  for (const record of records) {
+    if (record.neighborhood.normalize("NFD") === record.neighborhood) continue;
+    const chave = `${record.municipalityId}|${record.neighborhood}`;
+    const atual = contagem.get(chave) ?? {
+      municipalityId: record.municipalityId,
+      neighborhood: record.neighborhood,
+      total: 0,
+    };
+    atual.total += 1;
+    contagem.set(chave, atual);
+  }
+  const escolhido = [...contagem.values()].sort((a, b) => b.total - a.total)[0];
+  assert.ok(escolhido, "a base sintética precisa de um bairro acentuado");
+  return escolhido;
+}
+
+function semAcentoMaiusculo(texto: string): string {
+  return texto.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toUpperCase();
+}
+
 test("demonstração é sintética, minimizada e cobre bairros sem expor CEP completo", { skip: BASE_PENDENTE ? INSTRUCAO_GERAR : false }, () => {
   const { registrations } = loadData();
   assert.equal(registrations.metadata.mode, "synthetic-demo");
@@ -65,7 +113,7 @@ test("demonstração é sintética, minimizada e cobre bairros sem expor CEP com
   }
 });
 
-test("modelo mantém 246 municípios, distingue zero e suprime grupos pequenos", { skip: BASE_PENDENTE ? INSTRUCAO_GERAR : false }, () => {
+test("modelo mantém todos os municípios, distingue zero e suprime grupos pequenos", { skip: BASE_PENDENTE ? INSTRUCAO_GERAR : false }, () => {
   const { registrations, municipalities } = loadData();
   const state = getDefaultRegistrationState();
   const model = buildRegistrationModel(
@@ -75,7 +123,7 @@ test("modelo mantém 246 municípios, distingue zero e suprime grupos pequenos",
     registrations.metadata.referenceDate,
     registrations.metadata.privacyThreshold,
   );
-  assert.equal(model.allItems.length, 246);
+  assert.equal(model.allItems.length, ESTADO.municipios);
   assert.equal(model.coveredMunicipalityCount, 18);
   assert.equal(model.validRecordCount, 306);
   assert.equal(
@@ -85,14 +133,15 @@ test("modelo mantém 246 municípios, distingue zero e suprime grupos pequenos",
   assert.ok(model.clusters.every((cluster) => cluster.count >= 5));
   assert.ok(model.suppressedClusterCount > 0);
   assert.equal(
-    model.allItems.find((item) => item.municipality.name === "Porto Alegre")?.total,
-    48,
+    model.allItems.find((item) => item.municipality.ibgeCode === CAPITAL.codigoIbge)?.total,
+    totalNaBase(registrations.records, CAPITAL.codigoIbge),
   );
 
+  const molde = registroDaCapital(registrations.records);
   const centro = model.availableClusters.find(
     (cluster) =>
-      cluster.municipalityName === "Porto Alegre" &&
-      cluster.neighborhood === "Centro Histórico",
+      cluster.municipalityId === CAPITAL.codigoIbge &&
+      cluster.neighborhood === molde.neighborhood,
   );
   assert.ok(centro);
   const neighborhoodModel = buildRegistrationModel(
@@ -111,7 +160,7 @@ test("modelo mantém 246 municípios, distingue zero e suprime grupos pequenos",
   assert.equal(neighborhoodModel.validRecordCount, centro.count);
   assert.equal(
     neighborhoodModel.allItems.find(
-      (item) => item.municipality.name === "Porto Alegre",
+      (item) => item.municipality.ibgeCode === CAPITAL.codigoIbge,
     )?.total,
     centro.count,
   );
@@ -148,21 +197,25 @@ test("exporta somente agregados e importa o modelo sem persistir CEP completo", 
 
   const parsed = parseRegistrationImportCsv(createRegistrationImportTemplateCsv());
   assert.equal(parsed.length, 1);
-  assert.equal(parsed[0].cep, "90010150");
+  const cepDoModelo = parsed[0].cep;
+  assert.match(cepDoModelo, /^\d{8}$/);
   const local = toLocalRegistration(parsed[0], "local-1");
-  assert.equal(local.cepPrefix, "90010");
+  assert.equal(local.cepPrefix, cepDoModelo.slice(0, 5));
   assert.equal("cep" in local, false);
 });
 
-function newRecord(overrides: Partial<CampaignRegistration>): CampaignRegistration {
+function newRecord(
+  molde: CampaignRegistration,
+  overrides: Partial<CampaignRegistration>,
+): CampaignRegistration {
   return {
     id: "local-test",
-    municipalityId: "4314902",
-    municipalityName: "Porto Alegre",
-    cepPrefix: "90010",
-    neighborhood: "Centro Histórico",
-    latitude: -30.03,
-    longitude: -51.23,
+    municipalityId: molde.municipalityId,
+    municipalityName: molde.municipalityName,
+    cepPrefix: molde.cepPrefix,
+    neighborhood: molde.neighborhood,
+    latitude: molde.latitude,
+    longitude: molde.longitude,
     geocodePrecision: "cep_centroid",
     source: "field",
     followUpStatus: "pending",
@@ -178,7 +231,7 @@ function newRecord(overrides: Partial<CampaignRegistration>): CampaignRegistrati
 
 test("cadastro criado depois da data de referência conta no total do município", { skip: BASE_PENDENTE ? INSTRUCAO_GERAR : false }, () => {
   const { registrations, municipalities } = loadData();
-  const created = newRecord({});
+  const created = newRecord(registroDaCapital(registrations.records), {});
   const model = buildRegistrationModel(
     [...registrations.records, created],
     municipalities,
@@ -186,10 +239,10 @@ test("cadastro criado depois da data de referência conta no total do município
     registrations.metadata.referenceDate,
     registrations.metadata.privacyThreshold,
   );
-  assert.equal(model.validRecordCount, 307);
+  assert.equal(model.validRecordCount, registrations.records.length + 1);
   assert.equal(
-    model.allItems.find((item) => item.municipality.name === "Porto Alegre")?.total,
-    49,
+    model.allItems.find((item) => item.municipality.ibgeCode === CAPITAL.codigoIbge)?.total,
+    totalNaBase(registrations.records, CAPITAL.codigoIbge) + 1,
   );
 
   const recentModel = buildRegistrationModel(
@@ -200,50 +253,53 @@ test("cadastro criado depois da data de referência conta no total do município
     registrations.metadata.privacyThreshold,
   );
   assert.ok(
-    (recentModel.allItems.find((item) => item.municipality.name === "Porto Alegre")
+    (recentModel.allItems.find((item) => item.municipality.ibgeCode === CAPITAL.codigoIbge)
       ?.total ?? 0) >= 1,
   );
 });
 
 test("filtro de bairro casa grafia com caixa e acento diferentes e funciona sem prefixo de CEP", { skip: BASE_PENDENTE ? INSTRUCAO_GERAR : false }, () => {
   const { registrations, municipalities } = loadData();
-  assert.equal(normalizeNeighborhoodKey("  CENTRO   HISTÓRICO "), "centro historico");
+  assert.equal(normalizeNeighborhoodKey("  JARDIM   ÁGUA  "), "jardim agua");
 
+  const alvo = bairroComAcento(registrations.records);
+  const grafiaSuja = semAcentoMaiusculo(alvo.neighborhood);
+  assert.notEqual(grafiaSuja, alvo.neighborhood);
   const state = getDefaultRegistrationState();
   const neighborhoodOnly = buildRegistrationModel(
     registrations.records,
     municipalities,
     {
       ...state,
-      municipalityId: "4314902",
-      neighborhood: "CENTRO HISTORICO",
+      municipalityId: alvo.municipalityId,
+      neighborhood: grafiaSuja,
       cepPrefix: null,
     },
     registrations.metadata.referenceDate,
     registrations.metadata.privacyThreshold,
   );
-  assert.equal(neighborhoodOnly.filteredRecordCount, 12);
+  assert.equal(neighborhoodOnly.filteredRecordCount, alvo.total);
   assert.equal(
     neighborhoodOnly.allItems.find(
-      (item) => item.municipality.name === "Porto Alegre",
+      (item) => item.municipality.ibgeCode === alvo.municipalityId,
     )?.total,
-    12,
+    alvo.total,
   );
 
   const cluster = neighborhoodOnly.availableClusters.find(
     (item) =>
-      item.municipalityId === "4314902" &&
-      item.neighborhoodKey === "centro historico",
+      item.municipalityId === alvo.municipalityId &&
+      item.neighborhoodKey === normalizeNeighborhoodKey(alvo.neighborhood),
   );
   assert.ok(cluster);
-  assert.equal(cluster.neighborhood, "Centro Histórico");
+  assert.equal(cluster.neighborhood, alvo.neighborhood);
   const withPrefix = buildRegistrationModel(
     registrations.records,
     municipalities,
     {
       ...state,
       municipalityId: cluster.municipalityId,
-      neighborhood: "centro histórico",
+      neighborhood: alvo.neighborhood.toLowerCase(),
       cepPrefix: cluster.cepPrefix,
     },
     registrations.metadata.referenceDate,
@@ -260,7 +316,7 @@ test("seleção de bairro que não casa devolve recorte vazio, nunca tudo", { sk
     municipalities,
     {
       ...getDefaultRegistrationState(),
-      municipalityId: "4314902",
+      municipalityId: CAPITAL.codigoIbge,
       neighborhood: "Bairro Que Não Existe",
       cepPrefix: null,
     },
@@ -275,37 +331,40 @@ test("seleção de bairro que não casa devolve recorte vazio, nunca tudo", { sk
 });
 
 test("estado antigo do localStorage é normalizado antes de filtrar", { skip: BASE_PENDENTE ? INSTRUCAO_GERAR : false }, () => {
+  const molde = registroDaCapital(loadData().registrations.records);
   const sanitized = sanitizeRegistrationState({
     ...getDefaultRegistrationState(),
-    municipalityId: "4314902",
-    neighborhood: "  Centro   Histórico  ",
-    cepPrefix: "90010",
+    municipalityId: CAPITAL.codigoIbge,
+    neighborhood: `  ${molde.neighborhood.split(" ").join("   ")}  `,
+    cepPrefix: molde.cepPrefix,
   });
-  assert.equal(sanitized.neighborhood, "Centro Histórico");
-  assert.equal(sanitized.cepPrefix, "90010");
+  assert.equal(sanitized.neighborhood, molde.neighborhood);
+  assert.equal(sanitized.cepPrefix, molde.cepPrefix);
 
   const prefixOnly = sanitizeRegistrationState({
     ...getDefaultRegistrationState(),
-    municipalityId: "4314902",
+    municipalityId: CAPITAL.codigoIbge,
     neighborhood: null,
-    cepPrefix: "90010",
+    cepPrefix: molde.cepPrefix,
   });
-  assert.equal(prefixOnly.cepPrefix, "90010");
+  assert.equal(prefixOnly.cepPrefix, molde.cepPrefix);
 });
 
 test("coordenadas negativas exportam limpas e o CSV antigo com apóstrofo reimporta", { skip: BASE_PENDENTE ? INSTRUCAO_GERAR : false }, () => {
   const template = createRegistrationImportTemplateCsv();
-  assert.match(template, /"-30,030"/);
-  assert.doesNotMatch(template, /'-30,030/);
+  const coordenadas = [...template.matchAll(/"(-\d+,\d+)"/g)].map((match) => match[1]);
+  assert.equal(coordenadas.length, 2);
+  assert.doesNotMatch(template, /'-\d/);
+  const [latitude, longitude] = coordenadas.map((valor) => Number(valor.replace(",", ".")));
 
   const parsed = parseRegistrationImportCsv(template);
-  assert.equal(parsed[0].latitude, -30.03);
-  assert.equal(parsed[0].longitude, -51.23);
+  assert.equal(parsed[0].latitude, latitude);
+  assert.equal(parsed[0].longitude, longitude);
 
-  const legacy = template
-    .replace('"-30,030"', "\"'-30,030\"")
-    .replace('"-51,230"', "\"'-51,230\"");
+  let legacy = template;
+  for (const valor of coordenadas) legacy = legacy.replace(`"${valor}"`, `"'${valor}"`);
+  assert.notEqual(legacy, template);
   const legacyParsed = parseRegistrationImportCsv(legacy);
-  assert.equal(legacyParsed[0].latitude, -30.03);
-  assert.equal(legacyParsed[0].longitude, -51.23);
+  assert.equal(legacyParsed[0].latitude, latitude);
+  assert.equal(legacyParsed[0].longitude, longitude);
 });

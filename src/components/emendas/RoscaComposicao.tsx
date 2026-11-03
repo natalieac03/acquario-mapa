@@ -1,17 +1,15 @@
+/**
+ * Rosca de composição, em SVG puro, usada pela aba de Emendas e pela janela do menu ☰:
+ * uma peça só, para mapa e janela não contarem histórias diferentes sobre o mesmo
+ * dado quando uma regra mudar (o tratamento das categorias sem legenda, por exemplo).
+ *
+ * Genérica por `corDe`: a composição por PARTIDO usa a paleta partidária; por
+ * MUNICÍPIO ou por PARLAMENTAR, uma rampa neutra, porque pintar município com cor
+ * de legenda sugeriria uma filiação que o dado não afirma. Categorias que não são
+ * uma legenda saem em cinza fixo e sem clique.
+ */
 import { CINZA_SEM_LEGENDA, corDoPartido } from "../../config/coresPartidos";
 
-/**
- * Rosca de composição, em SVG puro.
- *
- * Extraída da aba de Emendas para que a janela do menu ☰ use exatamente a
- * mesma peça: duas implementações da mesma rosca divergiriam na primeira
- * mudança de regra (o tratamento das categorias sem legenda, por exemplo),
- * e aí o mapa e a janela contariam histórias diferentes sobre o mesmo dado.
- *
- * Genérica por `corDe`: a composição por PARTIDO usa a paleta partidária, a
- * por MUNICÍPIO ou por PARLAMENTAR usa uma rampa neutra — pintar município
- * com cor de legenda sugeriria uma filiação que o dado não afirma.
- */
 
 const MOEDA = new Intl.NumberFormat("pt-BR", {
   style: "currency",
@@ -24,11 +22,9 @@ export type FatiaRosca = {
   chave: string;
   rotulo: string;
   valor: number;
-  /** Cinza fixo e sem clique: categorias que não são uma legenda. */
   neutra?: boolean;
 };
 
-/** Rampa neutra para composições que não são partidárias. */
 const NEUTRAS = ["#1f4d3d", "#2f7a5e", "#5aa989", "#93c9b3", "#c9e2d7", "#e6efe9"];
 
 export function RoscaComposicao({

@@ -1,4 +1,9 @@
-import { useEffect, useState } from "react";
+/**
+ * Estado persistido da camada de eleições. Tolera snapshot pendente
+ * (`contests: []`): o estado nasce neutro e os setters viram no-op (sem pleito
+ * não há candidatura a comparar), a camada some e o resto segue.
+ */
+import { usePersistentState } from "./usePersistentState";
 import type { AnalysisBand, AnalysisSortDirection } from "../types/analysis";
 import type {
   ElectionDataset,
@@ -12,34 +17,14 @@ import {
   getDefaultElectionState,
   sanitizeElectionState,
   toggleElectionBand,
-} from "../utils/elections";
+} from "../utils/elections/index.ts";
 
-const STORAGE_KEY = "acqr:election-history:v1";
-
-function readStoredState(dataset: ElectionDataset) {
-  if (typeof window === "undefined") return getDefaultElectionState(dataset);
-  try {
-    const raw = window.localStorage.getItem(STORAGE_KEY);
-    return sanitizeElectionState(raw ? JSON.parse(raw) : null, dataset);
-  } catch {
-    return getDefaultElectionState(dataset);
-  }
-}
-
-/**
- * Estado da camada de eleições. Tolera snapshot pendente (`contests: []`): o
- * estado nasce neutro e os setters viram no-op, a camada some e o resto segue.
- */
 export function useElectionHistory(dataset: ElectionDataset) {
-  const [state, setState] = useState<ElectionState>(() => readStoredState(dataset));
+  const [state, setState] = usePersistentState<ElectionState>(
+    "election-history:v1",
+    (bruto) => sanitizeElectionState(bruto, dataset),
+  );
 
-  useEffect(() => {
-    try {
-      window.localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
-    } catch {
-      // A preferência continua válida durante a sessão.
-    }
-  }, [state]);
 
   return {
     state,
@@ -59,7 +44,6 @@ export function useElectionHistory(dataset: ElectionDataset) {
           dataset.contests.find(
             (item) => item.id === current.comparisonContestId,
           ) ?? dataset.contests[0];
-        // Snapshot pendente: sem pleito nenhum não há candidatura a comparar.
         if (!contest) return current;
         const candidate = contest.candidates.find(
           (item) => item.id === candidateId,

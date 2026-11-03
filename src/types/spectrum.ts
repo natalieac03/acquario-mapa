@@ -1,3 +1,15 @@
+/**
+ * Espectro ideológico: registro de notas dos partidos (survey ABCP, por onda),
+ * pleito normalizado e estado e modelo da camada.
+ * - SpectrumSourceContest é o pleito que o índice lê, venha do snapshot de
+ *   candidaturas (2018/2022) ou do de votos por partido (2020/2024), com votos
+ *   por município já agregados por sigla.
+ * - comparisonContestId é a base do deslocamento, nunca o próprio pleito; null
+ *   desliga a comparação (e zera comparação e deslocamento no modelo).
+ * - Índice na escala 0–10; null quando nenhum voto caiu em partido com nota.
+ *   shift = índice atual − comparado, positivo = moveu para a direita, null
+ *   (nunca zero) quando falta índice em um dos dois pleitos.
+ */
 import type { AnalysisBand, AnalysisSortDirection } from "./analysis";
 import type { MunicipalityProfile } from "./electorate";
 
@@ -50,7 +62,6 @@ export type PartySpectrumRegistry = {
   parties: PartySpectrumEntry[];
 };
 
-/** Nota de um partido já resolvida para uma onda específica do survey. */
 export type ResolvedPartyScore = {
   code: string;
   name: string;
@@ -59,10 +70,6 @@ export type ResolvedPartyScore = {
   derived: boolean;
 };
 
-/**
- * Pleito normalizado que o índice sabe ler, venha ele do snapshot de
- * candidaturas (2018/2022) ou do snapshot de votos por partido (2020/2024).
- */
 export type SpectrumSourceContest = {
   id: string;
   electionYear: number;
@@ -72,7 +79,6 @@ export type SpectrumSourceContest = {
   origin: "candidates" | "parties";
   waveYear: SpectrumWaveYear;
   stateTotalVotes: number;
-  /** votos por município e por sigla, já agregados por partido */
   municipalities: Record<string, Record<string, number>>;
 };
 
@@ -89,7 +95,6 @@ export type SpectrumBandMode = "absolute" | "quantile";
 export type SpectrumState = {
   contestId: string;
   metricId: SpectrumMetricId;
-  /** Base do deslocamento do índice, nunca o próprio pleito; `null` desliga a comparação. */
   comparisonContestId: string | null;
   bandMode: SpectrumBandMode;
   activeBands: AnalysisBand[];
@@ -98,7 +103,6 @@ export type SpectrumState = {
 
 export type SpectrumMunicipalityItem = {
   municipality: MunicipalityProfile;
-  /** null quando nenhum voto do município caiu em partido com nota */
   index: number | null;
   totalVotes: number;
   scoredVotes: number;
@@ -108,13 +112,7 @@ export type SpectrumMunicipalityItem = {
   blockSharePct: Record<SpectrumBlock, number>;
   leadingPartyCode: string;
   leadingPartyVotes: number;
-  /** índice 0–10 do município no pleito de comparação; null sem comparação ou sem índice lá */
   comparisonIndex: number | null;
-  /**
-   * Deslocamento em pontos da escala 0–10 (índice atual − índice comparado);
-   * positivo = moveu para a direita. Null quando falta índice em um dos dois
-   * pleitos, nunca zero.
-   */
   shift: number | null;
   value: number | null;
   band: AnalysisBand;
@@ -130,7 +128,6 @@ export type SpectrumUnscoredParty = {
 export type SpectrumModel = {
   contest: SpectrumSourceContest;
   wave: PartySpectrumWave;
-  /** pleito base do deslocamento; null quando a comparação está desligada */
   comparisonContest: SpectrumSourceContest | null;
   comparisonWave: PartySpectrumWave | null;
   metricId: SpectrumMetricId;
@@ -145,9 +142,7 @@ export type SpectrumModel = {
   focusedMinimum: number;
   focusedMaximum: number;
   stateIndex: number | null;
-  /** índice do estado no pleito de comparação; null sem comparação */
   stateComparisonIndex: number | null;
-  /** deslocamento do índice estadual (atual − comparado); null sem comparação */
   stateShift: number | null;
   stateBlockSharePct: Record<SpectrumBlock, number>;
   stateCoveragePct: number;

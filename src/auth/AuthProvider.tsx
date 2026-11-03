@@ -1,3 +1,14 @@
+/**
+ * Sessão do usuário: valida em /auth/me, faz login/logout e expõe o prefixo
+ * das preferências salvas (UF + id do usuário).
+ *
+ * - Na demonstração pública não há login: a API devolve 403 em /auth/*, então
+ *   nem /auth/me é chamado (senão a tela de login apareceria e falharia).
+ * - Chaves salvas de antes do prefixo por usuário não pertencem a ninguém e
+ *   são apagadas ao montar.
+ * - O logout limpa as preferências do usuário (histórico, favoritos, filtros):
+ *   nada fica para quem usar este navegador depois.
+ */
 import {
   useCallback,
   useEffect,
@@ -5,6 +16,14 @@ import {
   useState,
   type ReactNode,
 } from "react";
+import { ESTADO } from "../config/estado.ts";
+import { PUBLIC_DEMO } from "../config/publicDemo";
+import {
+  limparChavesLegadas,
+  limparPrefixo,
+  navegador,
+  prefixoDeArmazenamento,
+} from "../utils/persistentStorage";
 import { ApiError, apiRequest } from "./api";
 import {
   AuthContext,
@@ -14,7 +33,8 @@ import {
 } from "./context";
 import type { AuthenticatedUser, AuthResponse } from "./types";
 
-const AUTH_REQUIRED = import.meta.env.VITE_AUTH_REQUIRED === "true";
+const AUTH_REQUIRED =
+  !PUBLIC_DEMO && import.meta.env.VITE_AUTH_REQUIRED === "true";
 
 export function AuthProvider({ children }: { children: ReactNode }) {
   const [status, setStatus] = useState<AuthStatus>(
@@ -56,6 +76,12 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     void loadSession();
   }, [loadSession]);
 
+  useEffect(() => {
+    limparChavesLegadas(navegador());
+  }, []);
+
+  const storagePrefix = prefixoDeArmazenamento(ESTADO.uf, user?.id ?? null);
+
   const login = useCallback(async (credentials: LoginCredentials) => {
     const response = await apiRequest<AuthResponse>("/auth/login", {
       method: "POST",
@@ -70,10 +96,11 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     try {
       await apiRequest<{ message: string }>("/auth/logout", { method: "POST" });
     } finally {
+      limparPrefixo(navegador(), storagePrefix);
       setUser(null);
       setStatus("anonymous");
     }
-  }, []);
+  }, [storagePrefix]);
 
   const value = useMemo<AuthContextValue>(
     () => ({
@@ -84,8 +111,9 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       login,
       logout,
       retry: loadSession,
+      storagePrefix,
     }),
-    [connectionError, loadSession, login, logout, status, user],
+    [connectionError, loadSession, login, logout, status, storagePrefix, user],
   );
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;

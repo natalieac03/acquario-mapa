@@ -1,3 +1,8 @@
+/**
+ * Eleitorado por município (TSE) e o perfil territorial que junta a ele os
+ * indicadores do IBGE. No perfil, age e literacy (Censo 2022) são null enquanto
+ * o município não tem dado; status "pendente" marca o placeholder sem dado gerado.
+ */
 import type { MunicipalityAgeStructure } from "./ageStructure";
 import type { MunicipalityLiteracy } from "./literacy";
 import type {
@@ -35,14 +40,13 @@ export type MunicipalityElectorate = {
 
 export type MunicipalityProfile = MunicipalityElectorate & {
   socioeconomic: MunicipalitySocioeconomicValues;
-  /** Estrutura etária do Censo 2022; null enquanto o município não tem dado. */
   age: MunicipalityAgeStructure | null;
-  /** Alfabetização 15+ do Censo 2022; null enquanto o município não tem dado. */
   literacy: MunicipalityLiteracy | null;
 };
 
 export type ElectorateMetadata = {
   state: string;
+  status?: string;
   year: number;
   source: string;
   dataset: string;

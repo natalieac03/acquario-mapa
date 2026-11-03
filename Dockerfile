@@ -1,4 +1,4 @@
-# PIMENTA — frontend: compila a SPA e serve pelo Caddy.
+# ACCORSI — frontend: compila a SPA e serve pelo Caddy.
 #
 # ATENÇÃO à chave do Google Maps: o Vite embute variáveis VITE_* no bundle
 # em tempo de compilação. A chave FICA VISÍVEL no JavaScript entregue ao
@@ -22,12 +22,15 @@ ARG VITE_GOOGLE_MAPS_MAP_ID=""
 ARG VITE_AUTH_REQUIRED="false"
 ARG VITE_API_BASE_URL="/api/v1"
 ARG VITE_REGISTRATIONS_MODE="api"
+# Vitrine pública sem login (par do PUBLIC_DEMO da API). Só "true" liga.
+ARG VITE_PUBLIC_DEMO="false"
 
 ENV VITE_GOOGLE_MAPS_API_KEY=$VITE_GOOGLE_MAPS_API_KEY \
     VITE_GOOGLE_MAPS_MAP_ID=$VITE_GOOGLE_MAPS_MAP_ID \
     VITE_AUTH_REQUIRED=$VITE_AUTH_REQUIRED \
     VITE_API_BASE_URL=$VITE_API_BASE_URL \
-    VITE_REGISTRATIONS_MODE=$VITE_REGISTRATIONS_MODE
+    VITE_REGISTRATIONS_MODE=$VITE_REGISTRATIONS_MODE \
+    VITE_PUBLIC_DEMO=$VITE_PUBLIC_DEMO
 
 # Falha cedo se a chave não foi passada: sem ela o mapa nunca carrega e o
 # app fica preso na tela de carregamento.

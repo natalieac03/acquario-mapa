@@ -1,46 +1,47 @@
 #!/usr/bin/env python3
-"""Gera o histórico municipal de Presidente e Governador em Goiás.
+"""Histórico municipal de Presidente e Governador (2018 e 2022) para o frontend.
 
-Lê os ZIPs oficiais de votação por seção e de candidaturas do TSE, agrega os
-votos válidos por município e produz o snapshot compacto usado pelo frontend.
-O processamento não extrai os CSVs de mais de 1 GB e usa só a biblioteca
-padrão do Python.
+Lê os ZIPs do TSE de votação por seção e de candidaturas sem extrair os CSVs (>1 GB) e
+agrega votos válidos por município; só biblioteca padrão, módulos irmãos do diretório.
+- Só eleição ordinária (CD_TIPO_ELEICAO, ausente nos pacotes antigos): as suplementares
+  do mesmo pacote têm candidaturas fora do cadastro do pleito geral.
+- Candidatura fora do cadastro acumula; falha só acima de MAX_UNKNOWN_VOTE_RATIO (abaixo
+  é ruído de borda do TSE). Para as 5 primeiras, diz em que CSV do ZIP ela aparece:
+  separa "li o recorte errado do ZIP" de "não existe no pacote deste ano".
+- Presidente vem do cadastro BR, Governador do da UF; a contagem por membro sai sempre,
+  para denunciar cadastro do estado errado. No pacote BR, fora do estado é descartado.
+- Cada pleito é finalizado à parte: um que falha não leva os outros; sem nenhum, falha.
+  2º turno é opcional; faltar o 1º de algum cargo/ano vira aviso. Faltas e descartes
+  ficam no arquivo (missingContests, discardedContests): lacuna não declarada engana.
 """
 
 from __future__ import annotations
 
 import argparse
-import csv
-import hashlib
-import io
 import json
-import os
-import tempfile
+import sys
 from collections import defaultdict
+from collections.abc import Iterable
+from dataclasses import dataclass, field
 from datetime import UTC, datetime
 from pathlib import Path
-from typing import Any, BinaryIO, Iterable
+from typing import Any
 from zipfile import ZipFile
 
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+from estado import DE_NOME as STATE_NAME_DE  # noqa: E402
+from estado import EM_NOME as STATE_NAME_EM  # noqa: E402
 from estado import UF as STATE  # noqa: E402
+from tse_io import csv_reader, parse_int, sha256_file, write_json_atomic  # noqa: E402
+
 YEARS = (2018, 2022)
 OFFICES = {1: "Presidente", 3: "Governador"}
 
-# Só eleição ORDINÁRIA. Os pacotes de votação por seção do TSE trazem, no mesmo
-# arquivo, eleições suplementares e outros pleitos extraordinários — cujas
-# candidaturas NÃO estão no cadastro do pleito geral daquele ano. Sem este
-# filtro, a primeira linha dessas outras eleições derrubava o processamento
-# inteiro com "candidatura não está no cadastro". process_tse_sections.py e
-# process_candidato_foco.py já filtravam; este arquivo era o único que não.
 ORDINARY_ELECTION_TYPE = 2
 
-# Fração máxima de votos em candidaturas fora do cadastro que ainda deixa o
-# processamento seguir. Acima disso alguma premissa quebrou de verdade e falhar
-# é o certo; abaixo, o que existe é ruído de borda do TSE, e derrubar o
-# pipeline inteiro por causa dele impede TODOS os passos seguintes de rodar.
 MAX_UNKNOWN_VOTE_RATIO = 0.005
 from estado import MUNICIPIOS as EXPECTED_MUNICIPALITIES  # noqa: E402
-SOURCE_ENCODING = "latin-1"
+
 SOURCE_URL = "https://dadosabertos.tse.jus.br/dataset/resultados-2022"
 
 SECTION_COLUMNS = {
@@ -77,7 +78,7 @@ CANDIDATE_COLUMNS = {
 def parse_args() -> argparse.Namespace:
     project_root = Path(__file__).resolve().parents[1]
     parser = argparse.ArgumentParser(
-        description="Gera o histórico oficial TSE de Presidente e Governador em Goiás."
+        description=f"Gera o histórico oficial TSE de Presidente e Governador {STATE_NAME_EM}."
     )
     parser.add_argument("--section-2018", type=Path, required=True)
     parser.add_argument("--section-2022", type=Path, required=True)
@@ -98,27 +99,12 @@ def parse_args() -> argparse.Namespace:
     return parser.parse_args()
 
 
-def open_csv(raw: BinaryIO) -> csv.DictReader:
-    text = io.TextIOWrapper(raw, encoding=SOURCE_ENCODING, newline="")
-    return csv.DictReader(text, delimiter=";", quotechar='"')
-
-
 def validate_columns(
     fieldnames: Iterable[str] | None, required: set[str], label: str
 ) -> None:
     missing = sorted(required - set(fieldnames or []))
     if missing:
         raise RuntimeError(f"Colunas ausentes em {label}: {', '.join(missing)}")
-
-
-def parse_int(value: str | None, field: str, row_number: int) -> int:
-    raw = (value or "").strip()
-    try:
-        return int(raw or "0")
-    except ValueError as error:
-        raise ValueError(
-            f"Valor inválido em {field}, linha {row_number}: {raw!r}"
-        ) from error
 
 
 def clean_label(value: str | None) -> str:
@@ -134,14 +120,6 @@ def display_name(value: str | None) -> str:
     )
 
 
-def sha256(path: Path) -> str:
-    digest = hashlib.sha256()
-    with path.open("rb") as source:
-        for chunk in iter(lambda: source.read(1024 * 1024), b""):
-            digest.update(chunk)
-    return digest.hexdigest()
-
-
 def load_municipality_mapping(path: Path) -> tuple[dict[str, str], dict[str, str]]:
     payload = json.loads(path.read_text(encoding="utf-8"))
     metadata = payload.get("metadata", {})
@@ -153,8 +131,8 @@ def load_municipality_mapping(path: Path) -> tuple[dict[str, str], dict[str, str
         or len(records) != EXPECTED_MUNICIPALITIES
     ):
         raise RuntimeError(
-            f"A base municipal precisa conter os {EXPECTED_MUNICIPALITIES} "
-            f"municípios de {STATE}."
+            f"A base municipal precisa conter os {EXPECTED_MUNICIPALITIES} municípios "
+            f"{STATE_NAME_DE}."
         )
 
     mapping: dict[str, str] = {}
@@ -169,12 +147,6 @@ def load_municipality_mapping(path: Path) -> tuple[dict[str, str], dict[str, str
 
 
 def candidate_members(archive: ZipFile, year: int) -> list[str]:
-    # Presidente se registra no pacote BR (nacional); Governador, no pacote do
-    # próprio estado. Um "_rs" fixo aqui pegava as candidaturas do Rio Grande
-    # do Sul — o cadastro carregava sem erro (o zip tem os 27 estados, dois
-    # sufixos batiam), só que era o cadastro do estado errado: nenhum
-    # SQ_CANDIDATO de Goiás batia nele, daí "candidatura não está no cadastro"
-    # em toda linha de Governador.
     suffixes = (f"consulta_cand_{year}_{STATE.lower()}.csv", f"consulta_cand_{year}_br.csv")
     members = [
         name
@@ -183,7 +155,7 @@ def candidate_members(archive: ZipFile, year: int) -> list[str]:
     ]
     if len(members) != 2:
         raise RuntimeError(
-            f"Esperados os CSVs GO e BR de candidaturas de {year}; encontrados {members}."
+            f"Esperados os CSVs {STATE} e BR de candidaturas de {year}; encontrados {members}."
         )
     return members
 
@@ -194,7 +166,7 @@ def load_candidates(path: Path, year: int) -> dict[str, dict[str, Any]]:
         for member in candidate_members(archive, year):
             antes_deste_membro = len(candidates)
             with archive.open(member) as raw:
-                reader = open_csv(raw)
+                reader = csv_reader(raw)
                 validate_columns(reader.fieldnames, CANDIDATE_COLUMNS, member)
                 for row_number, row in enumerate(reader, start=2):
                     office_code = parse_int(row["CD_CARGO"], "CD_CARGO", row_number)
@@ -226,8 +198,6 @@ def load_candidates(path: Path, year: int) -> dict[str, dict[str, Any]]:
                                 f"Cadastro conflitante para candidatura {candidate_id}."
                             )
                     candidates[candidate_id] = candidate
-            # Impresso sempre: se algum dia o cadastro do estado errado voltar
-            # a ser lido, o número aqui denuncia antes de qualquer outra coisa.
             print(
                 f"  cadastro {year}: {Path(member).name} -> "
                 f"{len(candidates) - antes_deste_membro:,} candidaturas"
@@ -236,13 +206,6 @@ def load_candidates(path: Path, year: int) -> dict[str, dict[str, Any]]:
 
 
 def procurar_candidatura_no_zip(path: Path, candidate_id: str) -> list[str]:
-    """Em quais CSVs do pacote de candidaturas esse SQ_CANDIDATO aparece.
-
-    Existe para responder à única pergunta que importa quando uma candidatura
-    não é encontrada: ela está em OUTRO arquivo do mesmo ZIP (leitura do
-    recorte errado) ou não está em lugar nenhum (o pacote de votação e o de
-    candidatura são de pleitos diferentes)? Sem isso o erro é um beco sem saída.
-    """
     achados: list[str] = []
     alvo = candidate_id.encode("latin-1", errors="ignore")
     with ZipFile(path) as archive:
@@ -269,22 +232,33 @@ def new_contest(year: int, round_number: int, office_code: int) -> dict[str, Any
     }
 
 
+@dataclass
+class Recorte:
+    year: int
+    candidates: dict[str, dict[str, Any]]
+    tse_to_ibge: dict[str, str]
+    allowed_offices: set[int]
+    skip_unmapped_municipalities: bool = False
+
+
+@dataclass
+class Soma:
+    contests: dict[str, dict[str, Any]] = field(default_factory=dict)
+    source_rows: int = 0
+    selected_rows: int = 0
+    outras_eleicoes: int = 0
+    votos_desconhecidos: int = 0
+    votos_validos: int = 0
+    desconhecidas: dict[str, dict[str, Any]] = field(default_factory=dict)
+
+
 def aggregate_sections(
     path: Path,
-    year: int,
-    candidates: dict[str, dict[str, Any]],
-    tse_to_ibge: dict[str, str],
-    allowed_offices: set[int],
-    skip_unmapped_municipalities: bool = False,
+    recorte: Recorte,
     candidates_path: Path | None = None,
 ) -> tuple[dict[str, dict[str, Any]], int, int]:
-    contests: dict[str, dict[str, Any]] = {}
-    source_rows = 0
-    selected_rows = 0
-    outras_eleicoes = 0
-    votos_desconhecidos = 0
-    votos_validos = 0
-    desconhecidas: dict[str, dict[str, Any]] = {}
+    year = recorte.year
+    soma = Soma()
     with ZipFile(path) as archive:
         members = [
             name
@@ -293,141 +267,157 @@ def aggregate_sections(
             and name.lower().endswith(".csv")
         ]
         if len(members) != 1:
-            raise RuntimeError(f"CSV de votação por seção de {year}/GO não encontrado.")
+            raise RuntimeError(f"CSV de votação por seção de {year}/{STATE} não encontrado.")
         member = members[0]
         with archive.open(member) as raw:
-            reader = open_csv(raw)
+            reader = csv_reader(raw)
             validate_columns(reader.fieldnames, SECTION_COLUMNS, member)
             for row_number, row in enumerate(reader, start=2):
-                source_rows += 1
-                office_code = parse_int(row["CD_CARGO"], "CD_CARGO", row_number)
-                if office_code not in allowed_offices:
-                    continue
-                row_uf = clean_label(row["SG_UF"]).upper()
-                if row_uf != STATE:
-                    if skip_unmapped_municipalities:
-                        continue
-                    raise RuntimeError(
-                        f"UF divergente em {member}, linha {row_number}: {row_uf}."
-                    )
-                row_year = parse_int(row["ANO_ELEICAO"], "ANO_ELEICAO", row_number)
-                if row_year != year:
-                    raise RuntimeError(f"Ano divergente em {member}, linha {row_number}.")
+                soma.source_rows += 1
+                _somar_linha(row, (member, row_number), recorte, soma)
 
-                # Eleição suplementar/extraordinária no mesmo pacote: as
-                # candidaturas dela não estão no cadastro do pleito geral.
-                # A coluna não existe nos pacotes mais antigos, daí o get.
-                if "CD_TIPO_ELEICAO" in row:
-                    tipo = parse_int(
-                        row.get("CD_TIPO_ELEICAO"), "CD_TIPO_ELEICAO", row_number
-                    )
-                    if tipo != ORDINARY_ELECTION_TYPE:
-                        outras_eleicoes += 1
-                        continue
-
-                candidate_id = clean_label(row["SQ_CANDIDATO"])
-                if not candidate_id or candidate_id.startswith("-"):
-                    continue
-                candidate = candidates.get(candidate_id)
-                if not candidate:
-                    # NÃO derruba o processamento: acumula, e quem decide é o
-                    # balanço no fim (ver MAX_UNKNOWN_VOTE_RATIO). Uma linha de
-                    # borda do TSE não pode impedir os passos seguintes do
-                    # pipeline de rodar.
-                    votos_desconhecidos += parse_int(
-                        row["QT_VOTOS"], "QT_VOTOS", row_number
-                    )
-                    if candidate_id not in desconhecidas:
-                        desconhecidas[candidate_id] = {
-                            "linha": row_number,
-                            "cargo": office_code,
-                            "turno": clean_label(row.get("NR_TURNO")),
-                            "numero": clean_label(row.get("NR_VOTAVEL")),
-                            "nome": clean_label(row.get("NM_VOTAVEL")),
-                            "municipio": clean_label(row.get("NM_MUNICIPIO")),
-                        }
-                    continue
-                if int(candidate["officeCode"]) != office_code:
-                    raise RuntimeError(f"Cargo divergente na candidatura {candidate_id}.")
-
-                tse_code = clean_label(row["CD_MUNICIPIO"]).zfill(5)
-                ibge_code = tse_to_ibge.get(tse_code)
-                if not ibge_code:
-                    if skip_unmapped_municipalities:
-                        continue
-                    raise RuntimeError(
-                        f"Município TSE {tse_code} sem correspondência, linha {row_number}."
-                    )
-                votes = parse_int(row["QT_VOTOS"], "QT_VOTOS", row_number)
-                if votes < 0:
-                    raise RuntimeError(f"Votos negativos na linha {row_number}.")
-
-                round_number = parse_int(row["NR_TURNO"], "NR_TURNO", row_number)
-                if round_number not in (1, 2):
-                    raise RuntimeError(f"Turno inválido na linha {row_number}.")
-                contest_id = f"{year}-{office_code}-{round_number}"
-                contest = contests.setdefault(
-                    contest_id, new_contest(year, round_number, office_code)
-                )
-                contest["electionDate"] = clean_label(row["DT_ELEICAO"])
-                contest["generatedAt"] = clean_label(row["DT_GERACAO"])
-                contest["candidateTotals"][candidate_id] += votes
-                municipality = contest["municipalities"].setdefault(
-                    ibge_code,
-                    {"validVotes": 0, "votes": defaultdict(int)},
-                )
-                municipality["validVotes"] += votes
-                municipality["votes"][candidate_id] += votes
-                votos_validos += votes
-                selected_rows += 1
-
-    if outras_eleicoes:
+    if soma.outras_eleicoes:
         print(
-            f"  {year}: {outras_eleicoes:,} linhas de eleição não ordinária "
+            f"  {year}: {soma.outras_eleicoes:,} linhas de eleição não ordinária "
             "(suplementar/extraordinária) descartadas."
         )
+    if soma.desconhecidas:
+        _balanco_das_desconhecidas(year, soma, candidates_path)
+    return soma.contests, soma.source_rows, soma.selected_rows
 
-    if desconhecidas:
-        total = votos_validos + votos_desconhecidos
-        fracao = votos_desconhecidos / total if total else 1.0
-        print(
-            f"  ALERTA {year}: {len(desconhecidas):,} candidatura(s) fora do "
-            f"cadastro, somando {votos_desconhecidos:,} votos "
-            f"({fracao:.3%} do apurado)."
+
+def _cargo_da_linha(
+    row: dict[str, str], origem: tuple[str, int], recorte: Recorte, soma: Soma
+) -> int | None:
+    member, row_number = origem
+    office_code = parse_int(row["CD_CARGO"], "CD_CARGO", row_number)
+    if office_code not in recorte.allowed_offices:
+        return None
+    row_uf = clean_label(row["SG_UF"]).upper()
+    if row_uf != STATE:
+        if recorte.skip_unmapped_municipalities:
+            return None
+        raise RuntimeError(
+            f"UF divergente em {member}, linha {row_number}: {row_uf}."
         )
-        # Para as primeiras, dizemos ONDE elas realmente estão dentro do pacote
-        # de candidaturas. É isso que separa "li o recorte errado do ZIP" de
-        # "esta candidatura não existe no pacote deste ano".
-        for candidate_id, info in list(desconhecidas.items())[:5]:
-            onde = (
-                procurar_candidatura_no_zip(candidates_path, candidate_id)
-                if candidates_path is not None
-                else []
-            )
-            print(
-                f"    SQ {candidate_id} (linha {info['linha']}, cargo "
-                f"{info['cargo']}, turno {info['turno']}, nº {info['numero']}, "
-                f"{info['nome']} em {info['municipio']})"
-            )
-            print(
-                "      no pacote de candidaturas: "
-                + (", ".join(onde) if onde else "NÃO aparece em nenhum CSV")
-            )
-        if len(desconhecidas) > 5:
-            print(f"    ... e mais {len(desconhecidas) - 5} candidatura(s).")
+    row_year = parse_int(row["ANO_ELEICAO"], "ANO_ELEICAO", row_number)
+    if row_year != recorte.year:
+        raise RuntimeError(f"Ano divergente em {member}, linha {row_number}.")
 
-        if fracao > MAX_UNKNOWN_VOTE_RATIO:
-            raise RuntimeError(
-                f"{fracao:.2%} dos votos de {year} estão em candidaturas fora "
-                f"do cadastro (teto {MAX_UNKNOWN_VOTE_RATIO:.2%}). Isso não é "
-                "ruído de borda: o pacote de votação e o de candidaturas não "
-                "batem. Veja as linhas acima para saber onde cada SQ está."
-            )
-        print(
-            "    Abaixo do teto: essas linhas ficam de fora e o processamento segue."
+    if "CD_TIPO_ELEICAO" in row:
+        tipo = parse_int(
+            row.get("CD_TIPO_ELEICAO"), "CD_TIPO_ELEICAO", row_number
         )
+        if tipo != ORDINARY_ELECTION_TYPE:
+            soma.outras_eleicoes += 1
+            return None
+    return office_code
 
-    return contests, source_rows, selected_rows
+
+def _registrar_desconhecida(
+    row: dict[str, str], row_number: int, office_code: int, candidate_id: str, soma: Soma
+) -> None:
+    soma.votos_desconhecidos += parse_int(
+        row["QT_VOTOS"], "QT_VOTOS", row_number
+    )
+    if candidate_id not in soma.desconhecidas:
+        soma.desconhecidas[candidate_id] = {
+            "linha": row_number,
+            "cargo": office_code,
+            "turno": clean_label(row.get("NR_TURNO")),
+            "numero": clean_label(row.get("NR_VOTAVEL")),
+            "nome": clean_label(row.get("NM_VOTAVEL")),
+            "municipio": clean_label(row.get("NM_MUNICIPIO")),
+        }
+
+
+def _somar_linha(
+    row: dict[str, str], origem: tuple[str, int], recorte: Recorte, soma: Soma
+) -> None:
+    _, row_number = origem
+    office_code = _cargo_da_linha(row, origem, recorte, soma)
+    if office_code is None:
+        return
+    candidate_id = clean_label(row["SQ_CANDIDATO"])
+    if not candidate_id or candidate_id.startswith("-"):
+        return
+    candidate = recorte.candidates.get(candidate_id)
+    if not candidate:
+        _registrar_desconhecida(row, row_number, office_code, candidate_id, soma)
+        return
+    if int(candidate["officeCode"]) != office_code:
+        raise RuntimeError(f"Cargo divergente na candidatura {candidate_id}.")
+
+    tse_code = clean_label(row["CD_MUNICIPIO"]).zfill(5)
+    ibge_code = recorte.tse_to_ibge.get(tse_code)
+    if not ibge_code:
+        if recorte.skip_unmapped_municipalities:
+            return
+        raise RuntimeError(
+            f"Município TSE {tse_code} sem correspondência, linha {row_number}."
+        )
+    votes = parse_int(row["QT_VOTOS"], "QT_VOTOS", row_number)
+    if votes < 0:
+        raise RuntimeError(f"Votos negativos na linha {row_number}.")
+
+    round_number = parse_int(row["NR_TURNO"], "NR_TURNO", row_number)
+    if round_number not in (1, 2):
+        raise RuntimeError(f"Turno inválido na linha {row_number}.")
+    year = recorte.year
+    contest_id = f"{year}-{office_code}-{round_number}"
+    contest = soma.contests.setdefault(
+        contest_id, new_contest(year, round_number, office_code)
+    )
+    contest["electionDate"] = clean_label(row["DT_ELEICAO"])
+    contest["generatedAt"] = clean_label(row["DT_GERACAO"])
+    contest["candidateTotals"][candidate_id] += votes
+    municipality = contest["municipalities"].setdefault(
+        ibge_code,
+        {"validVotes": 0, "votes": defaultdict(int)},
+    )
+    municipality["validVotes"] += votes
+    municipality["votes"][candidate_id] += votes
+    soma.votos_validos += votes
+    soma.selected_rows += 1
+
+
+def _balanco_das_desconhecidas(year: int, soma: Soma, candidates_path: Path | None) -> None:
+    desconhecidas = soma.desconhecidas
+    total = soma.votos_validos + soma.votos_desconhecidos
+    fracao = soma.votos_desconhecidos / total if total else 1.0
+    print(
+        f"  ALERTA {year}: {len(desconhecidas):,} candidatura(s) fora do "
+        f"cadastro, somando {soma.votos_desconhecidos:,} votos "
+        f"({fracao:.3%} do apurado)."
+    )
+    for candidate_id, info in list(desconhecidas.items())[:5]:
+        onde = (
+            procurar_candidatura_no_zip(candidates_path, candidate_id)
+            if candidates_path is not None
+            else []
+        )
+        print(
+            f"    SQ {candidate_id} (linha {info['linha']}, cargo "
+            f"{info['cargo']}, turno {info['turno']}, nº {info['numero']}, "
+            f"{info['nome']} em {info['municipio']})"
+        )
+        print(
+            "      no pacote de candidaturas: "
+            + (", ".join(onde) if onde else "NÃO aparece em nenhum CSV")
+        )
+    if len(desconhecidas) > 5:
+        print(f"    ... e mais {len(desconhecidas) - 5} candidatura(s).")
+
+    if fracao > MAX_UNKNOWN_VOTE_RATIO:
+        raise RuntimeError(
+            f"{fracao:.2%} dos votos de {year} estão em candidaturas fora "
+            f"do cadastro (teto {MAX_UNKNOWN_VOTE_RATIO:.2%}). Isso não é "
+            "ruído de borda: o pacote de votação e o de candidaturas não "
+            "batem. Veja as linhas acima para saber onde cada SQ está."
+        )
+    print(
+        "    Abaixo do teto: essas linhas ficam de fora e o processamento segue."
+    )
 
 
 def finalize_contest(
@@ -512,17 +502,6 @@ def finalize_contest(
     }
 
 
-def write_json_atomic(payload: dict[str, Any], output: Path) -> None:
-    output.parent.mkdir(parents=True, exist_ok=True)
-    serialized = json.dumps(payload, ensure_ascii=False, separators=(",", ":")) + "\n"
-    with tempfile.NamedTemporaryFile(
-        "w", encoding="utf-8", dir=output.parent, delete=False
-    ) as temporary:
-        temporary.write(serialized)
-        temporary_path = Path(temporary.name)
-    os.replace(temporary_path, output)
-
-
 def main() -> None:
     args = parse_args()
     paths = {
@@ -558,28 +537,20 @@ def main() -> None:
         candidate_catalog[year] = load_candidates(year_paths["candidates"], year)
         governor_contests, governor_source_rows, governor_selected_rows = aggregate_sections(
             year_paths["governor"],
-            year,
-            candidate_catalog[year],
-            tse_to_ibge,
-            {3},
+            Recorte(year, candidate_catalog[year], tse_to_ibge, {3}),
             candidates_path=year_paths["candidates"],
         )
         president_contests, president_source_rows, president_selected_rows = aggregate_sections(
             year_paths["president"],
-            year,
-            candidate_catalog[year],
-            tse_to_ibge,
-            {1},
-            skip_unmapped_municipalities=True,
+            Recorte(
+                year, candidate_catalog[year], tse_to_ibge, {1},
+                skip_unmapped_municipalities=True,
+            ),
             candidates_path=year_paths["candidates"],
         )
         contests = governor_contests | president_contests
         source_rows += governor_source_rows + president_source_rows
         selected_rows += governor_selected_rows + president_selected_rows
-        # Um pleito por vez, e um que falhe NÃO leva os outros junto. Antes,
-        # qualquer problema num único pleito (por exemplo o de Governador)
-        # abortava tudo e o arquivo não era gravado — a aba Eleições ficava
-        # vazia inclusive de Presidente, que não tem relação nenhuma com ele.
         for contest in contests.values():
             try:
                 finalized_contests.append(
@@ -598,24 +569,10 @@ def main() -> None:
             int(contest["round"]),
         )
     )
-    # 2º turno NÃO é obrigatório — ele só existe quando houve.
-    #
-    # Aqui havia a exigência fixa de OITO pleitos (2 anos x 2 cargos x 2
-    # turnos), herdada do projeto do Rio Grande do Sul, onde a eleição de
-    # governador foi para o 2º turno em 2018 e em 2022. Em Goiás, Ronaldo
-    # Caiado venceu no 1º turno das duas vezes, então os pleitos de governador
-    # de 2º turno NÃO EXISTEM — e exigi-los derrubava o processamento com uma
-    # lista que, lida com atenção, estava correta.
-    #
-    # O que continua sendo obrigatório é o 1º turno de cada cargo em cada ano:
-    # esse sempre acontece, e a ausência dele é sinal de dado faltando.
     encontrados = {contest["id"] for contest in finalized_contests}
     obrigatorios = {
         f"{year}-{office_code}-1" for year in YEARS for office_code in OFFICES
     }
-    # Falha só quando NADA foi gerado. Com qualquer pleito de pé, o arquivo é
-    # gravado e o que faltou fica declarado: meia aba de Eleições funcionando
-    # é melhor que uma aba vazia, e o que está lá continua sendo dado real.
     if not finalized_contests:
         raise RuntimeError(
             "Nenhum pleito pôde ser gerado. Nada foi gravado. "
@@ -656,9 +613,6 @@ def main() -> None:
             ),
             "sourceRows": source_rows,
             "selectedRows": selected_rows,
-            # O que NÃO entrou fica escrito no próprio arquivo. Um snapshot
-            # parcial que não declara a lacuna é pior que nenhum: quem lê
-            # supõe cobertura completa e conclui errado.
             "missingContests": sorted(obrigatorios - encontrados),
             "discardedContests": [
                 {"id": contest_id, "reason": motivo}
@@ -668,21 +622,21 @@ def main() -> None:
             "inputFiles": {
                 f"governorSections{year}": {
                     "name": paths[year]["governor"].name,
-                    "sha256": sha256(paths[year]["governor"]),
+                    "sha256": sha256_file(paths[year]["governor"]),
                 }
                 for year in YEARS
             }
             | {
                 f"presidentSections{year}": {
                     "name": paths[year]["president"].name,
-                    "sha256": sha256(paths[year]["president"]),
+                    "sha256": sha256_file(paths[year]["president"]),
                 }
                 for year in YEARS
             }
             | {
                 f"candidates{year}": {
                     "name": paths[year]["candidates"].name,
-                    "sha256": sha256(paths[year]["candidates"]),
+                    "sha256": sha256_file(paths[year]["candidates"]),
                 }
                 for year in YEARS
             },

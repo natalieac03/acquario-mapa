@@ -1,32 +1,41 @@
 #!/usr/bin/env python3
-"""Processa o perfil do eleitorado de 2026 para o mapa municipal de Goiás.
+"""Processa o perfil do eleitorado do TSE para o mapa municipal do estado.
 
 O script lê diretamente os ZIPs oficiais do TSE, sem extrair os CSVs gigantes,
 relaciona os códigos municipais TSE/IBGE e gera um JSON pequeno para o React.
 Usa apenas a biblioteca padrão do Python.
+
+- Os módulos irmãos (estado, tse_io) vêm do diretório deste script, qualquer
+  que seja o diretório de trabalho de quem chama.
+- UF e número de municípios vêm de scripts/estado.py (fonte única, com teste
+  de concordância contra o frontend); os apelidos STATE e
+  EXPECTED_MUNICIPALITIES são só os nomes locais dessas constantes.
+- O ano sai do próprio pacote (perfil_eleitorado_<ano>_<uf>.csv e, se houver,
+  a coluna ANO_ELEICAO); --ano só confere, e diferente do pacote recusa rodar.
+- Procedencia guarda de onde veio a saída: ano, datas de geração, linhas lidas
+  e os dois ZIPs.
 """
 
 from __future__ import annotations
 
 import argparse
-import csv
-import hashlib
-import io
-import json
 import math
+import re
+import sys
 import unicodedata
 from collections import defaultdict
-from datetime import datetime, timezone
+from collections.abc import Iterable
+from dataclasses import dataclass
+from datetime import UTC, datetime
 from pathlib import Path
-from typing import Any, BinaryIO, Iterable
+from typing import Any
 from zipfile import ZipFile
 
-
-# Constantes do estado vêm de scripts/estado.py — fonte única, com teste de
-# concordância contra o frontend. Os nomes locais (STATE etc.) foram mantidos
-# para o resto do arquivo não mudar; o que acabou foi o literal.
-from estado import MUNICIPIOS as EXPECTED_MUNICIPALITIES, UF as STATE  # noqa: E402
-SOURCE_ENCODING = "latin-1"
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+from estado import DE_NOME as STATE_NAME_DE  # noqa: E402
+from estado import MUNICIPIOS as EXPECTED_MUNICIPALITIES  # noqa: E402
+from estado import UF as STATE  # noqa: E402
+from tse_io import csv_reader, find_member, parse_int, sha256_file, write_json_atomic  # noqa: E402
 
 PROFILE_REQUIRED_COLUMNS = {
     "DT_GERACAO",
@@ -55,13 +64,19 @@ MAPPING_REQUIRED_COLUMNS = {
 def parse_args() -> argparse.Namespace:
     project_root = Path(__file__).resolve().parents[1]
     parser = argparse.ArgumentParser(
-        description="Gera os indicadores municipais do eleitorado de Goiás.",
+        description=f"Gera os indicadores municipais do eleitorado {STATE_NAME_DE}.",
     )
     parser.add_argument(
         "--profile-zip",
         type=Path,
         required=True,
-        help="Caminho para perfil_eleitorado_2026.zip.",
+        help="Caminho para perfil_eleitorado_<ano>.zip.",
+    )
+    parser.add_argument(
+        "--ano",
+        type=int,
+        default=None,
+        help="Ano esperado do perfil; se não bater com o pacote do TSE, o script recusa rodar.",
     )
     parser.add_argument(
         "--mapping-zip",
@@ -83,21 +98,6 @@ def require_file(path: Path, label: str) -> None:
         raise FileNotFoundError(f"{label} não encontrado: {path}")
 
 
-def find_member(archive: ZipFile, suffix: str, label: str) -> str:
-    matches = [name for name in archive.namelist() if name.lower().endswith(suffix)]
-    if len(matches) != 1:
-        raise RuntimeError(
-            f"Esperado exatamente um {label} terminado em {suffix!r}; "
-            f"encontrados: {matches}"
-        )
-    return matches[0]
-
-
-def open_csv(raw: BinaryIO) -> csv.DictReader:
-    text = io.TextIOWrapper(raw, encoding=SOURCE_ENCODING, newline="")
-    return csv.DictReader(text, delimiter=";", quotechar='"')
-
-
 def validate_columns(
     fieldnames: Iterable[str] | None,
     required: set[str],
@@ -107,16 +107,6 @@ def validate_columns(
     missing = sorted(required - available)
     if missing:
         raise RuntimeError(f"Colunas ausentes em {label}: {', '.join(missing)}")
-
-
-def parse_int(value: str | None, field: str, row_number: int) -> int:
-    raw = (value or "").strip()
-    try:
-        return int(raw or "0")
-    except ValueError as error:
-        raise ValueError(
-            f"Valor inválido em {field}, linha {row_number}: {raw!r}"
-        ) from error
 
 
 def normalize_code(value: str | None) -> str:
@@ -141,14 +131,6 @@ def ascii_key(value: str) -> str:
     return "".join(char for char in normalized if not unicodedata.combining(char)).upper()
 
 
-def sha256(path: Path) -> str:
-    digest = hashlib.sha256()
-    with path.open("rb") as source:
-        for chunk in iter(lambda: source.read(1024 * 1024), b""):
-            digest.update(chunk)
-    return digest.hexdigest()
-
-
 def load_mapping(path: Path) -> tuple[dict[str, dict[str, str]], str, int]:
     mapping: dict[str, dict[str, str]] = {}
     generation_dates: set[str] = set()
@@ -157,10 +139,11 @@ def load_mapping(path: Path) -> tuple[dict[str, dict[str, str]], str, int]:
     with ZipFile(path) as archive:
         member = find_member(archive, "municipio_tse_ibge.csv", "CSV de códigos")
         with archive.open(member) as raw:
-            reader = open_csv(raw)
+            reader = csv_reader(raw)
             validate_columns(reader.fieldnames, MAPPING_REQUIRED_COLUMNS, member)
 
-            for row_count, row in enumerate(reader, start=2):
+            for linha, row in enumerate(reader, start=2):
+                row_count = linha
                 if row["SG_UF"].strip().upper() != STATE:
                     continue
 
@@ -185,7 +168,7 @@ def load_mapping(path: Path) -> tuple[dict[str, dict[str, str]], str, int]:
 
     if len(mapping) != EXPECTED_MUNICIPALITIES:
         raise RuntimeError(
-            f"A correspondência possui {len(mapping)} municípios de Goiás; "
+            f"A correspondência possui {len(mapping)} municípios {STATE_NAME_DE}; "
             f"esperados {EXPECTED_MUNICIPALITIES}."
         )
     if len(generation_dates) != 1:
@@ -209,59 +192,83 @@ def new_accumulator(name: str) -> dict[str, Any]:
     }
 
 
-def load_profile(path: Path) -> tuple[dict[str, dict[str, Any]], str, int]:
+def ano_do_pacote(path: Path) -> tuple[int, str]:
+    """(ano, membro): o CSV perfil_eleitorado_<ano>_<uf>.csv do ZIP do TSE."""
+    padrao = re.compile(rf"perfil_eleitorado_(\d{{4}})_{STATE.lower()}\.csv$")
+    with ZipFile(path) as archive:
+        achados = [
+            (int(m.group(1)), nome)
+            for nome in archive.namelist()
+            if (m := padrao.search(nome.lower()))
+        ]
+    if len(achados) != 1:
+        raise RuntimeError(
+            f"Esperado exatamente um perfil_eleitorado_<ano>_{STATE.lower()}.csv em "
+            f"{path.name}; encontrados: {[nome for _, nome in achados]}"
+        )
+    return achados[0]
+
+
+def load_profile(
+    path: Path, member: str, ano: int
+) -> tuple[dict[str, dict[str, Any]], str, int]:
     totals: dict[str, dict[str, Any]] = {}
     generation_dates: set[str] = set()
     processed_rows = 0
 
-    with ZipFile(path) as archive:
-        member = find_member(
-            archive,
-            f"perfil_eleitorado_2026_{STATE.lower()}.csv",
-            "CSV do perfil eleitoral de Goiás",
-        )
-        with archive.open(member) as raw:
-            reader = open_csv(raw)
-            validate_columns(reader.fieldnames, PROFILE_REQUIRED_COLUMNS, member)
+    with ZipFile(path) as archive, archive.open(member) as raw:
+        reader = csv_reader(raw)
+        validate_columns(reader.fieldnames, PROFILE_REQUIRED_COLUMNS, member)
+        tem_coluna_de_ano = "ANO_ELEICAO" in (reader.fieldnames or [])
 
-            for row_number, row in enumerate(reader, start=2):
-                if row["SG_UF"].strip().upper() != STATE:
-                    raise RuntimeError(
-                        f"UF inesperada na linha {row_number}: {row['SG_UF']!r}"
-                    )
-
-                processed_rows += 1
-                tse_code = normalize_code(row["CD_MUNICIPIO"])
-                municipality = totals.setdefault(
-                    tse_code,
-                    new_accumulator(normalize_label(row["NM_MUNICIPIO"])),
+        for row_number, row in enumerate(reader, start=2):
+            if row["SG_UF"].strip().upper() != STATE:
+                raise RuntimeError(
+                    f"UF inesperada na linha {row_number}: {row['SG_UF']!r}"
                 )
 
-                electorate = parse_int(row["QT_ELEITORES"], "QT_ELEITORES", row_number)
-                municipality["electorate"] += electorate
-                municipality["biometrics"] += parse_int(
-                    row["QT_ELEITORES_BIOMETRIA"],
-                    "QT_ELEITORES_BIOMETRIA",
-                    row_number,
+            ano_da_linha = (
+                parse_int(row["ANO_ELEICAO"], "ANO_ELEICAO", row_number)
+                if tem_coluna_de_ano
+                else ano
+            )
+            if ano_da_linha != ano:
+                raise RuntimeError(
+                    f"ANO_ELEICAO {row['ANO_ELEICAO']!r} na linha {row_number} "
+                    f"não bate com o ano do pacote ({ano})."
                 )
-                municipality["disability"] += parse_int(
-                    row["QT_ELEITORES_DEFICIENCIA"],
-                    "QT_ELEITORES_DEFICIENCIA",
-                    row_number,
-                )
-                municipality["socialName"] += parse_int(
-                    row["QT_ELEITORES_NOME_SOCIAL"],
-                    "QT_ELEITORES_NOME_SOCIAL",
-                    row_number,
-                )
-                municipality["zones"].add(row["NR_ZONA"].strip())
-                municipality["ageGroups"][normalize_label(row["DS_FAIXA_ETARIA"])] += electorate
-                municipality["genderGroups"][normalize_label(row["DS_GENERO"])] += electorate
-                generation_dates.add(row["DT_GERACAO"].strip())
+            processed_rows += 1
+            tse_code = normalize_code(row["CD_MUNICIPIO"])
+            municipality = totals.setdefault(
+                tse_code,
+                new_accumulator(normalize_label(row["NM_MUNICIPIO"])),
+            )
+
+            electorate = parse_int(row["QT_ELEITORES"], "QT_ELEITORES", row_number)
+            municipality["electorate"] += electorate
+            municipality["biometrics"] += parse_int(
+                row["QT_ELEITORES_BIOMETRIA"],
+                "QT_ELEITORES_BIOMETRIA",
+                row_number,
+            )
+            municipality["disability"] += parse_int(
+                row["QT_ELEITORES_DEFICIENCIA"],
+                "QT_ELEITORES_DEFICIENCIA",
+                row_number,
+            )
+            municipality["socialName"] += parse_int(
+                row["QT_ELEITORES_NOME_SOCIAL"],
+                "QT_ELEITORES_NOME_SOCIAL",
+                row_number,
+            )
+            municipality["zones"].add(row["NR_ZONA"].strip())
+            municipality["ageGroups"][normalize_label(row["DS_FAIXA_ETARIA"])] += electorate
+            municipality["genderGroups"][normalize_label(row["DS_GENERO"])] += electorate
+            generation_dates.add(row["DT_GERACAO"].strip())
 
     if len(totals) != EXPECTED_MUNICIPALITIES:
         raise RuntimeError(
-            f"O perfil possui {len(totals)} municípios de Goiás; "
+            f"O perfil possui {len(totals)} municípios {STATE_NAME_DE}; "
             f"esperados {EXPECTED_MUNICIPALITIES}."
         )
     if len(generation_dates) != 1:
@@ -289,14 +296,20 @@ def top_age_group(age_groups: dict[str, int]) -> tuple[str, int]:
     return max(source.items(), key=lambda item: (item[1], item[0]))
 
 
+@dataclass(frozen=True)
+class Procedencia:
+    ano: int
+    profile_date: str
+    mapping_date: str
+    processed_rows: int
+    profile_path: Path
+    mapping_path: Path
+
+
 def build_output(
     mapping: dict[str, dict[str, str]],
     totals: dict[str, dict[str, Any]],
-    profile_date: str,
-    mapping_date: str,
-    processed_rows: int,
-    profile_path: Path,
-    mapping_path: Path,
+    procedencia: Procedencia,
 ) -> dict[str, Any]:
     missing_mapping = sorted(set(totals) - set(mapping))
     missing_profile = sorted(set(mapping) - set(totals))
@@ -386,13 +399,13 @@ def build_output(
     return {
         "metadata": {
             "state": STATE,
-            "year": 2026,
+            "year": procedencia.ano,
             "source": "Tribunal Superior Eleitoral (TSE) — Sistema ELO",
-            "dataset": "Eleitorado - 2026",
-            "profileGeneratedAt": profile_date,
-            "mappingGeneratedAt": mapping_date,
-            "processedAtUtc": datetime.now(timezone.utc).isoformat(timespec="seconds"),
-            "processedRows": processed_rows,
+            "dataset": f"Eleitorado - {procedencia.ano}",
+            "profileGeneratedAt": procedencia.profile_date,
+            "mappingGeneratedAt": procedencia.mapping_date,
+            "processedAtUtc": datetime.now(UTC).isoformat(timespec="seconds"),
+            "processedRows": procedencia.processed_rows,
             "municipalityCount": len(municipalities),
             "stateElectorate": state_total,
             "electorateThresholds": quantile_thresholds(
@@ -400,12 +413,12 @@ def build_output(
             ),
             "inputFiles": {
                 "profile": {
-                    "name": profile_path.name,
-                    "sha256": sha256(profile_path),
+                    "name": procedencia.profile_path.name,
+                    "sha256": sha256_file(procedencia.profile_path),
                 },
                 "mapping": {
-                    "name": mapping_path.name,
-                    "sha256": sha256(mapping_path),
+                    "name": procedencia.mapping_path.name,
+                    "sha256": sha256_file(procedencia.mapping_path),
                 },
             },
         },
@@ -418,23 +431,23 @@ def main() -> None:
     require_file(args.profile_zip, "ZIP do perfil eleitoral")
     require_file(args.mapping_zip, "ZIP da correspondência TSE/IBGE")
 
+    ano, membro = ano_do_pacote(args.profile_zip)
+    if args.ano is not None and args.ano != ano:
+        raise SystemExit(
+            f"--ano {args.ano} não bate com o pacote do TSE: {membro} é de {ano}. "
+            "Confira o arquivo baixado antes de gerar o eleitorado."
+        )
     mapping, mapping_date, mapping_rows = load_mapping(args.mapping_zip)
-    totals, profile_date, processed_rows = load_profile(args.profile_zip)
+    totals, profile_date, processed_rows = load_profile(args.profile_zip, membro, ano)
     output = build_output(
         mapping,
         totals,
-        profile_date,
-        mapping_date,
-        processed_rows,
-        args.profile_zip,
-        args.mapping_zip,
+        Procedencia(
+            ano, profile_date, mapping_date, processed_rows, args.profile_zip, args.mapping_zip
+        ),
     )
 
-    args.output.parent.mkdir(parents=True, exist_ok=True)
-    args.output.write_text(
-        json.dumps(output, ensure_ascii=False, indent=2) + "\n",
-        encoding="utf-8",
-    )
+    write_json_atomic(output, args.output, indent=2)
 
     metadata = output["metadata"]
     top_five = sorted(
@@ -444,7 +457,7 @@ def main() -> None:
     print(f"Linhas do perfil processadas: {processed_rows:,}")
     print(f"Linhas percorridas na correspondência: {mapping_rows:,}")
     print(f"Municípios relacionados: {metadata['municipalityCount']}")
-    print(f"Eleitorado total de Goiás: {metadata['stateElectorate']:,}")
+    print(f"Eleitorado total {STATE_NAME_DE}: {metadata['stateElectorate']:,}")
     print(f"Faixas do mapa: {metadata['electorateThresholds']}")
     print("Cinco maiores eleitorados:")
     for municipality in top_five:

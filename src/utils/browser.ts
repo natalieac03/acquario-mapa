@@ -1,7 +1,10 @@
 /**
- * Dispara o download de um Blob já pronto. Usar para binários (.xlsx, .pdf):
- * passar os bytes por string corromperia o arquivo (sequência UTF-8 inválida
- * vira U+FFFD).
+ * Download e área de transferência no navegador.
+ * - Binários (.xlsx, .pdf) vão como Blob pronto: passar os bytes por string
+ *   corromperia o arquivo (sequência UTF-8 inválida vira U+FFFD).
+ * - A URL do Blob é revogada no próximo tick: revogar antes de o clique ser processado
+ *   cancela o download em navegadores baseados no Chromium.
+ * - Sem a API de clipboard (ex.: HTTP local), a cópia cai no execCommand("copy").
  */
 export function downloadBlobFile(blob: Blob, filename: string) {
   const url = URL.createObjectURL(blob);
@@ -11,8 +14,6 @@ export function downloadBlobFile(blob: Blob, filename: string) {
   document.body.appendChild(anchor);
   anchor.click();
   anchor.remove();
-  // Revoga no próximo tick: revogar antes de o clique ser processado cancela o
-  // download em navegadores baseados no Chromium.
   window.setTimeout(() => URL.revokeObjectURL(url), 0);
 }
 
@@ -30,7 +31,6 @@ export async function copyTextToClipboard(value: string) {
       await navigator.clipboard.writeText(value);
       return true;
     } catch {
-      // Continua para o fallback compatível com HTTP local.
     }
   }
 

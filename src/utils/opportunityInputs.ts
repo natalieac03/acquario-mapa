@@ -1,41 +1,22 @@
 /**
- * Insumos da aba Oportunidades: quais pleitos dá para comparar e quais dos
- * sete tipos têm dado para existir.
- *
- * Este módulo nasceu de um choque entre a especificação e o snapshot real.
- * A especificação descreve sete tipos; o snapshot desta instalação sustenta
- * menos que sete, e por motivos distintos entre si. Sem uma camada que diga
- * QUAL insumo falta e POR QUÊ, a tela mostraria "0 municípios" nos tipos sem
- * dado — e "zero" é uma afirmação: quer dizer "procurei e não achei nenhum".
- * O que é verdade ali é outra coisa: "não tenho como procurar". As duas
- * leituras levam a decisões de campanha opostas, então a diferença precisa
- * estar na tela, não num comentário de código.
- *
- * É a mesma disciplina do resto do projeto — ausência nunca vira zero —
- * aplicada um nível acima: não ao valor de um município, mas à existência de
- * um tipo inteiro.
- *
- * Puro: sem React, sem fetch. Recebe o snapshot e as métricas já calculadas,
- * devolve decisões declaradas.
+ * Insumos da aba Oportunidades: quais pleitos dá para comparar e quais dos sete tipos têm
+ * dado para existir. Puro (sem React nem fetch). Tipo sem insumo sai INDISPONÍVEL com o
+ * motivo, nunca "0 municípios": zero diz "procurei e não achei"; o certo é "não tenho
+ * como procurar" (ausência nunca vira zero, aplicado ao tipo inteiro).
+ * - Insumo verificado no snapshot carregado, não numa lista fixa: rodado o ETL do bloco
+ *   partidário, os tipos dele voltam sozinhos. Mobilização exige similaridade e comparecimento.
+ * - Pleito só é base territorial com COBERTURA_MINIMA_DO_PLEITO (meio estado, corte grosso
+ *   que separa disputa estadual de municipal); os descartados saem listados.
+ * - Referência = mais recente com cobertura; comparação = mais recente dos restantes,
+ *   preferindo o MESMO cargo. Entre cargos é permitido (lift é razão contra o próprio
+ *   pleito) mas sai em avisoDeComparacao, nos avisos de cada território e no cabeçalho.
+ * - Limiar que deixa passar > 95% ou < 2% é marcado poucoSeletivo e exibido com a contagem;
+ *   nunca reajustado aqui (limiar movido após ver o resultado é o que o gate impede).
  */
-
-import type { CandidateContest, CandidateDataset } from "../types/candidate";
+import type { CandidateContest, CandidateDataset } from "../types/candidate/index.ts";
 import type { ContestMetrics, TerritoryMetrics } from "../types/opportunity";
 import type { OpportunityTypeId } from "./opportunityTypes";
 
-/**
- * Fração dos municípios do estado que um pleito precisa alcançar para servir
- * de base territorial.
- *
- * Existe por um caso concreto desta instalação: o snapshot traz três
- * candidaturas a Prefeito, todas com `municipiosComVoto: 1` — a votação de
- * uma cidade só. São os pleitos mais numerosos do arquivo, então qualquer
- * seleção por "cargo com mais pleitos" escolheria justamente eles, e a aba
- * inteira analisaria um município e chamaria isso de mapa do estado.
- *
- * Meio estado é um corte grosso de propósito: serve para separar disputa
- * estadual de disputa municipal, não para afinar amostra.
- */
 export const COBERTURA_MINIMA_DO_PLEITO = 0.5;
 
 export type PleitoDescartado = {
@@ -47,37 +28,13 @@ export type PleitoDescartado = {
 
 export type SelecaoDePleitos = {
   atual: CandidateContest;
-  /** Pleito de comparação. null quando só um pleito tem cobertura estadual. */
   anterior: CandidateContest | null;
-  /** true quando `anterior` disputou OUTRO cargo que `atual`. */
   entreCargos: boolean;
-  /**
-   * Ressalva que acompanha toda classificação derivada da comparação, quando
-   * ela cruza cargos. Vai para `avisos` de cada território e para o cabeçalho
-   * da janela — não fica só aqui.
-   */
   avisoDeComparacao: string | null;
-  /** Pleitos fora da conta por cobertura, com o número que os excluiu. */
   descartados: PleitoDescartado[];
-  /** Quantos municípios um pleito precisava alcançar para entrar. */
   minimoDeMunicipios: number;
 };
 
-/**
- * Escolhe o pleito de referência e o de comparação.
- *
- * Critério: cobertura territorial primeiro, recência depois. Entre os pleitos
- * que alcançam meio estado, o mais recente é a referência; a comparação é o
- * mais recente dos restantes, preferindo o MESMO cargo.
- *
- * Quando não há dois pleitos do mesmo cargo — que é o caso aqui — a
- * comparação atravessa cargos, e isso é permitido por um motivo específico:
- * o lift já é uma razão contra a taxa de referência do próprio pleito, então
- * comparar lift de 2022 com lift de 2018 compara duas posições relativas, não
- * duas taxas absolutas de universos diferentes. Continua sendo uma escolha
- * discutível, e por isso ela sai declarada em `avisoDeComparacao` em vez de
- * acontecer em silêncio. Quem discordar troca o critério aqui, num lugar só.
- */
 export function selecionarPleitos(
   dataset: CandidateDataset,
   totalDeMunicipios: number,
@@ -127,7 +84,7 @@ export function selecionarPleitos(
         `${anterior?.electionYear}. O snapshot não traz dois pleitos do mesmo ` +
         "cargo com cobertura estadual. O lift é uma posição relativa dentro de " +
         "cada pleito, o que torna a comparação possível, mas ela mistura " +
-        "disputas de natureza diferente. Leia a tendência com essa ressalva."
+        "disputas de natureza diferente — leia a tendência com essa ressalva."
       : null,
     descartados,
     minimoDeMunicipios,
@@ -135,9 +92,7 @@ export function selecionarPleitos(
 }
 
 export type StatusDoInsumo = {
-  /** false = o tipo não pode ser calculado; a lista dele não é "vazia". */
   disponivel: boolean;
-  /** Por que falta, e o que precisaria existir. Vazio quando disponível. */
   motivo: string;
 };
 
@@ -145,43 +100,18 @@ export type InsumosPorTipo = Record<OpportunityTypeId, StatusDoInsumo>;
 
 const DISPONIVEL: StatusDoInsumo = { disponivel: true, motivo: "" };
 
-/**
- * O que cada tipo precisa para existir, verificado contra o dado real.
- *
- * A verificação é feita sobre o snapshot carregado, não sobre uma lista fixa
- * de "tipos suportados": no dia em que o ETL do bloco partidário rodar, os
- * dois tipos que dependem dele voltam sozinhos, sem editar código.
- */
-export function avaliarInsumos(argumentos: {
-  selecao: SelecaoDePleitos;
-  metricas: ContestMetrics;
-  ancoras: TerritoryMetrics[];
-  /** Quantos territórios receberam similaridade contra as âncoras. */
-  territoriosComSimilaridade: number;
-  /** Quantos territórios têm comparecimento apurado no snapshot. */
-  territoriosComComparecimento: number;
-}): InsumosPorTipo {
-  const {
-    selecao,
-    metricas,
-    ancoras,
-    territoriosComSimilaridade,
-    territoriosComComparecimento,
-  } = argumentos;
-
-  const comBloco = metricas.territorios.filter(
-    (territorio) => territorio.participacaoNoBloco !== null,
-  ).length;
-
-  const semAnterior: StatusDoInsumo = {
+function semAnterior(selecao: SelecaoDePleitos): StatusDoInsumo {
+  return {
     disponivel: false,
     motivo:
       "Depende de duas eleições comparáveis; o snapshot da candidatura traz " +
       `apenas um pleito com cobertura de pelo menos ${selecao.minimoDeMunicipios} ` +
       "municípios. Sem o pleito anterior não há tendência para observar.",
   };
+}
 
-  const semBloco: StatusDoInsumo = {
+function semBloco(metricas: ContestMetrics): StatusDoInsumo {
+  return {
     disponivel: false,
     motivo:
       "Depende da votação do partido por município no mesmo pleito. O campo " +
@@ -191,70 +121,79 @@ export function avaliarInsumos(argumentos: {
       "municipal. Preencher exige processar a votação partidária do cargo " +
       "proporcional correspondente.",
   };
+}
 
-  const semSimilaridade: StatusDoInsumo = {
+function semSimilaridade(ancoras: TerritoryMetrics[]): StatusDoInsumo {
+  return {
     disponivel: false,
     motivo:
       ancoras.length === 0
-        ? "Depende de territórios âncora. Os de desempenho comprovadamente " +
-          "acima da média. E nenhum território do pleito atual atinge o lift " +
+        ? "Depende de territórios âncora — os de desempenho comprovadamente " +
+          "acima da média — e nenhum território do pleito atual atinge o lift " +
           "mínimo com o volume mínimo de válidos. Sem âncora não há perfil de " +
           "referência com que comparar."
         : "Depende de similaridade de perfil, e nenhum território reuniu " +
           "variáveis socioeconômicas suficientes para o cálculo de Gower.",
   };
+}
 
-  const semComparecimento: StatusDoInsumo = {
-    disponivel: false,
-    motivo:
-      "Depende do comparecimento por município, que não existe em nenhum " +
-      "snapshot deste projeto. Exige um ETL novo sobre o detalhe de votação " +
-      "por município e zona do TSE. Enquanto isso, o tipo não é vazio: é " +
-      "incalculável.",
-  };
+const SEM_COMPARECIMENTO: StatusDoInsumo = {
+  disponivel: false,
+  motivo:
+    "Depende do comparecimento por município, que não existe em nenhum " +
+    "snapshot deste projeto. Exige um ETL novo sobre o detalhe de votação " +
+    "por município e zona do TSE. Enquanto isso, o tipo não é vazio: é " +
+    "incalculável.",
+};
 
-  const temAnterior = selecao.anterior !== null;
+export function avaliarInsumos(argumentos: {
+  selecao: SelecaoDePleitos;
+  metricas: ContestMetrics;
+  ancoras: TerritoryMetrics[];
+  territoriosComSimilaridade: number;
+  territoriosComComparecimento: number;
+}): InsumosPorTipo {
+  const {
+    selecao,
+    metricas,
+    ancoras,
+    territoriosComSimilaridade,
+    territoriosComComparecimento,
+  } = argumentos;
+  const comBloco = metricas.territorios.filter(
+    (territorio) => territorio.participacaoNoBloco !== null,
+  ).length;
+  const anterior = selecao.anterior !== null ? DISPONIVEL : semAnterior(selecao);
+  const bloco = comBloco > 0 ? DISPONIVEL : semBloco(metricas);
   const temSimilaridade = territoriosComSimilaridade > 0 && ancoras.length > 0;
+  const similaridade = temSimilaridade ? DISPONIVEL : semSimilaridade(ancoras);
+  const mobilizacao =
+    temSimilaridade && territoriosComComparecimento > 0
+      ? DISPONIVEL
+      : territoriosComComparecimento === 0
+        ? SEM_COMPARECIMENTO
+        : similaridade;
 
   return {
-    consolidacao: temAnterior ? DISPONIVEL : semAnterior,
-    recuperacao: temAnterior ? DISPONIVEL : semAnterior,
-    forcaPessoal: comBloco > 0 ? DISPONIVEL : semBloco,
-    afinidadeNaoConvertida: comBloco > 0 ? DISPONIVEL : semBloco,
-    expansao: temSimilaridade ? DISPONIVEL : semSimilaridade,
-    novaFronteira: temSimilaridade ? DISPONIVEL : semSimilaridade,
-    mobilizacao:
-      temSimilaridade && territoriosComComparecimento > 0
-        ? DISPONIVEL
-        : territoriosComComparecimento === 0
-          ? semComparecimento
-          : semSimilaridade,
+    consolidacao: anterior,
+    recuperacao: anterior,
+    forcaPessoal: bloco,
+    afinidadeNaoConvertida: bloco,
+    expansao: similaridade,
+    novaFronteira: similaridade,
+    mobilizacao,
   };
 }
 
-/** Quantos dos sete tipos têm insumo, para o resumo do cabeçalho. */
 export function contarTiposDisponiveis(insumos: InsumosPorTipo): number {
   return Object.values(insumos).filter((status) => status.disponivel).length;
 }
 
 export type DiagnosticoDeLimiar = {
-  /** O que o limiar separa, em uma linha. */
   rotulo: string;
-  /** O corte em uso, já formatado. */
   corte: string;
   passam: number;
   total: number;
-  /**
-   * true quando o limiar quase não separa nada: deixa passar mais de 95% dos
-   * territórios ou menos de 2%.
-   *
-   * Um corte que aprova 245 de 246 não está classificando — está pintando o
-   * estado inteiro de uma cor e chamando isso de achado. O limiar continua
-   * sendo o configurado (não é papel deste módulo reajustar número por conta
-   * própria, e um limiar movido depois de ver o resultado é justamente o que
-   * o portão estatístico da Rodada 3 existe para impedir), mas a tela precisa
-   * mostrar que ele não está fazendo trabalho nenhum.
-   */
   poucoSeletivo: boolean;
 };
 
@@ -274,14 +213,6 @@ function diagnosticar(
   };
 }
 
-/**
- * Poder de separação de cada limiar sobre o dado carregado.
- *
- * A especificação já mandava exibir os limiares junto do resultado. Isto vai
- * um passo além, por um motivo aprendido no dado real: exibir "≥ 70%" não
- * conta que 245 dos 246 municípios passam nesse corte. Os dois números juntos
- * são a informação; o limiar sozinho parece critério e pode ser cenário.
- */
 export function diagnosticarLimiares(
   metricas: ContestMetrics,
   similaridades: ReadonlyMap<string, number | null>,

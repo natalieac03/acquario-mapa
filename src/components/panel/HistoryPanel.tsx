@@ -1,3 +1,7 @@
+/**
+ * Aba Histórico: municípios visitados recentemente, com favoritar e mandar para a
+ * comparação.
+ */
 import { ESTADO } from "../../config/estado.ts";
 import {
   Bookmark,
@@ -199,7 +203,7 @@ export function HistoryPanel({
               <TerritoryRow
                 key={municipality.ibgeCode}
                 municipality={municipality}
-                detail={`Salvo · #${municipality.stateRank} em ${ESTADO.nome}`}
+                detail={`Salvo · #${municipality.stateRank} ${ESTADO.em}`}
                 favorite
                 compared={comparison.includes(municipality.ibgeCode)}
                 comparisonFull={comparisonFull}

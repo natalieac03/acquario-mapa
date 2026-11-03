@@ -1,24 +1,17 @@
 /**
- * Gerador dos RELATÓRIOS EM PDF para inspeção humana.
- *
- * Roda com:
- *   node --experimental-strip-types scripts/dev/gerar-relatorios-pdf.ts
- *
- * Escreve em /tmp/relatorios três documentos do MESMO pleito, mudando apenas o
- * que estava selecionado na tela quando o relatório foi pedido:
- *
- *   1. sem filtro nenhum;
- *   2. com "Mulheres no cadastro" em destaque;
- *   3. com "Penetração eleitoral" em destaque;
- *
- * e um quarto com o anexo municipal LIGADO, para conferir a opção que sai
- * desligada por padrão. Depois compara os três: as seções de indicador têm de
- * ser as mesmas, o universo de municípios idêntico e o título igual — só a
- * ordem e o capítulo em destaque podem mudar.
- *
- * Os dados são SINTÉTICOS e inline, gerados por um LCG com semente fixa: o
- * arquivo sai idêntico a cada execução, o que torna a inspeção visual
- * comparável entre rodadas. Nenhum número aqui é apuração de ninguém.
+ * Gerador dos RELATÓRIOS EM PDF para inspeção humana:
+ * `node --experimental-strip-types scripts/dev/gerar-relatorios-pdf.ts [pasta]`
+ * (padrão /tmp/relatorios; a pasta no argumento põe duas rodadas lado a lado).
+ * Documentos do MESMO pleito mudando só o que estava selecionado na tela: sem
+ * filtro, "Mulheres no cadastro" e "Penetração eleitoral" em destaque, os três
+ * de novo na versão resumida, um com o anexo municipal LIGADO (padrão desligado)
+ * e o Excel do mesmo recorte. Confere que seções de indicador, universo de
+ * municípios e título são iguais — só ordem e capítulo em destaque mudam.
+ * Dados SINTÉTICOS (nomes reais de Goiás, números inventados), LCG de semente
+ * fixa: sai idêntico a cada execução. Eleitorado com cauda longa; desempenho de
+ * ~1% a ~9% dos válidos, maior onde há mais eleitoras (cruzamentos visíveis). Alguns municípios entram sem
+ * válidos, alfabetização ou socioeconômico apurados: saem do universo contado,
+ * nunca valendo zero.
  */
 
 import { mkdir, writeFile } from "node:fs/promises";
@@ -27,28 +20,24 @@ import type {
   CandidateDataset,
   CandidateMunicipio,
   StatsIndicatorSource,
-} from "../../src/types/candidate.ts";
+} from "../../src/types/candidate/index.ts";
 import type { AnalysisMetricId } from "../../src/types/analysis.ts";
-import type { ReportVariant } from "../../src/utils/reportModel.ts";
+import type { ReportVariant } from "../../src/utils/reportModel/index.ts";
 import { buildReportDataset } from "../../src/utils/reportDataset.ts";
 import { buildPdfBuffer, renderReportPdf } from "../../src/utils/exportPdf.ts";
 import { buildWorkbookBuffer } from "../../src/utils/exportExcel.ts";
-import { buildReportFilename } from "../../src/utils/reportModel.ts";
-import { buildContestReport } from "../../src/utils/reportStats.ts";
+import { buildReportFilename } from "../../src/utils/reportModel/index.ts";
+import { buildContestReport } from "../../src/utils/reportStats/index.ts";
 
-/* A pasta de saída pode vir no argumento, para gerar duas rodadas lado a lado
-   sem uma sobrescrever a outra. */
 const DESTINO = process.argv[2] ?? "/tmp/relatorios";
 const AGORA = new Date("2026-08-17T17:32:00Z");
 
-/* Gerador determinístico: mesma semente, mesmo arquivo, toda execução. */
 let semente = 20260817;
 function aleatorio() {
   semente = (semente * 1103515245 + 12345) % 2147483648;
   return semente / 2147483648;
 }
 
-/** Municípios de Goiás — nomes reais, números inventados. */
 const NOMES = [
   "Goiânia", "Aparecida de Goiânia", "Anápolis", "Rio Verde", "Luziânia",
   "Águas Lindas de Goiás", "Valparaíso de Goiás", "Trindade", "Formosa",
@@ -74,30 +63,22 @@ type Cidade = {
   votos: number;
   validos: number;
   posicao: number | null;
-  /** Alguns municípios entram sem alfabetização/socioeconômico apurado. */
   temLiteracia: boolean;
   temSocioeconomico: boolean;
   temIdade: boolean;
 };
 
 const CIDADES: Cidade[] = NOMES.map((nome, indice) => {
-  // Eleitorado com cauda longa, como um estado real: uma capital, algumas
-  // cidades médias e dezenas de municípios pequenos.
   const eleitorado = Math.round(
     900_000 * Math.exp(-indice / 7) + 2_400 + aleatorio() * 6_000,
   );
   const validos = Math.round(eleitorado * (0.74 + aleatorio() * 0.08));
-  // A votação acompanha o eleitorado, com desempenho relativo variando entre
-  // ~1% e ~9% dos válidos — e o desempenho cresce um pouco onde o eleitorado
-  // feminino é maior, para os cruzamentos terem o que mostrar.
   const desempenho = 1.2 + (indice % 11) * 0.55 + aleatorio() * 1.6;
   return {
     ibge: `52${String(1000 + indice * 7).padStart(5, "0")}`,
     nome,
     eleitorado,
     votos: Math.max(1, Math.round((validos * desempenho) / 100)),
-    // Um em cada onze municípios sem total de válidos apurado: é o caso que
-    // precisa sair do universo analítico contado, e nunca valendo zero.
     validos: indice % 11 === 5 ? 0 : validos,
     posicao: indice % 13 === 7 ? null : 1 + (indice % 9),
     temLiteracia: indice % 9 !== 4,
@@ -135,8 +116,8 @@ const contestAtual: CandidateContest = {
   round: 1,
   candidatura: {
     sqCandidato: "520001",
-    nomeCompleto: "CANDIDATA EXEMPLO",
-    nomeUrna: "Paulo Pimenta",
+    nomeCompleto: "ADRIANA ACCORSI",
+    nomeUrna: "Dra. Adriana Accorsi",
     partido: "PT",
     numero: "1313",
     situacaoCandidatura: "Deferido",
@@ -160,7 +141,7 @@ const dataset: CandidateDataset = {
   metadata: {
     schemaVersion: 1,
     state: "GO",
-    slug: "candidata-principal",
+    slug: "adriana-accorsi",
     pleitos: 1,
     anos: [2022],
     cargos: ["Deputado Federal"],
@@ -298,8 +279,6 @@ const VARIANTES: Variante[] = [
     anexo: true,
     versao: "completo",
   },
-  /* As mesmas três seleções na VERSÃO RESUMIDA — o mesmo recorte, o mesmo
-     dado, o mesmo dia: é a comparação que a inspeção visual precisa. */
   {
     arquivo: "5-resumido-sem-filtro",
     rotulo: "RESUMIDO · sem filtro",
@@ -373,8 +352,6 @@ for (const variante of VARIANTES) {
   );
 }
 
-/* A pasta de trabalho do mesmo recorte, para conferir que o Excel continua
-   íntegro depois da reestruturação do PDF. */
 const paraExcel = buildContestReport({
   dataset,
   contest: contestAtual,
@@ -386,10 +363,6 @@ await writeFile(
   `${DESTINO}/${buildReportFilename(paraExcel, "xlsx")}`,
   Buffer.from(await buildWorkbookBuffer(paraExcel)),
 );
-
-/* ----------------------------------------------------------------------- */
-/* Conferência entre as variantes                                          */
-/* ----------------------------------------------------------------------- */
 
 const completos = gerados.filter((item) => item.variante.versao === "completo");
 const resumidos = gerados.filter((item) => item.variante.versao === "resumido");

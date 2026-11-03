@@ -1,14 +1,15 @@
+/** Legenda da camada de espectro: faixas, modo das faixas e a onda de pesquisa usada. */
 import { RotateCcw, Scale } from "lucide-react";
 import type { AnalysisBand } from "../types/analysis";
 import type { SpectrumBandMode, SpectrumMetricId } from "../types/spectrum";
-import { ALL_ANALYSIS_BANDS } from "../utils/analysis";
+import { ALL_ANALYSIS_BANDS } from "../utils/analysis/index.ts";
 import { formatInteger, MISSING_DATA_COLOR } from "../utils/electorate";
 import {
   getSpectrumBandLabel,
   getSpectrumMetricColors,
   getSpectrumRangeLabel,
   getSpectrumShiftBandLabel,
-} from "../utils/spectrum";
+} from "../utils/spectrum/index.ts";
 
 type SpectrumLegendProps = {
   metricId: SpectrumMetricId;

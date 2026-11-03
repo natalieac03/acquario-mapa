@@ -10,7 +10,7 @@ do outro.
 
 O fixture cobre:
 
-* seção 96, que muda do CTG (bairro Centro) para a Escola (bairro Vila Nova)
+* seção 96, que muda do COMUNITARIO (bairro Centro) para a Escola (bairro Vila Nova)
   entre os turnos — os votos de cada turno têm de cair no local daquele turno;
 * seção 97, que fica na mesma escola nos dois turnos — o eleitorado não pode ser
   somado duas vezes só porque a linha aparece duas vezes;
@@ -30,11 +30,15 @@ Uso:
 
 Resultado esperado (conferido por --check):
 
-    2022-1-1 Presidente turno 1: 300 votos  -> tudo no CTG (Centro)
-    2022-1-2 Presidente turno 2: 570 votos  -> 500 na Escola (Vila Nova), 70 no CTG
-    2022-3-1 Governador  turno 1: 150 votos -> tudo no CTG (Centro)
-    Eleitorado: CTG 550, Escola 300
+    2022-1-1 Presidente turno 1: 300 votos  -> tudo no COMUNITARIO (Centro)
+    2022-1-2 Presidente turno 2: 570 votos  -> 500 na Escola (Vila Nova), 70 no COMUNITARIO
+    2022-3-1 Governador  turno 1: 150 votos -> tudo no COMUNITARIO (Centro)
+    Eleitorado: COMUNITARIO 550, Escola 300
 """
+
+# - O cadastro de locais traz uma linha por seção POR TURNO: a 96 em prédios diferentes, a 97 no
+#   mesmo prédio nos dois turnos (e contada uma vez só no eleitorado).
+# - _places_file aceita places-<uf>.json ou o legado places.json.
 
 from __future__ import annotations
 
@@ -46,10 +50,13 @@ import sys
 from pathlib import Path
 from zipfile import ZIP_DEFLATED, ZipFile
 
-STATE = "GO"
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+from estado import CAPITAL_IBGE  # noqa: E402
+from estado import UF as STATE  # noqa: E402
+
 SOURCE_ENCODING = "latin-1"
-TSE_CODE = "88013"
-IBGE_CODE = "4314902"
+TSE_CODE = "93734"
+IBGE_CODE = CAPITAL_IBGE
 
 PLACE_COLUMNS = [
     "DT_GERACAO", "AA_ELEICAO", "DT_ELEICAO", "DS_ELEICAO", "NR_TURNO", "SG_UF",
@@ -105,15 +112,15 @@ def write_zip(path: Path, member: str, columns: list[str], rows: list[dict[str, 
         archive.writestr(member, buffer.getvalue().encode(SOURCE_ENCODING))
 
 
-CTG = dict(
-    NR_LOCAL_VOTACAO="1198", NM_LOCAL_VOTACAO="CTG SENTINELA DA QUERENCIA",
-    DS_ENDERECO="RUA PETROPOLIS, 709", NM_BAIRRO="CENTRO", NR_CEP="95200000",
-    NR_LATITUDE="-28.512333", NR_LONGITUDE="-50.948731",
+COMUNITARIO = dict(
+    NR_LOCAL_VOTACAO="1198", NM_LOCAL_VOTACAO="CENTRO COMUNITARIO SINTETICO",
+    DS_ENDERECO="RUA SINTETICA 4, 709", NM_BAIRRO="CENTRO", NR_CEP="74000000",
+    NR_LATITUDE="-16.679900", NR_LONGITUDE="-49.255400",
 )
 ESCOLA = dict(
     NR_LOCAL_VOTACAO="1791", NM_LOCAL_VOTACAO="ESCOLA MUNICIPAL PEDRO ALVARES CABRAL",
-    DS_ENDERECO="RUA MARCO AURELIO, 191", NM_BAIRRO="VILA NOVA", NR_CEP="95211191",
-    NR_LATITUDE="-28.51142969", NR_LONGITUDE="-50.94959998",
+    DS_ENDERECO="RUA SINTETICA 220, 191", NM_BAIRRO="VILA NOVA", NR_CEP="74643010",
+    NR_LATITUDE="-16.66980000", NR_LONGITUDE="-49.24310000",
 )
 TURNO_1 = dict(NR_TURNO="1", DT_ELEICAO="02/10/2022", DS_ELEICAO="1º Turno")
 TURNO_2 = dict(NR_TURNO="2", DT_ELEICAO="30/10/2022", DS_ELEICAO="2º Turno")
@@ -144,12 +151,10 @@ def build(target: Path) -> None:
         "eleitorado_local_votacao_2022.csv",
         PLACE_COLUMNS,
         [
-            # seção 96: muda de local entre os turnos
-            place_row(NR_SECAO="96", QT_ELEITOR_SECAO="300", **TURNO_1, **CTG),
+            place_row(NR_SECAO="96", QT_ELEITOR_SECAO="300", **TURNO_1, **COMUNITARIO),
             place_row(NR_SECAO="96", QT_ELEITOR_SECAO="300", **TURNO_2, **ESCOLA),
-            # seção 97: mesmo local nos dois turnos
-            place_row(NR_SECAO="97", QT_ELEITOR_SECAO="250", **TURNO_1, **CTG),
-            place_row(NR_SECAO="97", QT_ELEITOR_SECAO="250", **TURNO_2, **CTG),
+            place_row(NR_SECAO="97", QT_ELEITOR_SECAO="250", **TURNO_1, **COMUNITARIO),
+            place_row(NR_SECAO="97", QT_ELEITOR_SECAO="250", **TURNO_2, **COMUNITARIO),
         ],
     )
 
@@ -170,8 +175,8 @@ def build(target: Path) -> None:
     )
 
     write_zip(
-        target / "votacao_secao_2022_GO.zip",
-        "votacao_secao_2022_GO.csv",
+        target / f"votacao_secao_2022_{STATE}.zip",
+        f"votacao_secao_2022_{STATE}.csv",
         VOTE_COLUMNS,
         [
             vote_row("3", NR_TURNO="1", DT_ELEICAO="02/10/2022", NR_SECAO="96",
@@ -180,13 +185,19 @@ def build(target: Path) -> None:
     )
 
 
+def _places_file(out_dir: Path) -> Path:
+    candidatos = sorted(out_dir.glob("places*.json"))
+    if len(candidatos) != 1:
+        raise SystemExit(f"esperava um places*.json em {out_dir}, achou {candidatos}")
+    return candidatos[0]
+
+
 def check(out_dir: Path) -> int:
-    """Confere a saída do processamento contra o resultado esperado."""
     failures: list[str] = []
 
     places = {
         place["id"]: place
-        for place in json.loads((out_dir / "places.json").read_text(encoding="utf-8"))["places"]
+        for place in json.loads(_places_file(out_dir).read_text(encoding="utf-8"))["places"]
     }
     for place_id, expected in EXPECTED_ELECTORATE.items():
         actual = places.get(place_id, {}).get("electorate")
@@ -210,8 +221,8 @@ def check(out_dir: Path) -> int:
         return 1
 
     print("Fixture de turnos: votos e eleitorado conferem em todos os pleitos.")
-    print("  turno 1 -> 300 no CTG (Centro)")
-    print("  turno 2 -> 500 na Escola (Vila Nova) + 70 no CTG (Centro)")
+    print("  turno 1 -> 300 no COMUNITARIO (Centro)")
+    print("  turno 2 -> 500 na Escola (Vila Nova) + 70 no COMUNITARIO (Centro)")
     return 0
 
 

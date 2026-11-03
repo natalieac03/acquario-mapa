@@ -1,9 +1,13 @@
+/**
+ * Legenda das métricas de eleitorado (TSE/IBGE): faixas clicáveis, ano de referência e
+ * municípios sem dado.
+ */
 import { BarChart3, RotateCcw } from "lucide-react";
 import type { AnalysisBand, AnalysisMetricId } from "../types/analysis";
 import {
   ALL_ANALYSIS_BANDS,
   getAnalysisRangeLabel,
-} from "../utils/analysis";
+} from "../utils/analysis/index.ts";
 import { ELECTORATE_COLORS, MISSING_DATA_COLOR } from "../utils/electorate";
 
 type ElectorateLegendProps = {

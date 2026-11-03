@@ -1,54 +1,41 @@
 /**
- * Cores das legendas partidárias e a rampa que elas geram no mapa.
+ * Cores das legendas partidárias e a rampa de cinco tons que elas geram no mapa.
  *
- * POR QUE UMA RAMPA, E NÃO A COR CHAPADA
- * --------------------------------------
- * O mapa de emendas é um coroplético: a cor precisa carregar DUAS
- * informações ao mesmo tempo — de quem é o recorte (a legenda) e quanto o
- * município recebeu (a intensidade). Pintar tudo com a cor sólida do partido
- * perderia a segunda, e é justamente a que faz o mapa valer alguma coisa.
- *
- * Então a cor da legenda vira o extremo escuro de uma rampa de cinco passos,
- * clareada em direção a um bege quase branco. Quem olha reconhece o partido
- * pelo matiz e lê o volume pela saturação — a mesma gramática das outras
- * camadas, só que tingida.
- *
- * SOBRE OS PARES DE SIGLAS
- * ------------------------
- * PMDB/MDB, PPS/CIDADANIA, PRB/REPUBLICANOS e SD/SOLIDARIEDADE são o mesmo
- * partido em momentos diferentes da história. Como as emendas cobrem
- * 2010–2026, as duas grafias aparecem no mesmo recorte e recebem a MESMA
- * cor de propósito: são a mesma força política, e pintá-las de cores
- * diferentes sugeriria uma divisão que não existe. (A soma continua
- * separada, porque o dado do TSE as registra separadamente — juntar seria
- * inventar.)
+ * - Rampa, não cor chapada: o mapa de emendas é coroplético e a cor carrega de
+ *   quem é o recorte (matiz) e quanto o município recebeu (saturação). A cor da
+ *   legenda é o extremo escuro (faixa 4, sem alteração, para o partido ser
+ *   reconhecido onde mais destinou) e clareia até o bege CLARO das outras camadas.
+ * - Os pesos de mistura não são lineares: mantêm contraste entre faixas vizinhas
+ *   mesmo nas cores escuras (PP, PDT), onde a escala linear achataria os passos.
+ * - PMDB/MDB, PPS/CIDADANIA, PRB/REPUBLICANOS e SD/SOLIDARIEDADE são o mesmo
+ *   partido em épocas diferentes (as emendas cobrem 2010–2026) e têm a MESMA cor
+ *   de propósito; a soma segue separada, como o TSE registra.
+ * - CINZA_SEM_LEGENDA é para categorias que não são legenda, nunca de partido.
  */
-
 export const CORES_PARTIDOS: Record<string, string> = {
-  PSDB: "#0057B8", // azul
-  PP: "#1E3A8A", // azul-marinho
-  PT: "#D71920", // vermelho
-  PSD: "#00A6A6", // turquesa
-  PMDB: "#00843D", // verde
+  PSDB: "#0057B8",
+  PP: "#1E3A8A",
+  PT: "#D71920",
+  PSD: "#00A6A6",
+  PMDB: "#00843D",
   MDB: "#00843D",
-  DEM: "#65A30D", // verde-limão escuro
-  PTB: "#4338CA", // índigo
-  PDT: "#991B1B", // vinho
-  SOLIDARIEDADE: "#F97316", // laranja
+  DEM: "#65A30D",
+  PTB: "#4338CA",
+  PDT: "#991B1B",
+  SOLIDARIEDADE: "#F97316",
   SD: "#F97316",
-  PR: "#2563EB", // azul-real
+  PR: "#2563EB",
   PL: "#2563EB",
-  PPS: "#A16207", // mostarda
+  PPS: "#A16207",
   CIDADANIA: "#A16207",
-  PSL: "#D69E00", // dourado
-  PSB: "#F04E23", // coral
-  REPUBLICANOS: "#0891B2", // azul-ciano
+  PSL: "#D69E00",
+  PSB: "#F04E23",
+  REPUBLICANOS: "#0891B2",
   PRB: "#0891B2",
-  PRP: "#9333EA", // violeta
-  OUTROS: "#6B7280", // cinza
+  PRP: "#9333EA",
+  OUTROS: "#6B7280",
 };
 
-/** Categorias que não são legenda; cinza neutro, nunca cor de partido. */
 export const CINZA_SEM_LEGENDA = "#A9A09A";
 
 export function corDoPartido(partido: string | null | undefined): string {
@@ -81,21 +68,10 @@ function rgbParaHex(r: number, g: number, b: number): string {
   return `#${par(r)}${par(g)}${par(b)}`;
 }
 
-/** Base do clareamento: o mesmo bege das outras camadas, para não destoar. */
 const CLARO: [number, number, number] = [244, 238, 233];
 
-/**
- * Cinco tons, do mais claro (faixa 0) ao mais escuro (faixa 4).
- *
- * A faixa 4 é a cor da legenda sem alteração — para o partido ser
- * reconhecível de imediato nos municípios onde ele mais destinou, que é onde
- * o olho vai primeiro.
- */
 export function rampaDoPartido(partido: string | null | undefined): string[] {
   const [r, g, b] = hexParaRgb(corDoPartido(partido));
-  // Pesos escolhidos para manter contraste legível entre faixas vizinhas
-  // mesmo nas cores já escuras (PP, PDT), onde uma escala linear achataria
-  // os dois primeiros passos.
   return [0.82, 0.62, 0.4, 0.2, 0].map((mistura) =>
     rgbParaHex(
       r + (CLARO[0] - r) * mistura,

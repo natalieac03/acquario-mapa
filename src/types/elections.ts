@@ -1,15 +1,20 @@
+/**
+ * Histórico eleitoral (Presidente e Governador) por município, e o estado e o
+ * modelo da camada de eleições.
+ * - metadata.state é string: a conferência de que o snapshot é do estado
+ *   configurado é de runtime, contra `ESTADO.uf`, feita por quem carrega o
+ *   arquivo. status "pendente" só no placeholder inicial.
+ * - Com o snapshot pendente (nenhum pleito) os ids do estado ficam VAZIOS, nunca
+ *   apontando para um pleito inventado.
+ * - No modelo, comparisonCandidate é null quando o pleito comparado não tem
+ *   candidatura equivalente, e metricId é a métrica efetiva (cai em "share"
+ *   quando o swing não está disponível).
+ */
 import type { AnalysisBand, AnalysisSortDirection } from "./analysis";
 import type { MunicipalityProfile } from "./electorate";
 
 export type ElectionMetadata = {
-  /**
-   * UF do snapshot. Era o literal "GO" no tipo, o que fazia o compilador
-   * IMPOR o estado errado em qualquer outra instalação. A conferência de que
-   * o snapshot pertence ao estado configurado é de runtime, contra
-   * `ESTADO.uf`, feita por quem carrega o arquivo.
-   */
   state: string;
-  /** "pendente" no placeholder inicial, ausente depois de gerar os dados. */
   status?: string;
   years: number[];
   offices: string[];
@@ -69,10 +74,6 @@ export type ElectionDataset = {
 
 export type ElectionMetricId = "share" | "votes" | "swing";
 
-/**
- * Estado da camada de eleições. Com o snapshot ainda pendente (nenhum pleito)
- * os identificadores ficam VAZIOS, nunca apontando para um pleito inventado.
- */
 export type ElectionState = {
   contestId: string;
   candidateId: string;
@@ -101,9 +102,7 @@ export type ElectionModel = {
   contest: ElectionContest;
   candidate: ElectionCandidate;
   comparisonContest: ElectionContest;
-  /** Null quando o pleito comparado não tem candidatura equivalente. */
   comparisonCandidate: ElectionCandidate | null;
-  /** Métrica efetiva: cai em "share" quando o swing não está disponível. */
   metricId: ElectionMetricId;
   metricLabel: string;
   metricShortLabel: string;

@@ -3,7 +3,7 @@
 # gerar_dados.sh — baixa os dados públicos (TSE + IBGE) e gera TODOS os JSONs
 # que ainda faltam na plataforma:
 #
-#   1. src/data/polling/places.json + votes-*.json  (camada "Locais")
+#   1. src/data/polling/places-<uf>.json + votes-*.json  (camada "Locais")
 #   2. src/data/party-votes.json                    (eleições 2020/2024)
 #   3. src/data/age-structure.json                  (Censo 2022, 16+ anos)
 #
@@ -16,15 +16,6 @@
 # ele continua de onde parou. Os ZIPs ficam em dados_tse/ (fora do git).
 # =============================================================================
 set -euo pipefail
-
-# Identidade da instalação vem do campanha.conf, nunca cravada no script.
-cd "$(dirname "$0")"
-ler_conf() { grep -E "^$1=" campanha.conf | head -1 | cut -d= -f2- | tr -d "\""; }
-UF="$(ler_conf ESTADO_UF)"
-NOME_ESTADO="$(ler_conf ESTADO_NOME)"
-MUNICIPIOS="$(ler_conf ESTADO_MUNICIPIOS)"
-ANOS_TRAJETORIA="$(ler_conf CANDIDATA_ANOS)"
-echo "Instalação: $NOME_ESTADO ($UF) · trajetória: $ANOS_TRAJETORIA"
 
 cd "$(dirname "$0")"
 
@@ -81,6 +72,16 @@ fi
 
 echo "Usando $($PYTHON --version) ($PYTHON)."
 
+# Cadastro de locais processado: places-<uf>.json, o nome que o frontend carrega
+# (src/utils/pollingData.ts). A UF vem de scripts/estado.py, a mesma fonte do ETL.
+# Sigla e nome também: os pacotes do TSE se chamam *_<UF>.zip, e nenhuma UF
+# fica escrita neste script (estadoLiterais.test.ts confere).
+UF="$("$PYTHON" -c 'import sys; sys.path.insert(0, "scripts"); import estado; print(estado.UF)')"
+NOME_ESTADO="$("$PYTHON" -c 'import sys; sys.path.insert(0, "scripts"); import estado; print(estado.NOME)')"
+UF_MINUSCULA="$("$PYTHON" -c 'import sys; sys.path.insert(0, "scripts"); import estado; print(estado.UF.lower())')"
+LOCAIS_JSON="src/data/polling/places-${UF_MINUSCULA}.json"
+export LOCAIS_JSON
+
 # --- Downloader com retomada -------------------------------------------------
 baixar() { # baixar <url> <destino>
   local url="$1" dest="$2"
@@ -90,9 +91,9 @@ baixar() { # baixar <url> <destino>
   fi
   echo "  Baixando $(basename "$dest")..."
   if command -v wget >/dev/null; then
-    wget -c -nv --show-progress --user-agent="$AGENTE" -O "$dest" "$url"
+    wget -c -q --show-progress -O "$dest" "$url"
   elif command -v curl >/dev/null; then
-    curl -L -C - --retry 3 -A "$AGENTE" -o "$dest" "$url"
+    curl -L -C - --retry 3 -o "$dest" "$url"
   else
     echo "ERRO: nem wget nem curl instalados. Instale com: sudo apt install wget" >&2
     exit 1
@@ -118,9 +119,9 @@ tentar_baixar() { # tentar_baixar <url> <destino>  -> retorna 1 se a URL não ex
   local url="$1" dest="$2"
   if [[ -f "$dest.ok" ]]; then return 0; fi
   if command -v wget >/dev/null; then
-    if ! wget -c -nv --show-progress --user-agent="$AGENTE" -O "$dest" "$url"; then rm -f "$dest"; return 1; fi
+    if ! wget -c -q --show-progress -O "$dest" "$url"; then rm -f "$dest"; return 1; fi
   else
-    if ! curl -fL -C - --retry 3 -A "$AGENTE" -o "$dest" "$url"; then rm -f "$dest"; return 1; fi
+    if ! curl -fL -C - --retry 3 -o "$dest" "$url"; then rm -f "$dest"; return 1; fi
   fi
   $PYTHON - "$dest" <<'PY' || { rm -f "$dest"; return 1; }
 import sys, zipfile
@@ -140,10 +141,9 @@ if ! grep -q '^dados_tse/$' .gitignore 2>/dev/null; then
 fi
 
 CDN="https://cdn.tse.jus.br/estatistica/sead/odsele"
-AGENTE="Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0 Safari/537.36"
 
 # Candidatura em foco: quem define é o campanha.conf, aplicado por
-# scripts/aplicar_campanha.sh — este gerador cuida da camada de ESTADO
+# scripts/aplicar_campanha.py — este gerador cuida da camada de ESTADO
 # (TSE/IBGE) e não conhece candidatura. A promessa antiga de "trocar aqui é
 # tudo o que se precisa" era falsa: nome também vivia no App, no agente e no
 # backend. Agora o lugar é um só, e não é este.
@@ -160,13 +160,13 @@ FORCAR="${FORCAR:-}"
 echo
 echo "=== PASSO 0 de 5: base territorial (eleitorado e indicadores do IBGE) ==="
 echo "  Este passo NÃO existia na versão do Rio Grande do Sul: lá esses"
-echo "  arquivos já vinham prontos no repositório. Em Goiás eles nascem aqui."
+echo "  arquivos já vinham prontos no repositório. Em ${NOME_ESTADO} eles nascem aqui."
 echo "  (O histórico eleitoral também nasce aqui, mas no PASSO 1c: ele depende"
 echo "   de pacotes que só são baixados nos passos 1 e 1b.)"
 
 # --- Eleitorado e correspondência TSE/IBGE ---------------------------------
-baixar "$CDN/perfil_eleitorado/perfil_eleitorado_ATUAL.zip" \
-  dados_tse/perfil_eleitorado_ATUAL.zip
+baixar "$CDN/perfil_eleitorado/perfil_eleitorado_2026.zip" \
+  dados_tse/perfil_eleitorado_2026.zip
 # URL conferida no portal de dados abertos do TSE, conjunto "Códigos oficiais
 # de UF e municípios segundo o TSE e o IBGE".
 baixar "$CDN/municipio_tse_ibge/municipio_tse_ibge.zip" \
@@ -174,9 +174,9 @@ baixar "$CDN/municipio_tse_ibge/municipio_tse_ibge.zip" \
 
 if [[ ! -s src/data/electorate.json ]] || \
    grep -q '"status": *"pendente"' src/data/electorate.json; then
-  echo "  Gerando o eleitorado de Goiás..."
+  echo "  Gerando o eleitorado de ${NOME_ESTADO}..."
   $PYTHON scripts/process_tse.py \
-    --profile-zip dados_tse/perfil_eleitorado_ATUAL.zip \
+    --profile-zip dados_tse/perfil_eleitorado_2026.zip \
     --mapping-zip dados_tse/municipio_tse_ibge.zip
 else
   echo "  [ok] eleitorado já gerado."
@@ -197,7 +197,7 @@ echo "  (2018 fica de fora: o histórico municipal já cobre aquele ano.)"
 baixar "$CDN/votacao_secao/votacao_secao_2022_${UF}.zip" dados_tse/secoes/votacao_secao_2022_${UF}.zip
 baixar "$CDN/votacao_secao/votacao_secao_2022_BR.zip" dados_tse/secoes/votacao_secao_2022_BR.zip
 # 2024 é eleição municipal: não existe pacote nacional de votação por seção.
-tentar_baixar "$CDN/votacao_secao/votacao_secao_2024_${UF}.zip" "dados_tse/secoes/votacao_secao_2024_${UF}.zip" || echo "  (2024 fica de fora; camada Locais só com 2022)"
+baixar "$CDN/votacao_secao/votacao_secao_2024_${UF}.zip" dados_tse/secoes/votacao_secao_2024_${UF}.zip
 
 # Um cadastro de locais POR ANO: o TSE renumera seções entre eleições, então
 # casar os votos de 2024 com o mapa de seções de 2022 jogaria voto no bairro
@@ -228,8 +228,8 @@ baixar "$CDN/consulta_cand/consulta_cand_2024.zip" dados_tse/candidaturas/consul
 
 echo
 PASSO1_PRONTO=1
-if [[ ! -s src/data/polling/places.json ]] || \
-   grep -q '"status": *"pendente"' src/data/polling/places.json; then
+if [[ ! -s "$LOCAIS_JSON" ]] || \
+   grep -q '"status": *"pendente"' "$LOCAIS_JSON"; then
   PASSO1_PRONTO=0
 fi
 ls src/data/polling/votes-2022-*.json >/dev/null 2>&1 || PASSO1_PRONTO=0
@@ -242,8 +242,9 @@ else
   $PYTHON scripts/process_tse_sections.py \
     --sections-dir dados_tse/secoes \
     --places-file 2022=dados_tse/eleitorado_local_votacao_2022.zip \
+    --places-file 2024=dados_tse/eleitorado_local_votacao_2024.zip \
     --candidates-dir dados_tse/candidaturas \
-    --years 2022
+    --years 2022 2024
 fi
 
 echo
@@ -254,7 +255,7 @@ echo "  candidaturas e — para o recorte por bairro — do cadastro de locais."
 
 mkdir -p dados_tse/locais
 
-for ano in $ANOS_TRAJETORIA; do
+for ano in 2014 2016 2018 2020 2022 2024; do
   tentar_baixar "$CDN/votacao_secao/votacao_secao_${ano}_${UF}.zip" \
     "dados_tse/secoes/votacao_secao_${ano}_${UF}.zip" \
     || echo "  (sem votacao_secao_${ano}_${UF}.zip; o ano fica de fora e o script avisa)"
@@ -289,7 +290,7 @@ else
   # Delegado ao aplicador: ele valida o snapshot contra o campanha.conf antes
   # de escrever qualquer coisa (nome TSE, partido, SQ, UF) e gera junto os
   # artefatos de identidade. Rodar o ETL direto daqui pulava essa validação.
-  bash scripts/aplicar_campanha.sh
+  $PYTHON scripts/aplicar_campanha.py
 fi
 
 echo
@@ -298,7 +299,7 @@ echo "  É o que alimenta a aba Eleições. Reaproveita quase tudo que já foi"
 echo "  baixado: só o pacote nacional de 2018 (Presidente) falta, porque o"
 echo "  PASSO 1 baixa o nacional de 2022 e o PASSO 1b, os estaduais."
 
-# Presidente é eleição nacional: os votos vêm no pacote BR, não no de Goiás.
+# Presidente é eleição nacional: os votos vêm no pacote BR, não no do estado.
 baixar "$CDN/votacao_secao/votacao_secao_2018_BR.zip" \
   dados_tse/secoes/votacao_secao_2018_BR.zip
 
@@ -333,26 +334,31 @@ for ano in 2020 2024; do
   if tentar_baixar "$CDN/votacao_partido_munzona/votacao_partido_munzona_${ano}_${UF}.zip" "$destino"; then
     echo "  [ok] votacao_partido_munzona_${ano}_${UF}.zip"
   else
-    echo "  (versão só de Goiás indisponível para $ano; baixando o pacote nacional e recortando)"
+    echo "  (versão só de ${NOME_ESTADO} indisponível para $ano; baixando o pacote nacional e recortando)"
     baixar "$CDN/votacao_partido_munzona/votacao_partido_munzona_${ano}.zip" \
       "dados_tse/munzona/votacao_partido_munzona_${ano}.zip"
-    $PYTHON - "$ano" "$UF" <<'PY'
+    $PYTHON - "$ano" <<'PY'
 import sys, zipfile
 from pathlib import Path
 
-ano, uf = sys.argv[1], sys.argv[2]
-uf_min = uf.lower()
+sys.path.insert(0, "scripts")
+import estado  # mesma fonte do ETL, nunca literal
+
+ano = sys.argv[1]
+uf = estado.UF.lower()
 origem = Path(f"dados_tse/munzona/votacao_partido_munzona_{ano}.zip")
-destino = Path(f"dados_tse/munzona/votacao_partido_munzona_{ano}_{uf}.zip")
+destino = Path(f"dados_tse/munzona/votacao_partido_munzona_{ano}_{estado.UF}.zip")
 with zipfile.ZipFile(origem) as z:
     csvs = [n for n in z.namelist() if n.lower().endswith(".csv")]
-    do_estado = [n for n in csvs if n.lower().endswith(f"_{ano}_{uf_min}.csv")]
+    do_estado = [n for n in csvs if n.lower().endswith(f"_{ano}_{uf}.csv")]
+    # ou um CSV por UF (pegamos o do estado), ou um único CSV nacional (renomeamos;
+    # o process_tse_municipal.py filtra as linhas por SG_UF de toda forma)
     alvo = do_estado[0] if do_estado else (csvs[0] if len(csvs) == 1 else None)
     if alvo is None:
-        raise SystemExit(f"Nao achei o CSV de {uf} dentro de {origem}: {csvs}")
+        raise SystemExit(f"Não achei o CSV de {estado.NOME} dentro de {origem}: {csvs}")
     dados = z.read(alvo)
 with zipfile.ZipFile(destino, "w", zipfile.ZIP_DEFLATED) as z:
-    z.writestr(f"votacao_partido_munzona_{ano}_{uf_min}.csv", dados)
+    z.writestr(f"votacao_partido_munzona_{ano}_{uf}.csv", dados)
 print(f"  [ok] recortado -> {destino.name}")
 PY
     touch "$destino.ok"
@@ -384,18 +390,20 @@ fi
 
 echo
 echo "=== PASSO 4 de 5: verificação e cópia para o backend ====================="
-$PYTHON - "$MUNICIPIOS" <<'PY'
-import json, sys
+$PYTHON - <<'PY'
+import json, os, sys
 from pathlib import Path
 
-ESPERADO = int(sys.argv[1])
+sys.path.insert(0, "scripts")
+from estado import MUNICIPIOS  # mesma fonte do ETL, nunca literal
+
 erros = []
 
-places = Path("src/data/polling/places.json")
+places = Path(os.environ["LOCAIS_JSON"])
 dados = json.loads(places.read_text(encoding="utf-8"))
 n_locais = len(dados.get("places") or [])
 if n_locais == 0:
-    erros.append("places.json continua vazio")
+    erros.append(f"{places.name} continua vazio")
 votos = sorted(Path("src/data/polling").glob("votes-*.json"))
 if not votos:
     erros.append("nenhum votes-*.json gerado em src/data/polling/")
@@ -407,13 +415,13 @@ if n_pleitos == 0:
 
 idade = json.loads(Path("src/data/age-structure.json").read_text(encoding="utf-8"))
 n_idade = idade.get("metadata", {}).get("municipalityCount", 0)
-if n_idade != ESPERADO:
-    erros.append(f"age-structure.json cobre {n_idade} municípios (esperado {ESPERADO})")
+if n_idade != MUNICIPIOS:
+    erros.append(f"age-structure.json cobre {n_idade} municípios (esperado {MUNICIPIOS})")
 
 alfa = json.loads(Path("src/data/literacy.json").read_text(encoding="utf-8"))
 n_alfa = alfa.get("metadata", {}).get("municipalityCount", 0)
-if n_alfa != ESPERADO:
-    erros.append(f"literacy.json cobre {n_alfa} municípios (esperado {ESPERADO})")
+if n_alfa != MUNICIPIOS:
+    erros.append(f"literacy.json cobre {n_alfa} municípios (esperado {MUNICIPIOS})")
 
 # Histórico de Presidente/Governador: a ausência dele já subiu para produção
 # uma vez, calada, porque esta verificação não olhava para ele. O app tolera o
@@ -460,17 +468,11 @@ print(f"  Trajetória da candidatura: {n_foco} pleitos")
 print("  Tudo gerado e validado.")
 PY
 
-# o Railway isola o serviço api em backend/, então os snapshots usados lá são duplicados
 # O serviço `api` no Railway tem Root Directory `backend/`, então nada fora
-# dessa pasta entra na imagem dele. Todo snapshot que a carga do banco usa
-# precisa ser espelhado aqui — senão o `railway ssh ... import-*` não acha.
-for arquivo in electorate.json socioeconomic.json election-history.json \
-               party-votes.json party-spectrum.json; do
-  if [[ -f "src/data/$arquivo" ]]; then
-    cp "src/data/$arquivo" "backend/data/$arquivo"
-  fi
-done
-cp shared/agent-tools.json backend/data/agent-tools.json
+# dessa pasta entra na imagem dele. O script espelha os snapshots que a carga
+# do banco usa, grava o manifesto com SHA-256 e recusa espalhar um placeholder
+# "pendente" por cima de uma cópia com dado.
+$PYTHON scripts/sincronizar_snapshots.py
 echo "  Snapshots espelhados em backend/data/ (usados pelo serviço api)."
 
 echo

@@ -18,56 +18,13 @@
     "candidaturas do TSE e é o identificador que NÃO se repete entre eleições.",
     "Nunca assuma que o de um ano vale para outro.",
     "",
-    "Deixe a lista vazia para desativar a validação (o teste passa a ser pulado)."
+    "Deixe a lista vazia para desativar a validação (o teste passa a ser pulado).",
+    "",
+    "ATENÇÃO: os totais devem ser da candidatura configurada no campanha.conf. As",
+    "entradas anteriores eram de outra candidatura (resto de uma instalação antiga)",
+    "e foram removidas; um teste agora reprova total de outra pessoa. Preencha com",
+    "os totais oficiais do TSE da candidatura atual (nomeCompleto igual ao do",
+    "snapshot em src/data/candidato/candidata-principal.json)."
   ],
-  "eleicoes": [
-    {
-      "ano": 2014,
-      "cargo": "Deputado Federal",
-      "codigoCargo": 6,
-      "turno": 1,
-      "uf": "GO",
-      "municipio": null,
-      "numero": null,
-      "partido": "PT",
-      "sqCandidato": null,
-      "nomeCompleto": "EDWARD MADUREIRA BRASIL",
-      "nomeUrna": "PROFESSOR EDWARD",
-      "votosOficiais": 58865,
-      "fonte": "imprensa — CONFERIR no pacote oficial do TSE",
-      "conferidoNoTse": false
-    },
-    {
-      "ano": 2022,
-      "cargo": "Deputado Federal",
-      "codigoCargo": 6,
-      "turno": 1,
-      "uf": "GO",
-      "municipio": null,
-      "numero": "1310",
-      "partido": "PT",
-      "sqCandidato": null,
-      "nomeCompleto": "EDWARD MADUREIRA BRASIL",
-      "nomeUrna": "PROFESSOR EDWARD",
-      "votosOficiais": 54952,
-      "fonte": "imprensa — CONFERIR no pacote oficial do TSE",
-      "conferidoNoTse": false
-    },
-    {
-      "ano": 2024,
-      "cargo": "Vereador",
-      "codigoCargo": 13,
-      "turno": 1,
-      "uf": "GO",
-      "municipio": "Goiânia",
-      "numero": "13100",
-      "partido": "PT",
-      "sqCandidato": null,
-      "nomeCompleto": "EDWARD MADUREIRA BRASIL",
-      "nomeUrna": "PROFESSOR EDWARD",
-      "votosOficiais": 13573,
-      "fonte": "imprensa — CONFERIR no pacote oficial do TSE",
-      "conferidoNoTse": false
-    }
-  ]
+  "eleicoes": []
 }

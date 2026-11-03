@@ -1,3 +1,4 @@
+/** Tipos da busca territorial: município, CEP, bairro, endereço ou lugar. */
 export type MunicipalitySearchOption = {
   id: string;
   name: string;

@@ -1,3 +1,5 @@
+"""Espectro ideológico: registro de partidos, pleitos e índice municipal ponderado por voto."""
+
 from __future__ import annotations
 
 from collections import defaultdict
@@ -8,7 +10,7 @@ from sqlalchemy import and_, case, func, select
 from sqlalchemy.orm import Session
 
 from ...database import get_db
-from ...dependencies import AuthContext, get_auth_context
+from ...dependencies import AuthContext
 from ...models import (
     ElectionCandidate,
     ElectionContest,
@@ -18,6 +20,7 @@ from ...models import (
     PartySpectrumScore,
     SpectrumSetting,
 )
+from ...public_demo import get_reader_context
 from ...schemas import (
     PartySpectrumOut,
     PartySpectrumRegistry,
@@ -74,7 +77,7 @@ def percentage(part: int, total: int) -> float:
 
 @router.get("/parties", response_model=PartySpectrumRegistry)
 def get_party_spectrum_registry(
-    _context: Annotated[AuthContext, Depends(get_auth_context)],
+    _context: Annotated[AuthContext | None, Depends(get_reader_context)],
     db: Annotated[Session, Depends(get_db)],
 ) -> PartySpectrumRegistry:
     settings = load_spectrum_settings(db)
@@ -126,7 +129,7 @@ def get_party_spectrum_registry(
 
 @router.get("/contests", response_model=list[SpectrumContestOut])
 def list_spectrum_contests(
-    _context: Annotated[AuthContext, Depends(get_auth_context)],
+    _context: Annotated[AuthContext | None, Depends(get_reader_context)],
     db: Annotated[Session, Depends(get_db)],
 ) -> list[SpectrumContestOut]:
     settings = load_spectrum_settings(db)
@@ -157,7 +160,7 @@ def list_spectrum_contests(
 
 @router.get("/municipalities", response_model=SpectrumMunicipalitySeries)
 def list_spectrum_municipalities(
-    _context: Annotated[AuthContext, Depends(get_auth_context)],
+    _context: Annotated[AuthContext | None, Depends(get_reader_context)],
     db: Annotated[Session, Depends(get_db)],
     contest_id: str = Query(min_length=1, max_length=32),
 ) -> SpectrumMunicipalitySeries:

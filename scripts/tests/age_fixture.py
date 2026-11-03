@@ -45,6 +45,13 @@ Uso:
         --output scripts/tests/fixtures/age/out/age-structure.json
 """
 
+# - STATE_CODE pode ficar fixo (é o mesmo em qualquer base do estado), mas NUNCA dois municípios
+#   fixos: pick_two_municipalities escolhe na hora o de menor e o de maior eleitorado (sementes
+#   1 e 6). Código fixo que deixa de existir na base real vira falha do FIXTURE disfarçada de
+#   falha do processamento.
+# - synthetic_values é inventado mas consistente (faixas 0-19 = soma das idades simples); na
+#   semente 1, "95 a 99 anos" = 0 sai como "-", o marcador de zero verdadeiro do IBGE.
+
 from __future__ import annotations
 
 import argparse
@@ -53,9 +60,7 @@ import json
 from pathlib import Path
 from typing import Any
 
-STATE_CODE = "52"  # Goiás. NUNCA hardcode dois municípios específicos aqui em
-# baixo — veja pick_two_municipalities: o código do estado pode ficar fixo
-# porque é o mesmo em qualquer base GO, mas município específico não.
+STATE_CODE = "52"
 YEAR = "2022"
 RETRIEVED_AT = "2026-08-15T00:00:00+00:00"
 SYNTHETIC_NOTE = (
@@ -65,14 +70,6 @@ SYNTHETIC_NOTE = (
 
 
 def pick_two_municipalities(electorate: dict[str, Any]) -> list[tuple[str, int]]:
-    """O de menor e o de maior eleitorado da base real, com semente 1 e 6.
-
-    Nunca dois códigos fixos: uma base real muda de município para município
-    entre gerações (fusão, nome corrigido, o que for), e um código fixo que
-    deixa de existir vira uma falha do FIXTURE disfarçada de falha do
-    processamento — foi o que aconteceu com os dois municípios do Rio Grande
-    do Sul que ficaram aqui, esquecidos, depois do fork para Goiás.
-    """
     municipios = electorate.get("municipalities") or {}
     if len(municipios) < 2:
         raise SystemExit(
@@ -102,7 +99,6 @@ def category_names() -> list[str]:
 
 
 def synthetic_values(seed: int) -> dict[str, int]:
-    """Valores inventados, porém internamente consistentes (faixas 0-19 = idades)."""
     simple = {age: 40 * seed + 7 * age + 13 for age in range(20)}
     values = {simple_age_name(age): count for age, count in simple.items()}
     for lo in range(0, 20, 5):
@@ -110,7 +106,7 @@ def synthetic_values(seed: int) -> dict[str, int]:
     for lo in range(20, 100, 5):
         values[f"{lo} a {lo + 4} anos"] = seed * (110 - lo)
     if seed == 1:
-        values["95 a 99 anos"] = 0  # sai como "-", o marcador de zero do IBGE
+        values["95 a 99 anos"] = 0
     values["100 anos ou mais"] = seed
     values["Total"] = (
         sum(values[f"{lo} a {lo + 4} anos"] for lo in range(0, 100, 5))
@@ -128,7 +124,6 @@ def agregados_payload(
     values_by_code: dict[str, dict[str, int]],
     names: list[str],
 ) -> list[dict[str, Any]]:
-    """Monta a lista de resultados no formato da API de agregados v3."""
     resultados = []
     for index, name in enumerate(names):
         resultados.append(
@@ -307,7 +302,7 @@ def main() -> None:
         state_values,
         municipality_names,
         names,
-        codes[1:],  # a consulta municipal perde o primeiro município
+        codes[1:],
     )
 
     print(f"Fixture sintético gravado em {output_dir}")

@@ -1,6 +1,11 @@
+/**
+ * Menu do usuário logado. Na demonstração pública não aparece: o lugar é do aviso
+ * (PublicDemoNotice).
+ */
 import { LogOut, ShieldCheck } from "lucide-react";
 import { useState } from "react";
 import { useAuth } from "../../auth/context";
+import { PUBLIC_DEMO } from "../../config/publicDemo";
 import type { UserRole } from "../../auth/types";
 
 const ROLE_LABELS: Record<UserRole, string> = {
@@ -14,6 +19,7 @@ export function UserMenu() {
   const { required, user, logout } = useAuth();
   const [submitting, setSubmitting] = useState(false);
 
+  if (PUBLIC_DEMO) return null;
   if (!required) {
     return <div className="local-mode-badge">Modo local</div>;
   }
