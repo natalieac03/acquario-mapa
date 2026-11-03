@@ -210,7 +210,7 @@ def fetch_batch(short_codes: list[str], timeout: int) -> list[dict[str, Any]]:
         url,
         headers={
             "Accept": "application/json",
-            "User-Agent": "ACCORSI-Dia9/1.0 (dados publicos agregados)",
+            "User-Agent": "ACQR-Mapa/1.0 (dados publicos agregados)",
         },
     )
 

@@ -44,3 +44,8 @@ dados_tse/
 .backups/
 
 /scripts/dev/relatorio_tamanho.md
+
+# Bancos DuckDB (emendas, desastres, criminalidade): ficam fora do git.
+*.duckdb
+*.duckdb.wal
+backend/data/warehouse/

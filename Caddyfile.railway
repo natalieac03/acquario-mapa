@@ -1,4 +1,4 @@
-# ACCORSI — variante do Caddyfile para rodar atrás do proxy de borda do Railway.
+# ACQR — variante do Caddyfile para rodar atrás do proxy de borda do Railway.
 #
 # Diferença em relação ao Caddyfile principal: aqui o Caddy NÃO faz TLS.
 # O proxy do Railway já termina HTTPS e encaminha HTTP simples para a porta

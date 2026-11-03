@@ -1,4 +1,4 @@
-# ACCORSI — proxy reverso de produção.
+# ACQR — proxy reverso de produção.
 #
 # Decisão central: SPA e API são servidas na MESMA ORIGEM. Isso não é só
 # empacotamento — resolve dois problemas reais de segurança:

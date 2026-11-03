@@ -1,4 +1,4 @@
-# ACCORSI — build do frontend para o Railway.
+# Build do frontend para o Railway.
 #
 # Idêntico ao Dockerfile principal, exceto por copiar o Caddyfile.railway
 # (sem TLS próprio, escuta em $PORT) em vez do Caddyfile de VPS própria.

@@ -1,19 +1,16 @@
 """Configuração da API (pydantic-settings) e travas de produção.
 
-O pydantic-settings só lê variável que o modelo declara: campo novo do .env precisa existir
-aqui (TRANSFEREGOV_* inclusive). AUTH_REQUIRED e PUBLIC_DEMO têm par VITE_* no frontend, com
-o mesmo valor. Padrão: SEM login (AUTH_REQUIRED=false, ALLOW_OPEN_INSTANCE=true), toda
-requisição vale como demonstracao@local, "coordinator"; para voltar a exigir login, defina
-AUTH_REQUIRED=true (e VITE_AUTH_REQUIRED=true). ALLOW_OPEN_INSTANCE=false recusa produção
-aberta. PUBLIC_DEMO é vitrine sem usuário (allowlist em public_demo.py) e não combina com
-AUTH_REQUIRED=false em ambiente nenhum. A chave do HMAC
-de cadastro é separada do SESSION_SECRET, para trocar este sem quebrar a deduplicação. Em
-produção, segredos exigem 48+ caracteres e nada de texto de exemplo ("gere_uma" etc.).
-Agente: chave opcional (sem ela só /agent/chat dá 503; agent_enabled é derivado); string
-vazia vale como ausente. AGENT_MODEL é o botão de custo e exige tool calling. Os tetos por
-pedido controlam custo: estourou, a conversa é cortada, não recusada. Limite por usuário,
-por IP no demo (30/h, uns 8 a 15 perguntas), teto diário global em memória (zera no restart;
-para teto rígido, limite o crédito da chave no OpenRouter).
+O pydantic-settings só lê variável que o modelo declara: campo novo do .env precisa existir aqui
+(TRANSFEREGOV_* inclusive). Sem TRANSFEREGOV_DUCKDB_PATH ou DESASTRES_DUCKDB_PATH, os bancos são
+procurados em backend/data/warehouse/{emendas,desastres}/. AUTH_REQUIRED e PUBLIC_DEMO têm par
+VITE_* no frontend, com o mesmo valor. Padrão: SEM login (AUTH_REQUIRED=false,
+ALLOW_OPEN_INSTANCE=true), toda requisição vale como demonstracao@local, "coordinator"; para voltar
+a exigir login, defina AUTH_REQUIRED=true (e VITE_AUTH_REQUIRED=true). ALLOW_OPEN_INSTANCE=false
+recusa produção aberta. PUBLIC_DEMO é vitrine sem usuário (allowlist em public_demo.py) e não
+combina com AUTH_REQUIRED=false em ambiente nenhum. Em produção, segredos exigem 48+ caracteres e
+nada de texto de exemplo ("gere_uma" etc.). Agente: chave opcional (sem ela só /agent/chat dá 503);
+AGENT_MODEL é o botão de custo e exige tool calling; tetos por pedido, por usuário (por IP no demo)
+e diário global em memória.
 """
 
 from __future__ import annotations
@@ -22,10 +19,18 @@ from functools import lru_cache
 from pathlib import Path
 from typing import Literal
 
-from pydantic import Field, field_validator
+from pydantic import Field, ValidationInfo, field_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
-from app import candidata
+from app import candidata, estado
+
+# Onde a API procura os bancos DuckDB quando a variável não foi definida.
+WAREHOUSE_PADRAO = Path(__file__).resolve().parents[1] / "data" / "warehouse"
+_UF = estado.UF.lower()
+BANCO_PADRAO = {
+    "transferegov_duckdb_path": WAREHOUSE_PADRAO / "emendas" / f"acquario_{_UF}.duckdb",
+    "desastres_duckdb_path": WAREHOUSE_PADRAO / "desastres" / f"acquario_desastres_{_UF}.duckdb",
+}
 
 
 class Settings(BaseSettings):
@@ -41,9 +46,9 @@ class Settings(BaseSettings):
     api_prefix: str = "/api/v1"
     database_url: str = "sqlite:///./acqr_dev.db"
 
-    transferegov_duckdb_path: Path | None = None
+    transferegov_duckdb_path: Path | None = Field(default=None, validate_default=True)
     transferegov_require_approved: bool = True
-    desastres_duckdb_path: Path | None = None
+    desastres_duckdb_path: Path | None = Field(default=None, validate_default=True)
     desastres_require_approved: bool = True
     session_secret: str = Field(
         default="development-only-change-this-session-secret-32-chars",
@@ -78,6 +83,14 @@ class Settings(BaseSettings):
     agent_max_requests: int = Field(default=20, ge=1, le=500)
     agent_window_minutes: int = Field(default=10, ge=1, le=120)
     agent_daily_max_requests: int = Field(default=500, ge=1, le=100_000)
+
+    @field_validator("transferegov_duckdb_path", "desastres_duckdb_path", mode="before")
+    @classmethod
+    def banco_padrao_se_ausente(cls, value: object, info: ValidationInfo) -> object:
+        if value not in (None, ""):
+            return value
+        padrao = BANCO_PADRAO[info.field_name or ""]
+        return padrao if padrao.is_file() else None
 
     @field_validator("cookie_domain", mode="before")
     @classmethod

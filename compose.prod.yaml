@@ -1,4 +1,4 @@
-# ACCORSI — produção.
+# ACQR — produção.
 #
 #   docker compose -f compose.prod.yaml --env-file .env.production up -d --build
 #

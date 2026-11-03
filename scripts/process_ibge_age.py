@@ -233,7 +233,7 @@ def http_get(url: str, timeout: int) -> bytes:
         url,
         headers={
             "Accept": "application/json",
-            "User-Agent": "ACCORSI-Mapa/1.0 (estrutura etaria; dados publicos agregados)",
+            "User-Agent": "ACQR-Mapa/1.0 (estrutura etaria; dados publicos agregados)",
         },
     )
     last_error: Exception | None = None

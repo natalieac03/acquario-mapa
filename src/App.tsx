@@ -10,19 +10,21 @@
  *   tela de login; cada Suspense fica dentro de um ErrorBoundary.
  * - O estado das janelas mora aqui porque elas cobrem o app inteiro; as abas
  *   do painel vão pelo uiBus, que segura o pedido até o painel (lazy) montar.
- * - HeaderMenu reúne as áreas que não cabem na fileira de abas do painel.
+ * - O cabeçalho é escuro porque a logo ACQR é branca; a gaveta (☰) reúne as áreas
+ *   que não cabem na fileira de abas do painel.
  */
 import { APIProvider, Map } from "@vis.gl/react-google-maps";
-import { BarChart3, CloudLightning, Compass, History, Landmark, LoaderCircle, Menu } from "lucide-react";
+import { LoaderCircle } from "lucide-react";
+import logoAcqr from "./assets/acqr-logo.png";
 import { CANDIDATA } from "./config/campanha.ts";
-import { Suspense, lazy, useEffect, useRef, useState } from "react";
+import { Suspense, lazy, useState } from "react";
 import { useAuth } from "./auth/context";
 import { LoginScreen } from "./components/auth/LoginScreen";
 import { UserMenu } from "./components/auth/UserMenu";
+import { GavetaDeAreas } from "./components/cabecalho/GavetaDeAreas";
 import { ErrorBoundary } from "./components/ErrorBoundary";
 import { AVISO_DEMO, AVISO_DEMO_DETALHE, PUBLIC_DEMO } from "./config/publicDemo";
 import { CENTRO_DO_ESTADO, LIMITES_DO_ESTADO } from "./config/map";
-import { pedirAbrirAba } from "./utils/uiBus";
 
 const MunicipalityLayer = lazy(() =>
   import("./components/MunicipalityLayer").then((module) => ({
@@ -80,14 +82,21 @@ export default function App() {
       <div className="app">
         <header className="header">
           <div className="header-left">
-            <HeaderMenu
+            <GavetaDeAreas
               onAbrirEstatisticas={() => setEstatisticasAbertas(true)}
               onAbrirOportunidades={() => setOportunidadesAbertas(true)}
               onAbrirEmendas={() => setEmendasAbertas(true)}
             />
-            <div>
-              <strong>{CANDIDATA.nomeAba}</strong>
-              <span>Inteligência territorial</span>
+            <div className="header-marca">
+              <img
+                className="header-marca__logo"
+                src={logoAcqr}
+                alt="ACQR"
+                width={2000}
+                height={622}
+                decoding="async"
+              />
+              <span className="header-marca__descritor">Inteligência territorial</span>
             </div>
           </div>
 
@@ -198,121 +207,5 @@ export default function App() {
         )}
       </div>
     </APIProvider>
-  );
-}
-
-function HeaderMenu({
-  onAbrirEstatisticas,
-  onAbrirOportunidades,
-  onAbrirEmendas,
-}: {
-  onAbrirEstatisticas: () => void;
-  onAbrirOportunidades: () => void;
-  onAbrirEmendas: () => void;
-}) {
-  const [aberto, setAberto] = useState(false);
-  const raiz = useRef<HTMLDivElement | null>(null);
-
-  useEffect(() => {
-    if (!aberto) return;
-    const aoClicarFora = (evento: MouseEvent) => {
-      if (!raiz.current?.contains(evento.target as Node)) setAberto(false);
-    };
-    const aoTeclar = (evento: KeyboardEvent) => {
-      if (evento.key === "Escape") setAberto(false);
-    };
-    document.addEventListener("mousedown", aoClicarFora);
-    document.addEventListener("keydown", aoTeclar);
-    return () => {
-      document.removeEventListener("mousedown", aoClicarFora);
-      document.removeEventListener("keydown", aoTeclar);
-    };
-  }, [aberto]);
-
-  return (
-    <div className="header-menu" ref={raiz}>
-      <button
-        type="button"
-        className="header-menu__trigger"
-        aria-haspopup="menu"
-        aria-expanded={aberto}
-        aria-controls="menu-do-cabecalho"
-        title="Mais áreas"
-        onClick={() => setAberto((atual) => !atual)}
-      >
-        <Menu size={18} aria-hidden />
-        <span className="sr-only">Abrir menu</span>
-      </button>
-
-      {aberto && (
-        <div
-          className="header-menu__list"
-          id="menu-do-cabecalho"
-          role="menu"
-          aria-label="Mais áreas"
-        >
-          <button
-            type="button"
-            role="menuitem"
-            onClick={() => {
-              setAberto(false);
-              pedirAbrirAba("history");
-            }}
-          >
-            <History size={15} aria-hidden />
-            <span>Histórico e salvos</span>
-            <small>municípios visitados e favoritos</small>
-          </button>
-          <button
-            type="button"
-            role="menuitem"
-            onClick={() => {
-              setAberto(false);
-              onAbrirEstatisticas();
-            }}
-          >
-            <BarChart3 size={15} aria-hidden />
-            <span>Estatísticas</span>
-            <small>campanhas de {CANDIDATA.nomeCompleto}</small>
-          </button>
-          <button
-            type="button"
-            role="menuitem"
-            onClick={() => {
-              setAberto(false);
-              onAbrirOportunidades();
-            }}
-          >
-            <Compass size={15} aria-hidden />
-            <span>Oportunidades</span>
-            <small>onde investir, por tipo de território</small>
-          </button>
-          <button
-            type="button"
-            role="menuitem"
-            onClick={() => {
-              setAberto(false);
-              onAbrirEmendas();
-            }}
-          >
-            <Landmark size={15} aria-hidden />
-            <span>Emendas</span>
-            <small>recursos federais por município e partido</small>
-          </button>
-          <button
-            type="button"
-            role="menuitem"
-            onClick={() => {
-              setAberto(false);
-              pedirAbrirAba("desastres");
-            }}
-          >
-            <CloudLightning size={15} aria-hidden />
-            <span>Desastres</span>
-            <small>eventos, impactos e recorrência municipal</small>
-          </button>
-        </div>
-      )}
-    </div>
   );
 }

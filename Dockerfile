@@ -1,4 +1,4 @@
-# ACCORSI — frontend: compila a SPA e serve pelo Caddy.
+# ACQR — frontend: compila a SPA e serve pelo Caddy.
 #
 # ATENÇÃO à chave do Google Maps: o Vite embute variáveis VITE_* no bundle
 # em tempo de compilação. A chave FICA VISÍVEL no JavaScript entregue ao
