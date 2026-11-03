@@ -21,6 +21,7 @@ import type {
   ValorCadastros,
   ValorDesastres,
   ValorEleicao,
+  ValorEmendas,
   ValorLocais,
   ValorSelecao,
 } from "./contextos";
@@ -33,6 +34,7 @@ export type Contextos = {
   cadastros: ValorCadastros;
   locais: ValorLocais;
   desastres: ValorDesastres;
+  emendas: ValorEmendas;
 };
 
 type Municipio = NonNullable<ValorSelecao["selected"]>;
@@ -101,6 +103,8 @@ export function textoDoTooltip(camada: MapLayerId, contextos: Contextos, itens: 
 
 type Cartao = { aria: string; curto: string };
 
+const ROTULO_DO_MODO = { geral: "todos os autores", partido: "por partido", parlamentar: "por parlamentar" } as const;
+
 const CARTAO_DA_CAMADA: Partial<Record<MapLayerId, (contextos: Contextos) => Cartao | null>> = {
   candidato: ({ eleicao: { candidateModel } }) =>
     candidateModel
@@ -116,6 +120,10 @@ const CARTAO_DA_CAMADA: Partial<Record<MapLayerId, (contextos: Contextos) => Car
           curto: `${electionModel.candidate.ballotName} · ${electionModel.metricShortLabel}`,
         }
       : null,
+  emendas: ({ emendas: { state } }) => ({
+    aria: "Abrir a aba de emendas",
+    curto: `Emendas · ${ROTULO_DO_MODO[state.modo]}`,
+  }),
   desastres: ({ desastres: { metric } }) => ({
     aria: "Abrir controles da camada de desastres",
     curto: `Desastres · ${DESASTRES_METRICS.find((item) => item.id === metric)?.shortLabel ?? ""}`,
@@ -151,6 +159,7 @@ const ABA_DA_CAMADA: Partial<Record<MapLayerId, AbaComPedido>> = {
   spectrum: "spectrum",
   polling: "polling",
   desastres: "desastres",
+  emendas: "emendas",
 };
 
 export function abaDaCamada(camada: MapLayerId): AbaComPedido {

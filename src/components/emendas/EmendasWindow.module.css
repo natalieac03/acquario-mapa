@@ -95,8 +95,8 @@
   align-items: flex-end;
   font-variant-numeric: tabular-nums;
 }
-.emendas-barras__valor small, .emendas-ranking__valor small { font-size: 0.68rem; color: var(--texto-apagado); }
-.emendas-ranking__posicao { font-size: 0.7rem; color: #a9a09a; text-align: right; }
+.emendas-barras__valor small, .emendas-ranking__valor small { font-size: 0.6875rem; color: var(--texto-apagado); }
+.emendas-ranking__posicao { font-size: 0.7rem; color: #6e6560; text-align: right; }
 
 .emendas-tabela { width: 100%; border-collapse: collapse; font-size: 0.8rem; }
 .emendas-tabela th {
@@ -114,7 +114,7 @@
   font-variant-numeric: tabular-nums;
 }
 .emendas-tabela td.is-sem-legenda { color: var(--texto-apagado); font-style: italic; }
-.emendas-tabela small { color: #a9a09a; font-style: normal; }
+.emendas-tabela small { color: #6e6560; font-style: normal; }
 
 .emendas-rodape {
   padding: 12px 20px 18px;
@@ -138,3 +138,14 @@
   border-color: #2f2a27;
   color: var(--superficie);
 }
+
+/* Refino da tabela: cabeçalho fixo ao rolar, linha destacada sob o ponteiro e números
+   alinhados por dígito em todas as colunas. */
+.emendas-tabela { font-variant-numeric: tabular-nums; }
+.emendas-tabela thead th {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  background: var(--superficie);
+}
+.emendas-tabela tbody tr:hover td { background: rgba(var(--tinta-rgb), 0.035); }

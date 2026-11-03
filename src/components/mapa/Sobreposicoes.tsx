@@ -92,6 +92,7 @@ export function TooltipDoMunicipio({ itens }: { itens: ItensDoMapa }) {
     cadastros: useCadastros(),
     locais: useLocais(),
     desastres: useDesastres(),
+    emendas: useEmendas(),
   };
   const { selected, hover, territorialSelection } = useSelecao();
   const hovered = useStoreDeHover(hover);
@@ -123,6 +124,7 @@ export function CartaoDaCamada() {
     cadastros: useCadastros(),
     locais: useLocais(),
     desastres: useDesastres(),
+    emendas: useEmendas(),
   };
   const { abrirAba } = useUi();
   const cartao = cartaoDaCamada(activeLayer, contextos);
@@ -185,12 +187,10 @@ export function CartaoDaCamada() {
   );
 }
 
-type Legendas = Contextos & {
-  emendasLayer: ReturnType<typeof useEmendas>;
-};
+type Legendas = Contextos;
 
 const LEGENDA_DA_CAMADA: Partial<Record<MapLayerId, (contextos: Legendas) => ReactNode | null>> = {
-  emendas: ({ emendasLayer }) => <EmendasLegend controller={emendasLayer} />,
+  emendas: ({ emendas }) => <EmendasLegend controller={emendas} />,
   desastres: ({ desastres }) => <DesastresLegend controller={desastres} />,
   candidato: ({ eleicao: { candidateLayer, candidateModel } }) =>
     candidateModel ? (
@@ -275,7 +275,7 @@ export function LegendaDoMapa() {
     cadastros: useCadastros(),
     locais: useLocais(),
     desastres: useDesastres(),
-    emendasLayer: useEmendas(),
+    emendas: useEmendas(),
   };
   const camada = contextos.analise.camada;
   const legenda = LEGENDA_DA_CAMADA[camada]?.(contextos) ?? null;

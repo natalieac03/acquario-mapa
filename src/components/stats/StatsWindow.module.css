@@ -25,7 +25,7 @@
 
 .stats-card span {
   color: var(--texto-suave);
-  font-size: 10.5px;
+  font-size: 11px;
   letter-spacing: 0.04em;
   text-transform: uppercase;
 }
@@ -40,7 +40,7 @@
 .stats-card small {
   margin-top: 4px;
   color: var(--texto-secundario);
-  font-size: 10.5px;
+  font-size: 11px;
   line-height: 1.4;
 }
 
@@ -167,7 +167,7 @@
 
 .stats-chart-axis-title {
   fill: var(--texto-secundario);
-  font-size: 10.5px;
+  font-size: 11px;
 }
 
 .stats-traj-bar {
@@ -192,7 +192,7 @@
 
 .stats-chart-office {
   fill: var(--texto-suave);
-  font-size: 9.5px;
+  font-size: 11px;
 }
 
 .stats-toggle {
@@ -244,7 +244,7 @@
 
 .stats-ranking__pos {
   color: var(--texto-suave);
-  font-size: 10.5px;
+  font-size: 11px;
   font-variant-numeric: tabular-nums;
 }
 
@@ -311,7 +311,7 @@
 
 .stats-indicator-control small {
   color: var(--texto-suave);
-  font-size: 10.5px;
+  font-size: 11px;
   line-height: 1.45;
 }
 
@@ -392,7 +392,7 @@
 }
 
 .growth-series-label {
-  font-size: 10.5px;
+  font-size: 11px;
   font-weight: 600;
 }
 
@@ -420,7 +420,7 @@
 
 .growth-track__label small {
   color: var(--texto-suave);
-  font-size: 10.5px;
+  font-size: 11px;
   font-variant-numeric: tabular-nums;
 }
 
@@ -462,7 +462,7 @@
 
 .growth-node span {
   color: var(--texto-suave);
-  font-size: 10.5px;
+  font-size: 11px;
   font-variant-numeric: tabular-nums;
 }
 
@@ -472,7 +472,7 @@
   flex-direction: column;
   align-items: center;
   justify-content: center;
-  color: #8a817c;
+  color: #6e6560;
   font-size: 11px;
   line-height: 1.25;
 }
@@ -485,13 +485,13 @@
 }
 
 .growth-arrow small {
-  color: #8a817c;
-  font-size: 9px;
+  color: #6e6560;
+  font-size: 11px;
 }
 
 .growth-arrow--vazia strong,
 .growth-arrow--vazia small {
-  color: #8a817c;
+  color: #6e6560;
 }
 
 .growth-arrow--incomparavel {
@@ -528,7 +528,7 @@
   gap: 3px;
   background: transparent;
   color: var(--texto-suave);
-  font-size: 10.5px;
+  font-size: 11px;
   cursor: pointer;
 }
 
@@ -546,7 +546,7 @@
   align-items: center;
   gap: 6px;
   background: #fbfaf9;
-  color: #8a817c;
+  color: #6e6560;
 }
 
 .growth-search input {
@@ -566,8 +566,8 @@
 
 .growth-picker__hint {
   margin: 8px 0 0;
-  color: #8a817c;
-  font-size: 10px;
+  color: #6e6560;
+  font-size: 11px;
   line-height: 1.45;
 }
 
@@ -608,8 +608,8 @@
 }
 
 .growth-options label small {
-  color: #8a817c;
-  font-size: 10px;
+  color: #6e6560;
+  font-size: 11px;
   font-variant-numeric: tabular-nums;
 }
 
@@ -619,7 +619,7 @@
 
 .growth-options__vazio {
   padding: 8px 6px;
-  color: #8a817c;
+  color: #6e6560;
   font-size: 11px;
 }
 
@@ -678,7 +678,7 @@
 .stats-report-option small {
   display: block;
   color: var(--texto-suave);
-  font-size: 10px;
+  font-size: 11px;
 }
 
 .stats-report-button {

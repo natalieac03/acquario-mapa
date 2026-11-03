@@ -26,7 +26,7 @@
   --texto: #201b1a;
   --texto-secundario: #554e4c;
   --texto-suave: #6e6560;
-  --texto-apagado: #857a74;
+  --texto-apagado: #756b66;
 
   --fundo: #f6f3f2;
   --superficie: #ffffff;
@@ -141,7 +141,7 @@ select:focus-visible {
   border: 1px solid rgba(15, 98, 110, 0.35);
   border-radius: var(--raio-pilula);
   color: #0f626e;
-  font-size: 10px;
+  font-size: 11px;
   white-space: nowrap;
 }
 
@@ -353,7 +353,7 @@ select:focus-visible {
   border-radius: var(--raio-pilula);
   color: var(--marca-primaria);
   background: rgba(var(--marca-rgb), 0.09);
-  font-size: 9px;
+  font-size: 11px;
   font-weight: 700;
   letter-spacing: 0.06em;
   text-transform: uppercase;
@@ -396,7 +396,7 @@ select:focus-visible {
 
 .search-feedback small {
   color: var(--texto-suave);
-  font-size: 9px;
+  font-size: 11px;
 }
 
 .search-feedback--success {
@@ -441,7 +441,7 @@ select:focus-visible {
 
 .selected-location-copy small {
   color: var(--marca-primaria);
-  font-size: 9px;
+  font-size: 11px;
   font-weight: 750;
   letter-spacing: 0.07em;
   text-transform: uppercase;
@@ -463,13 +463,13 @@ select:focus-visible {
 .selected-location-copy span {
   margin-top: 2px;
   color: var(--texto-secundario);
-  font-size: 10px;
+  font-size: 11px;
 }
 
 .selected-location-copy em {
   margin-top: 5px;
   color: var(--texto-suave);
-  font-size: 9px;
+  font-size: 11px;
   font-style: normal;
 }
 
@@ -518,7 +518,7 @@ select:focus-visible {
 
 .territorial-context-heading span {
   color: var(--marca-primaria);
-  font-size: 9px;
+  font-size: 11px;
   font-weight: 750;
   letter-spacing: 0.07em;
   text-transform: uppercase;
@@ -536,7 +536,7 @@ select:focus-visible {
 .territorial-context p {
   margin: 7px 0 0;
   color: var(--texto-secundario);
-  font-size: 10px;
+  font-size: 11px;
   line-height: 1.4;
 }
 
@@ -552,14 +552,14 @@ select:focus-visible {
   border-radius: var(--raio-pilula);
   color: var(--marca-primaria);
   background: rgba(var(--marca-rgb), 0.09);
-  font-size: 9px;
+  font-size: 11px;
 }
 
 .territorial-context > small {
   margin-top: 8px;
   display: block;
   color: var(--texto-suave);
-  font-size: 9px;
+  font-size: 11px;
   line-height: 1.4;
 }
 
@@ -818,7 +818,7 @@ select:focus-visible {
   min-width: 22px;
   margin: 0;
   color: var(--texto-suave);
-  font-size: 9px;
+  font-size: 11px;
   text-align: right;
 }
 
@@ -834,7 +834,7 @@ select:focus-visible {
   margin-top: 11px;
   display: block;
   color: var(--texto-suave);
-  font-size: 10px;
+  font-size: 11px;
 }
 
 .municipality-panel {
@@ -1025,7 +1025,7 @@ select:focus-visible {
 .metric-card span {
   margin-top: 8px;
   color: var(--texto-suave);
-  font-size: 10px;
+  font-size: 11px;
   text-transform: uppercase;
 }
 
@@ -1051,7 +1051,7 @@ select:focus-visible {
 .demographic-heading span,
 .gender-header span {
   color: var(--texto-suave);
-  font-size: 10px;
+  font-size: 11px;
   letter-spacing: 0.05em;
   text-transform: uppercase;
 }
@@ -1082,7 +1082,7 @@ select:focus-visible {
 
 .gender-header small {
   color: var(--texto-suave);
-  font-size: 10px;
+  font-size: 11px;
 }
 
 .gender-bar {
@@ -1119,7 +1119,7 @@ select:focus-visible {
   justify-content: space-between;
   gap: 4px 10px;
   color: var(--texto-suave);
-  font-size: 10px;
+  font-size: 11px;
 }
 
 .reset-button {
@@ -1145,7 +1145,7 @@ select:focus-visible {
 .panel-source {
   margin-top: 13px;
   color: var(--texto-suave);
-  font-size: 10px;
+  font-size: 11px;
   line-height: 1.4;
 }
 
@@ -1182,7 +1182,7 @@ select:focus-visible {
   flex-direction: column;
   align-items: center;
   color: var(--texto-suave);
-  font-size: 9px;
+  font-size: 11px;
   text-transform: uppercase;
 }
 
@@ -1224,7 +1224,7 @@ select:focus-visible {
 
 .insight-list span {
   color: var(--texto-suave);
-  font-size: 9px;
+  font-size: 11px;
   letter-spacing: 0.04em;
   text-transform: uppercase;
 }
@@ -1286,7 +1286,7 @@ select:focus-visible {
   gap: 5px;
   color: var(--texto-secundario);
   background: rgba(var(--tinta-rgb), 0.035);
-  font-size: 10px;
+  font-size: 11px;
   cursor: pointer;
 }
 
@@ -1444,7 +1444,7 @@ select:focus-visible {
 .comparison-selection-main small {
   margin-top: 2px;
   color: var(--texto-suave);
-  font-size: 9px;
+  font-size: 11px;
 }
 
 .comparison-remove {
@@ -1507,7 +1507,7 @@ select:focus-visible {
 .comparison-metric h3 {
   margin: 0 0 10px;
   color: var(--texto-secundario);
-  font-size: 10px;
+  font-size: 11px;
   font-weight: 700;
   letter-spacing: 0.05em;
   text-transform: uppercase;
@@ -1528,7 +1528,7 @@ select:focus-visible {
 .comparison-bar-name {
   overflow: hidden;
   color: var(--texto-secundario);
-  font-size: 9px;
+  font-size: 11px;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
@@ -1558,7 +1558,7 @@ select:focus-visible {
 .comparison-bar-row strong {
   overflow: hidden;
   color: var(--texto);
-  font-size: 10px;
+  font-size: 11px;
   text-align: right;
   text-overflow: ellipsis;
   white-space: nowrap;
@@ -1567,7 +1567,7 @@ select:focus-visible {
 .comparison-note {
   margin: 14px 0 0;
   color: var(--texto-suave);
-  font-size: 9px;
+  font-size: 11px;
   line-height: 1.45;
 }
 
@@ -1588,7 +1588,7 @@ select:focus-visible {
   align-items: center;
   gap: 6px;
   color: var(--texto-secundario);
-  font-size: 10px;
+  font-size: 11px;
   font-weight: 700;
   letter-spacing: 0.05em;
   text-transform: uppercase;
@@ -1622,7 +1622,7 @@ select:focus-visible {
 .analysis-metric-control small {
   margin-top: 6px;
   color: var(--texto-suave);
-  font-size: 9px;
+  font-size: 11px;
   line-height: 1.45;
 }
 
@@ -1651,7 +1651,7 @@ select:focus-visible {
 
 .analysis-summary span {
   color: var(--texto-suave);
-  font-size: 9px;
+  font-size: 11px;
   letter-spacing: 0.03em;
   text-transform: uppercase;
 }
@@ -1673,7 +1673,7 @@ select:focus-visible {
 .analysis-summary small {
   margin-top: 3px;
   color: var(--texto-suave);
-  font-size: 9px;
+  font-size: 11px;
 }
 
 .analysis-filter-section,
@@ -1696,7 +1696,7 @@ select:focus-visible {
   align-items: center;
   gap: 6px;
   color: var(--texto-secundario);
-  font-size: 10px;
+  font-size: 11px;
   font-weight: 700;
   letter-spacing: 0.04em;
   text-transform: uppercase;
@@ -1712,7 +1712,7 @@ select:focus-visible {
   border-radius: 7px;
   color: var(--marca-primaria);
   background: rgba(var(--marca-rgb), 0.08);
-  font-size: 9px;
+  font-size: 11px;
   cursor: pointer;
 }
 
@@ -1763,14 +1763,14 @@ select:focus-visible {
 
 .analysis-band-copy strong {
   color: inherit;
-  font-size: 10px;
+  font-size: 11px;
 }
 
 .analysis-band-copy small {
   margin-top: 2px;
   overflow: hidden;
   color: var(--texto-suave);
-  font-size: 8px;
+  font-size: 11px;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
@@ -1778,7 +1778,7 @@ select:focus-visible {
 .analysis-band-list em {
   min-width: 27px;
   color: var(--texto-suave);
-  font-size: 9px;
+  font-size: 11px;
   font-style: normal;
   text-align: right;
 }
@@ -1791,7 +1791,7 @@ select:focus-visible {
 
 .analysis-ranking-header > div:first-child span {
   color: var(--texto-secundario);
-  font-size: 10px;
+  font-size: 11px;
   font-weight: 700;
   letter-spacing: 0.04em;
   text-transform: uppercase;
@@ -1800,7 +1800,7 @@ select:focus-visible {
 .analysis-ranking-header > div:first-child small {
   margin-top: 2px;
   color: var(--texto-suave);
-  font-size: 9px;
+  font-size: 11px;
 }
 
 .analysis-sort {
@@ -1822,7 +1822,7 @@ select:focus-visible {
   gap: 3px;
   color: var(--texto-suave);
   background: transparent;
-  font-size: 8px;
+  font-size: 11px;
   cursor: pointer;
 }
 
@@ -1850,7 +1850,7 @@ select:focus-visible {
   justify-content: center;
   gap: 9px;
   color: var(--texto-suave);
-  font-size: 9px;
+  font-size: 11px;
   line-height: 1.45;
   text-align: center;
 }
@@ -1861,7 +1861,7 @@ select:focus-visible {
   border-radius: 7px;
   color: var(--marca-primaria);
   background: rgba(var(--marca-rgb), 0.09);
-  font-size: 9px;
+  font-size: 11px;
   cursor: pointer;
 }
 
@@ -1890,7 +1890,7 @@ select:focus-visible {
   width: 28px;
   flex: 0 0 28px;
   color: var(--texto-suave);
-  font-size: 9px;
+  font-size: 11px;
   font-weight: 700;
 }
 
@@ -1919,13 +1919,13 @@ select:focus-visible {
 .analysis-rank-main strong {
   min-width: 0;
   color: var(--texto-secundario);
-  font-size: 10px;
+  font-size: 11px;
 }
 
 .analysis-rank-main em {
   flex: 0 0 auto;
   color: var(--texto-secundario);
-  font-size: 9px;
+  font-size: 11px;
   font-style: normal;
 }
 
@@ -1953,7 +1953,7 @@ select:focus-visible {
   border-radius: var(--raio-controle);
   color: var(--marca-primaria);
   background: rgba(var(--marca-rgb), 0.035);
-  font-size: 9px;
+  font-size: 11px;
   cursor: pointer;
 }
 
@@ -1969,7 +1969,7 @@ select:focus-visible {
   gap: 7px;
   color: var(--superficie);
   background: var(--marca-primaria);
-  font-size: 10px;
+  font-size: 11px;
   font-weight: 800;
   cursor: pointer;
 }
@@ -2004,7 +2004,7 @@ select:focus-visible {
 
 .election-contest-grid label > span {
   color: var(--texto-suave);
-  font-size: 9px;
+  font-size: 11px;
   font-weight: 700;
   letter-spacing: 0.05em;
   text-transform: uppercase;
@@ -2020,7 +2020,7 @@ select:focus-visible {
   outline: 0;
   color: var(--texto);
   background: var(--superficie);
-  font-size: 10px;
+  font-size: 11px;
   cursor: pointer;
 }
 
@@ -2056,7 +2056,7 @@ select:focus-visible {
   gap: var(--espaco-1);
   color: var(--texto-suave);
   background: transparent;
-  font-size: 9px;
+  font-size: 11px;
   cursor: pointer;
 }
 
@@ -2081,12 +2081,12 @@ select:focus-visible {
   align-items: center;
   gap: 6px;
   color: #5b4a9e;
-  font-size: 10px;
+  font-size: 11px;
 }
 
 .election-comparison-box small {
   color: var(--texto-suave);
-  font-size: 9px;
+  font-size: 11px;
   line-height: 1.4;
 }
 
@@ -2116,7 +2116,7 @@ select:focus-visible {
   align-items: center;
   gap: 5px;
   color: var(--estado-alerta);
-  font-size: 9px;
+  font-size: 11px;
   font-weight: 700;
   letter-spacing: 0.04em;
   text-transform: uppercase;
@@ -2144,7 +2144,7 @@ select:focus-visible {
 
 .election-selected-card dt {
   color: var(--estado-alerta);
-  font-size: 8px;
+  font-size: 11px;
   text-transform: uppercase;
 }
 
@@ -2159,7 +2159,7 @@ select:focus-visible {
   margin-top: 9px;
   display: block;
   color: var(--estado-alerta);
-  font-size: 9px;
+  font-size: 11px;
 }
 
 .election-standings {
@@ -2170,7 +2170,7 @@ select:focus-visible {
 
 .election-standings .analysis-section-heading > small {
   color: var(--texto-suave);
-  font-size: 9px;
+  font-size: 11px;
 }
 
 .election-standings-list {
@@ -2208,7 +2208,7 @@ select:focus-visible {
   display: flex;
   flex-direction: column;
   color: var(--texto-secundario);
-  font-size: 10px;
+  font-size: 11px;
   font-style: normal;
 }
 
@@ -2221,7 +2221,7 @@ select:focus-visible {
 .election-standings-list em small {
   margin-top: 2px;
   color: var(--texto-suave);
-  font-size: 8px;
+  font-size: 11px;
   font-weight: 400;
 }
 
@@ -2277,7 +2277,7 @@ select:focus-visible {
 .selection-map-mode small {
   margin-top: 3px;
   color: var(--estado-alerta);
-  font-size: 8px;
+  font-size: 11px;
 }
 
 .selection-map-mode em {
@@ -2286,7 +2286,7 @@ select:focus-visible {
   border-radius: var(--raio-pilula);
   color: var(--estado-alerta);
   background: rgba(178, 124, 26, 0.1);
-  font-size: 8px;
+  font-size: 11px;
   font-style: normal;
   font-weight: 800;
   text-transform: uppercase;
@@ -2340,13 +2340,13 @@ select:focus-visible {
 
 .selection-quick-actions strong {
   color: var(--texto-secundario);
-  font-size: 9px;
+  font-size: 11px;
 }
 
 .selection-quick-actions small {
   margin-top: 2px;
   color: var(--texto-suave);
-  font-size: 8px;
+  font-size: 11px;
 }
 
 .selection-empty-state {
@@ -2400,7 +2400,7 @@ select:focus-visible {
 .selection-summary span,
 .selection-highlight span {
   color: var(--texto-suave);
-  font-size: 9px;
+  font-size: 11px;
   letter-spacing: 0.04em;
   text-transform: uppercase;
 }
@@ -2423,7 +2423,7 @@ select:focus-visible {
 .selection-highlight small {
   margin-top: 3px;
   color: var(--texto-suave);
-  font-size: 9px;
+  font-size: 11px;
 }
 
 .selection-highlight {
@@ -2497,13 +2497,13 @@ select:focus-visible {
 
 .selection-row-main strong {
   color: var(--texto-secundario);
-  font-size: 10px;
+  font-size: 11px;
 }
 
 .selection-row-main small {
   margin-top: 3px;
   color: var(--texto-suave);
-  font-size: 8px;
+  font-size: 11px;
 }
 
 .selection-row-remove {
@@ -2542,7 +2542,7 @@ select:focus-visible {
   gap: 6px;
   color: var(--estado-alerta);
   background: rgba(178, 124, 26, 0.06);
-  font-size: 9px;
+  font-size: 11px;
   font-weight: 700;
   cursor: pointer;
 }
@@ -2556,7 +2556,7 @@ select:focus-visible {
   min-height: 12px;
   margin-top: 7px;
   color: var(--marca-primaria);
-  font-size: 9px;
+  font-size: 11px;
   line-height: 1.4;
   text-align: center;
 }
@@ -2594,7 +2594,7 @@ select:focus-visible {
   place-items: center;
   color: var(--marca-primaria);
   background: rgba(var(--marca-rgb), 0.09);
-  font-size: 9px;
+  font-size: 11px;
 }
 
 .territory-list {
@@ -2611,7 +2611,7 @@ select:focus-visible {
   align-items: center;
   gap: 9px;
   color: var(--texto-suave);
-  font-size: 10px;
+  font-size: 11px;
   line-height: 1.4;
 }
 
@@ -2677,13 +2677,13 @@ select:focus-visible {
 .territory-row-copy small {
   margin-top: 2px;
   color: var(--texto-suave);
-  font-size: 9px;
+  font-size: 11px;
 }
 
 .territory-row-copy > span {
   margin-top: 2px;
   color: var(--texto-suave);
-  font-size: 8px;
+  font-size: 11px;
 }
 
 .territory-row-actions {
@@ -2812,7 +2812,7 @@ select:focus-visible {
 
 .login-eyebrow {
   color: var(--marca-primaria);
-  font-size: 10px;
+  font-size: 11px;
   font-weight: 750;
   letter-spacing: 0.11em;
   text-transform: uppercase;
@@ -2953,7 +2953,7 @@ select:focus-visible {
   margin-top: 20px;
   display: block;
   color: var(--texto-suave);
-  font-size: 10px;
+  font-size: 11px;
   text-align: center;
 }
 
@@ -3022,7 +3022,7 @@ select:focus-visible {
   border-radius: var(--raio-pilula);
   color: var(--marca-primaria);
   background: rgba(var(--marca-rgb), 0.12);
-  font-size: 9px;
+  font-size: 11px;
   font-weight: 700;
 }
 
@@ -3038,7 +3038,7 @@ select:focus-visible {
 .socioeconomic-grid span,
 .socioeconomic-historical span {
   color: var(--texto-suave);
-  font-size: 9px;
+  font-size: 11px;
   line-height: 1.35;
 }
 
@@ -3051,7 +3051,7 @@ select:focus-visible {
 .socioeconomic-primary small {
   margin-top: 3px;
   color: var(--texto-suave);
-  font-size: 10px;
+  font-size: 11px;
 }
 
 .socioeconomic-grid {
@@ -3106,7 +3106,7 @@ select:focus-visible {
 .socioeconomic-source-link {
   margin-top: 10px;
   display: block;
-  font-size: 9px;
+  font-size: 11px;
   line-height: 1.4;
 }
 
@@ -3121,7 +3121,7 @@ select:focus-visible {
   gap: 7px;
   color: var(--texto-suave);
   background: rgba(var(--tinta-rgb), 0.018);
-  font-size: 9px;
+  font-size: 11px;
   line-height: 1.35;
   text-decoration: none;
 }
@@ -3132,7 +3132,7 @@ select:focus-visible {
 
 .analysis-source strong {
   color: var(--marca-primaria);
-  font-size: 9px;
+  font-size: 11px;
   white-space: nowrap;
 }
 
@@ -3147,7 +3147,7 @@ select:focus-visible {
   border-left: 2px solid #8d817d;
   color: var(--texto-suave);
   background: rgba(var(--tinta-rgb), 0.05);
-  font-size: 9px;
+  font-size: 11px;
   line-height: 1.4;
 }
 
@@ -3156,7 +3156,7 @@ select:focus-visible {
   padding: 8px 0 1px;
   border-top: 1px solid rgba(var(--tinta-rgb), 0.075);
   color: var(--marca-primaria);
-  font-size: 10px;
+  font-size: 11px;
   letter-spacing: 0.04em;
   text-transform: uppercase;
 }
@@ -3252,7 +3252,7 @@ select:focus-visible {
 .registration-mode span {
   margin-top: 2px;
   color: var(--texto-suave);
-  font-size: 9px;
+  font-size: 11px;
   line-height: 1.4;
 }
 
@@ -3262,7 +3262,7 @@ select:focus-visible {
   border-radius: var(--raio-xs);
   color: var(--marca-primaria);
   background: rgba(var(--marca-rgb), 0.1);
-  font-size: 9px;
+  font-size: 11px;
   cursor: pointer;
 }
 
@@ -3274,7 +3274,7 @@ select:focus-visible {
   gap: var(--espaco-2);
   color: var(--texto-secundario);
   background: rgba(var(--marca-rgb), 0.045);
-  font-size: 9px;
+  font-size: 11px;
   line-height: 1.45;
 }
 
@@ -3306,7 +3306,7 @@ select:focus-visible {
   gap: var(--espaco-1);
   color: var(--texto-suave);
   background: transparent;
-  font-size: 9px;
+  font-size: 11px;
   cursor: pointer;
 }
 
@@ -3321,7 +3321,7 @@ select:focus-visible {
   margin-top: 6px;
   display: block;
   color: var(--texto-suave);
-  font-size: 9px;
+  font-size: 11px;
   line-height: 1.4;
 }
 
@@ -3351,7 +3351,7 @@ select:focus-visible {
   align-items: center;
   gap: 5px;
   color: var(--marca-primaria);
-  font-size: 9px;
+  font-size: 11px;
   font-weight: 700;
   letter-spacing: 0.04em;
   text-transform: uppercase;
@@ -3379,7 +3379,7 @@ select:focus-visible {
 
 .registration-selected-card dt {
   color: var(--texto-suave);
-  font-size: 8px;
+  font-size: 11px;
   text-transform: uppercase;
 }
 
@@ -3405,7 +3405,7 @@ select:focus-visible {
   margin-top: 5px;
   display: block;
   color: var(--texto-suave);
-  font-size: 9px;
+  font-size: 11px;
   line-height: 1.4;
 }
 
@@ -3414,7 +3414,7 @@ select:focus-visible {
   margin: 8px 0 5px;
   display: block;
   color: var(--texto-suave);
-  font-size: 9px;
+  font-size: 11px;
   font-weight: 700;
   letter-spacing: 0.04em;
   text-transform: uppercase;
@@ -3459,7 +3459,7 @@ select:focus-visible {
   border-radius: var(--raio-sm);
   color: var(--texto-suave);
   background: rgba(var(--tinta-rgb), 0.02);
-  font-size: 9px;
+  font-size: 11px;
   cursor: pointer;
 }
 
@@ -3528,7 +3528,7 @@ select:focus-visible {
 .registration-clusters > small {
   margin-top: 2px;
   color: var(--texto-suave);
-  font-size: 9px;
+  font-size: 11px;
 }
 
 .registration-cluster-list em {
@@ -3539,7 +3539,7 @@ select:focus-visible {
   place-items: center;
   color: var(--superficie);
   background: var(--marca-primaria);
-  font-size: 10px;
+  font-size: 11px;
   font-style: normal;
   font-weight: 800;
 }
@@ -3547,7 +3547,7 @@ select:focus-visible {
 .registration-empty-cluster {
   margin: 8px 0 0;
   color: var(--texto-suave);
-  font-size: 9px;
+  font-size: 11px;
   line-height: 1.4;
 }
 
@@ -3570,7 +3570,7 @@ select:focus-visible {
   gap: 5px;
   color: var(--marca-primaria);
   background: rgba(var(--marca-rgb), 0.065);
-  font-size: 9px;
+  font-size: 11px;
   cursor: pointer;
 }
 
@@ -3604,7 +3604,7 @@ select:focus-visible {
 
 .registration-form label > span {
   color: var(--texto-suave);
-  font-size: 9px;
+  font-size: 11px;
 }
 
 .registration-cep-row {
@@ -3625,7 +3625,7 @@ select:focus-visible {
   gap: 5px;
   color: var(--superficie);
   background: var(--marca-primaria);
-  font-size: 9px;
+  font-size: 11px;
   font-weight: 750;
   cursor: pointer;
 }
@@ -3655,13 +3655,13 @@ select:focus-visible {
 
 .registration-resolved strong {
   color: var(--texto);
-  font-size: 10px;
+  font-size: 11px;
 }
 
 .registration-resolved small {
   margin-top: 2px;
   color: var(--texto-suave);
-  font-size: 9px;
+  font-size: 11px;
 }
 
 .registration-form-grid {
@@ -3705,7 +3705,7 @@ select:focus-visible {
   gap: 7px;
   color: var(--marca-primaria);
   background: rgba(var(--marca-rgb), 0.045);
-  font-size: 9px;
+  font-size: 11px;
   line-height: 1.4;
 }
 
@@ -3771,7 +3771,7 @@ select:focus-visible {
 
   .user-menu-copy strong {
     max-width: 85px;
-    font-size: 10px;
+    font-size: 11px;
   }
 
   .map-message {
@@ -3901,7 +3901,7 @@ select:focus-visible {
   }
 
   .metric-card span {
-    font-size: 9px;
+    font-size: 11px;
   }
 }
 
@@ -4228,7 +4228,7 @@ select:focus-visible {
   border-radius: var(--raio-xs);
   background: rgba(var(--tinta-rgb), 0.08);
   color: var(--texto);
-  font-size: 10px;
+  font-size: 11px;
 }
 
 .candidate-empty-state {
@@ -4264,7 +4264,7 @@ select:focus-visible {
 
 .candidate-chart-tick {
   fill: var(--texto-suave);
-  font-size: 8px;
+  font-size: 11px;
 }
 
 .candidate-traj-bar {
@@ -4288,19 +4288,19 @@ select:focus-visible {
 
 .candidate-chart-value {
   fill: var(--texto);
-  font-size: 8px;
+  font-size: 11px;
   font-weight: 700;
 }
 
 .candidate-chart-year {
   fill: var(--texto-secundario);
-  font-size: 9px;
+  font-size: 11px;
   font-weight: 700;
 }
 
 .candidate-chart-office {
   fill: var(--texto-suave);
-  font-size: 7.5px;
+  font-size: 11px;
 }
 
 .candidate-traj-bar--selected .candidate-chart-year {
@@ -4330,7 +4330,7 @@ select:focus-visible {
 
 .candidate-cards span {
   color: var(--texto-suave);
-  font-size: 9px;
+  font-size: 11px;
   letter-spacing: 0.05em;
   text-transform: uppercase;
 }
@@ -4345,7 +4345,7 @@ select:focus-visible {
 .candidate-cards small {
   margin-top: 3px;
   color: var(--texto-suave);
-  font-size: 9px;
+  font-size: 11px;
 }
 
 .candidate-metric-tabs {
@@ -4362,7 +4362,7 @@ select:focus-visible {
   border-radius: var(--raio-controle);
   color: var(--texto-secundario);
   background: rgba(var(--tinta-rgb), 0.025);
-  font-size: 10px;
+  font-size: 11px;
   cursor: pointer;
 }
 
@@ -4382,7 +4382,7 @@ select:focus-visible {
 .candidate-metric-note {
   margin: 8px 0 0;
   color: var(--texto-suave);
-  font-size: 10px;
+  font-size: 11px;
   line-height: 1.45;
 }
 
@@ -4441,7 +4441,7 @@ select:focus-visible {
   gap: 7px;
   color: var(--superficie);
   background: linear-gradient(150deg, var(--estado-perigo), var(--marca-primaria));
-  font-size: 10px;
+  font-size: 11px;
   font-weight: 800;
   cursor: pointer;
 }
@@ -4473,7 +4473,7 @@ select:focus-visible {
 .candidate-bairro-caption {
   margin: 9px 0 0;
   color: var(--texto-suave);
-  font-size: 10px;
+  font-size: 11px;
   line-height: 1.45;
 }
 
@@ -4493,7 +4493,7 @@ select:focus-visible {
 .candidate-bairro-name {
   overflow: hidden;
   color: var(--texto);
-  font-size: 10px;
+  font-size: 11px;
   font-weight: 600;
   text-overflow: ellipsis;
   white-space: nowrap;
@@ -4502,7 +4502,7 @@ select:focus-visible {
 .candidate-bairro-row em {
   flex: 0 0 auto;
   color: var(--texto-secundario);
-  font-size: 10px;
+  font-size: 11px;
   font-style: normal;
   font-variant-numeric: tabular-nums;
 }
@@ -4513,7 +4513,7 @@ select:focus-visible {
   flex-wrap: wrap;
   gap: 6px 14px;
   color: var(--texto-secundario);
-  font-size: 9px;
+  font-size: 11px;
 }
 
 .candidate-bairro-legend span {
@@ -4577,14 +4577,14 @@ select:focus-visible {
 
 .candidate-bairro-values em {
   color: var(--texto-secundario);
-  font-size: 9px;
+  font-size: 11px;
   font-style: normal;
   font-variant-numeric: tabular-nums;
 }
 
 .candidate-bairro-values strong {
   color: var(--texto);
-  font-size: 10px;
+  font-size: 11px;
   font-variant-numeric: tabular-nums;
 }
 
@@ -4710,7 +4710,7 @@ select:focus-visible {
   align-items: center;
   gap: 6px;
   color: var(--texto-suave);
-  font-size: 10px;
+  font-size: 11px;
   font-weight: 700;
   letter-spacing: 0.11em;
   text-transform: uppercase;
@@ -4809,7 +4809,7 @@ select:focus-visible {
 
 .stats-chart-tick {
   fill: var(--texto-suave);
-  font-size: 10px;
+  font-size: 11px;
 }
 
 .stats-traj-fill {
@@ -4893,7 +4893,7 @@ select:focus-visible {
 
 .candidate-municipio-card > small {
   color: var(--texto-suave);
-  font-size: 10.5px;
+  font-size: 11px;
 }
 
 .candidate-municipio-card__linha {
@@ -4908,7 +4908,7 @@ select:focus-visible {
 .candidate-municipio-card__linha span {
   display: block;
   color: var(--texto-suave);
-  font-size: 10px;
+  font-size: 11px;
   letter-spacing: 0.04em;
   text-transform: uppercase;
 }
@@ -4924,15 +4924,15 @@ select:focus-visible {
 .candidate-municipio-card__linha small {
   display: block;
   margin-top: 2px;
-  color: #8a817c;
-  font-size: 9.5px;
+  color: #6e6560;
+  font-size: 11px;
   line-height: 1.35;
 }
 
 .candidate-municipio-nota {
   margin: 8px 0 0;
   color: var(--texto-suave);
-  font-size: 10.5px;
+  font-size: 11px;
   line-height: 1.5;
 }
 
@@ -4993,7 +4993,7 @@ select:focus-visible {
 
 .panel-export__label {
   color: var(--texto-suave);
-  font-size: 10px;
+  font-size: 11px;
   font-weight: 600;
   letter-spacing: 0.06em;
   text-transform: uppercase;
@@ -5041,7 +5041,7 @@ select:focus-visible {
   font-weight: 600;
   fill: #2f2a27;
 }
-.emendas-rosca__rotulo { text-anchor: middle; font-size: 8px; fill: #a9a09a; }
+.emendas-rosca__rotulo { text-anchor: middle; font-size: 11px; fill: #a9a09a; }
 .emendas-rosca__legenda { list-style: none; margin: 0; padding: 0; flex: 1; min-width: 0; }
 .emendas-rosca__legenda button {
   display: grid;
@@ -5065,7 +5065,7 @@ select:focus-visible {
 .emendas-aba__cabecalho { display: flex; align-items: center; gap: var(--espaco-2); }
 .emendas-aba__cabecalho div { display: flex; flex-direction: column; }
 .emendas-aba__cabecalho strong { font-size: 0.85rem; }
-.emendas-aba__cabecalho span { font-size: 0.68rem; color: var(--texto-apagado); }
+.emendas-aba__cabecalho span { font-size: 0.6875rem; color: var(--texto-apagado); }
 
 .emendas-aba__grupo { display: flex; flex-wrap: wrap; gap: 6px; }
 .emendas-aba__grupo button {
@@ -5117,7 +5117,7 @@ select:focus-visible {
   border-radius: var(--raio-xs);
 }
 .emendas-aba__ranking button:hover { background: #f5f1ee; }
-.emendas-aba__posicao { font-size: 0.66rem; color: #a9a09a; text-align: right; }
+.emendas-aba__posicao { font-size: 0.6875rem; color: #6e6560; text-align: right; }
 .emendas-aba__cor { width: 10px; height: 10px; border-radius: 3px; }
 .emendas-aba__valor { font-variant-numeric: tabular-nums; color: #4c443f; }
 
@@ -5141,7 +5141,7 @@ select:focus-visible {
 .emendas-legenda__todas {
   border: 0;
   background: transparent;
-  font-size: 0.68rem;
+  font-size: 0.6875rem;
   color: var(--acento, var(--estado-sucesso));
   cursor: pointer;
   text-align: left;
@@ -5173,7 +5173,7 @@ select:focus-visible {
   text-overflow: ellipsis;
   white-space: nowrap;
 }
-.contexto-municipio__identidade span { font-size: 0.64rem; color: #a9a09a; }
+.contexto-municipio__identidade span { font-size: 0.6875rem; color: #6e6560; }
 
 .contexto-municipio__medida {
   display: flex;
@@ -5183,7 +5183,7 @@ select:focus-visible {
   min-width: 0;
 }
 .contexto-municipio__rotulo {
-  font-size: 0.62rem;
+  font-size: 0.6875rem;
   text-transform: uppercase;
   letter-spacing: 0.04em;
   color: var(--texto-apagado);
@@ -5196,12 +5196,12 @@ select:focus-visible {
   font-variant-numeric: tabular-nums;
 }
 .contexto-municipio__ponto { width: 9px; height: 9px; border-radius: 50%; flex: none; }
-.contexto-municipio__medida small { font-size: 0.62rem; color: #a9a09a; }
+.contexto-municipio__medida small { font-size: 0.6875rem; color: #6e6560; }
 
 .contexto-municipio__ausente {
   margin: 0 0 0 auto;
   max-width: 46%;
-  font-size: 0.68rem;
+  font-size: 0.6875rem;
   line-height: 1.35;
   color: var(--texto-apagado);
   text-align: right;
@@ -5216,7 +5216,7 @@ select:focus-visible {
   border: 1px solid var(--linha, var(--borda));
   border-radius: var(--raio-pilula);
   background: transparent;
-  font-size: 0.68rem;
+  font-size: 0.6875rem;
   color: #6b615c;
   cursor: pointer;
 }
@@ -5228,7 +5228,7 @@ select:focus-visible {
 
 .active-layer-chevron {
   margin-left: auto;
-  color: #a9a09a;
+  color: #6e6560;
   transition: transform 140ms ease;
 }
 .active-layer-chevron.is-open { transform: rotate(180deg); }
@@ -5267,15 +5267,15 @@ select:focus-visible {
   color: var(--superficie);
 }
 .active-layer-picker button span { font-size: 0.8rem; font-weight: 500; }
-.active-layer-picker button small { font-size: 0.66rem; opacity: 0.75; }
+.active-layer-picker button small { font-size: 0.6875rem; opacity: 0.75; }
 
 .active-layer div:last-child { gap: 1px; }
 .active-layer span {
   display: block;
-  font-size: 0.6rem;
+  font-size: 0.6875rem;
   text-transform: uppercase;
   letter-spacing: 0.06em;
-  color: #a9736f;
+  color: #9a4a45;
 }
 .active-layer strong {
   display: block;
@@ -5312,7 +5312,7 @@ select:focus-visible {
   font-size: 0.75rem;
 }
 .emendas-aba__autor-nome { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.emendas-aba__autor-partido { font-size: 0.66rem; color: var(--texto-apagado); }
+.emendas-aba__autor-partido { font-size: 0.6875rem; color: var(--texto-apagado); }
 .emendas-aba__autor-valor { font-variant-numeric: tabular-nums; }
 
 .error-boundary {
@@ -5361,7 +5361,7 @@ select:focus-visible {
   font-weight: 600;
   text-transform: uppercase;
   letter-spacing: 0.05em;
-  color: #857a74;
+  color: #756b66;
 }
 
 .desastres-pintura label {
@@ -5370,7 +5370,7 @@ select:focus-visible {
   gap: 4px;
   min-width: 0;
   flex: 0 1 220px;
-  font-size: 0.68rem;
+  font-size: 0.6875rem;
   color: #6b615c;
 }
 
@@ -5460,7 +5460,7 @@ select:focus-visible {
   font-weight: 600;
   text-transform: uppercase;
   letter-spacing: 0.05em;
-  color: #857a74;
+  color: #756b66;
 }
 .desastres-aba__subtitulo {
   margin: 4px 0 0;
@@ -5478,7 +5478,7 @@ select:focus-visible {
   gap: 4px;
   flex: 1 1 132px;
   min-width: 0;
-  font-size: 0.68rem;
+  font-size: 0.6875rem;
   color: #6b615c;
 }
 .desastres-aba__controles select {
@@ -5519,7 +5519,7 @@ select:focus-visible {
   border-radius: 8px;
   background: var(--superficie-1, rgba(32, 26, 25, 0.018));
 }
-.desastres-cards span { font-size: 0.66rem; line-height: 1.3; color: #857a74; }
+.desastres-cards span { font-size: 0.6875rem; line-height: 1.3; color: #756b66; }
 .desastres-cards strong {
   font-size: 1.05rem;
   font-variant-numeric: tabular-nums;
@@ -5551,8 +5551,8 @@ select:focus-visible {
   outline-offset: -2px;
 }
 .desastres-ranking__posicao {
-  font-size: 0.66rem;
-  color: #857a74;
+  font-size: 0.6875rem;
+  color: #756b66;
   text-align: right;
   font-variant-numeric: tabular-nums;
 }
@@ -5588,7 +5588,7 @@ select:focus-visible {
   gap: 8px;
   font-size: 0.72rem;
 }
-.desastres-bars span { color: #857a74; font-variant-numeric: tabular-nums; }
+.desastres-bars span { color: #756b66; font-variant-numeric: tabular-nums; }
 .desastres-bars i { height: 8px; min-width: 2px; border-radius: 4px; background: #a04430; }
 .desastres-bars strong { text-align: right; font-variant-numeric: tabular-nums; }
 
@@ -5612,7 +5612,7 @@ select:focus-visible {
   font-size: 1.15rem;
   font-variant-numeric: tabular-nums;
 }
-.desastres-aba__municipio-total span { font-size: 0.7rem; color: #857a74; }
+.desastres-aba__municipio-total span { font-size: 0.7rem; color: #756b66; }
 
 .desastres-aba__estado {
   display: flex;
@@ -5667,7 +5667,7 @@ select:focus-visible {
 .desastres-legenda__cor { width: 12px; height: 12px; border-radius: 3px; flex: none; }
 .desastres-legenda__faixa small {
   margin-left: auto;
-  color: #857a74;
+  color: #756b66;
   font-variant-numeric: tabular-nums;
 }
 
@@ -6045,7 +6045,7 @@ select:focus-visible {
 
 .user-menu-copy small {
   color: #a89f9a;
-  font-size: 9px;
+  font-size: 11px;
 }
 
 .user-menu > button {
@@ -6086,7 +6086,7 @@ select:focus-visible {
   border: 1px solid rgba(217, 161, 58, 0.45);
   border-radius: 999px;
   color: #d9a13a;
-  font-size: 10px;
+  font-size: 11px;
 }
 
 .map-instructions {
@@ -6131,9 +6131,115 @@ select:focus-visible {
   }
 .user-menu-copy strong {
     max-width: 85px;
-    font-size: 10px;
+    font-size: 11px;
   }
 .map-instructions {
     display: none;
+  }
+}
+
+/* Refino de interface: foco visível padrão para teclado (vermelho no claro, branco no
+   cabeçalho escuro), campos de formulário com altura e foco consistentes, números de
+   tabela alinhados e transições curtas que somem com movimento reduzido. :where() mantém
+   a especificidade zero, então regras específicas continuam valendo. */
+:where(a, button, input, select, textarea, summary, [tabindex]:not([tabindex="-1"])):focus-visible {
+  outline: 2px solid var(--marca-primaria);
+  outline-offset: 2px;
+}
+
+.header :where(a, button):focus-visible,
+.gaveta :where(a, button):focus-visible {
+  outline-color: #ffffff;
+}
+
+:where(input:not([type="checkbox"], [type="radio"], [type="range"]), select, textarea) {
+  font: inherit;
+}
+
+:where(select, input[type="text"], input[type="search"], input[type="email"], input[type="number"]) {
+  min-height: 36px;
+}
+
+:where(input, select, textarea):focus-visible {
+  border-color: var(--marca-primaria);
+}
+
+:where(table) {
+  font-variant-numeric: tabular-nums;
+}
+
+:where(button) {
+  transition: background-color 150ms ease, border-color 150ms ease, color 150ms ease;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}
+
+@media (max-width: 760px) {
+  .electorate-legend {
+    width: min(200px, calc(100vw - 96px));
+    padding: 10px 12px;
+  }
+}
+
+/* Busca: o campo não desenha contorno próprio, então o anel de foco vai na caixa inteira. */
+.territorial-search:focus-within {
+  outline: 2px solid var(--marca-primaria);
+  outline-offset: 2px;
+}
+
+/* Faixas da legenda são botões (filtram o mapa): alvo mínimo de 28px. */
+.legend-scale button {
+  min-height: 28px;
+}
+
+/* <small> sem tamanho próprio herda "smaller" e cai abaixo de 11px dentro de botões. */
+:where(small) {
+  font-size: max(11px, 80%);
+}
+
+/* Tom de destaque dos filtros em pílula (Emendas, janelas): o vermelho da marca, não o
+   verde de "sucesso" que valia por falta do token. Branco sobre #a30f1a dá 7,5:1. */
+:root {
+  --acento: var(--marca-intensa);
+}
+
+.emendas-aba__grupo button {
+  min-height: 32px;
+}
+
+/* Legendas de Emendas e Desastres: mesma moldura e posição da legenda do eleitorado.
+   Sem isto ficavam no fluxo da página, abaixo do mapa e fora da tela. */
+.map-legend,
+.desastres-legenda {
+  position: absolute;
+  bottom: 20px;
+  left: 18px;
+  z-index: 5;
+  width: 240px;
+  padding: 14px;
+  border: 1px solid rgba(var(--tinta-rgb), 0.13);
+  border-radius: var(--raio-xl);
+  color: var(--texto);
+  background: rgba(255, 255, 255, 0.95);
+  box-shadow: 0 15px 38px rgba(var(--sombra-rgb), 0.1);
+  backdrop-filter: blur(14px);
+}
+
+@media (max-width: 760px) {
+  .map-legend,
+  .desastres-legenda {
+    bottom: 10px;
+    left: 10px;
+    width: min(205px, calc(100vw - 96px));
+    padding: 11px;
   }
 }

@@ -118,7 +118,7 @@ export default function App() {
             clickableIcons={false}
             mapTypeControl={false}
             streetViewControl={false}
-            fullscreenControl={true}
+            fullscreenControl={false}
             mapId={mapId}
             restriction={{
               latLngBounds: LIMITES_DO_ESTADO,

@@ -206,7 +206,7 @@
 
 .opportunity-item__lift small {
   color: var(--texto-suave);
-  font-size: 10px;
+  font-size: 11px;
   line-height: 1.25;
 }
 
@@ -289,7 +289,7 @@
 
 .opportunity-metrics dt {
   color: var(--texto-suave);
-  font-size: 10.5px;
+  font-size: 11px;
   letter-spacing: 0.04em;
   text-transform: uppercase;
 }
@@ -450,8 +450,8 @@
 
 
 .opportunities-nav__item--sem-insumo .opportunities-nav__total {
-  color: #9a908c;
-  font-size: 10.5px;
+  color: #6e6560;
+  font-size: 11px;
   font-weight: 600;
   letter-spacing: 0.02em;
   text-transform: lowercase;

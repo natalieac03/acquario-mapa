@@ -73,6 +73,7 @@ export const ABA_DO_PEDIDO = {
   polling: "polling",
   candidate: "candidate",
   desastres: "desastres",
+  emendas: "emendas",
   selection: "selection",
 } as const satisfies Record<string, SidebarTab>;
 

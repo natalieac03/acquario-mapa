@@ -213,6 +213,7 @@ export type AbaComPedido =
   | "polling"
   | "candidate"
   | "desastres"
+  | "emendas"
   | "selection";
 
 export type EstadoDaUi = { pedidos: Record<AbaComPedido, number> };
@@ -228,6 +229,7 @@ export function estadoInicialDaUi(abrirSelecao: boolean): EstadoDaUi {
       polling: 0,
       candidate: 0,
       desastres: 0,
+      emendas: 0,
       selection: abrirSelecao ? 1 : 0,
     },
   };
