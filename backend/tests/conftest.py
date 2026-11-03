@@ -7,6 +7,8 @@ os.environ["DATABASE_URL"] = "sqlite:///./acqr_test.db"
 os.environ["SESSION_SECRET"] = "test-session-secret-with-at-least-32-characters"
 os.environ["COOKIE_SECURE"] = "false"
 os.environ["ALLOWED_HOSTS"] = "testserver,localhost,127.0.0.1"
+# O app vem sem login; os testes de autenticação precisam dele ligado.
+os.environ["AUTH_REQUIRED"] = "true"
 
 import pytest
 from fastapi.testclient import TestClient

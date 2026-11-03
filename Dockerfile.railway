@@ -15,7 +15,7 @@ COPY . .
 
 ARG VITE_GOOGLE_MAPS_API_KEY
 ARG VITE_GOOGLE_MAPS_MAP_ID=""
-ARG VITE_AUTH_REQUIRED="true"
+ARG VITE_AUTH_REQUIRED="false"
 ARG VITE_API_BASE_URL="/api/v1"
 ARG VITE_REGISTRATIONS_MODE="api"
 # Modo demonstração: quando definido, a tela de login pede só a senha.

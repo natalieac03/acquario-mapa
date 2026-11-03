@@ -14,7 +14,7 @@ import {
 } from "./context";
 import type { AuthenticatedUser, AuthResponse } from "./types";
 
-const AUTH_REQUIRED = import.meta.env.VITE_AUTH_REQUIRED !== "false";
+const AUTH_REQUIRED = import.meta.env.VITE_AUTH_REQUIRED === "true";
 
 export function AuthProvider({ children }: { children: ReactNode }) {
   const [status, setStatus] = useState<AuthStatus>(

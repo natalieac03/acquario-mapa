@@ -79,7 +79,7 @@ services:
       args:
         VITE_GOOGLE_MAPS_API_KEY: ${VITE_GOOGLE_MAPS_API_KEY:?defina a chave do Google Maps}
         VITE_GOOGLE_MAPS_MAP_ID: ${VITE_GOOGLE_MAPS_MAP_ID:-}
-        VITE_AUTH_REQUIRED: "true"
+        VITE_AUTH_REQUIRED: ${VITE_AUTH_REQUIRED:-false}
         VITE_API_BASE_URL: "/api/v1"
         VITE_REGISTRATIONS_MODE: ${VITE_REGISTRATIONS_MODE:-api}
     restart: unless-stopped
