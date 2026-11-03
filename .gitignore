@@ -45,7 +45,7 @@ dados_tse/
 
 /scripts/dev/relatorio_tamanho.md
 
-# Bancos DuckDB (emendas, desastres, criminalidade): ficam fora do git.
-*.duckdb
+# Bancos DuckDB: emendas e desastres vão no git (a API os acha em backend/data/warehouse/);
+# criminalidade ainda não tem tela e fica fora.
 *.duckdb.wal
-backend/data/warehouse/
+backend/data/warehouse/criminalidade/

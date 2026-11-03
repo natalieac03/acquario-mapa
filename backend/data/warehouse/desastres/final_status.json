@@ -1,0 +1,26 @@
+{
+  "status": "APPROVED",
+  "database": "/home/pc/Downloads/acquario-data/data/processed/desastres/atlas_rs/atlas-rs-2023-2025-v2/warehouse/acquario_desastres_rs.duckdb",
+  "source_run": "/home/pc/Downloads/acquario-data/data/processed/desastres/atlas_rs/atlas-rs-2023-2025-v2",
+  "rows": 2554,
+  "natural_rows": 2529,
+  "gate_error_count": 0,
+  "schemas": [
+    "source",
+    "core",
+    "mart",
+    "api"
+  ],
+  "api_views": [
+    "eventos_municipais",
+    "eventos_naturais",
+    "resumo_municipal_anual",
+    "resumo_municipal_tipologia",
+    "resumo_municipal_grupo",
+    "ranking_recorrencia_municipal",
+    "indicadores_danos_humanos",
+    "indicadores_danos_materiais",
+    "indicadores_prejuizos",
+    "serie_anual"
+  ]
+}

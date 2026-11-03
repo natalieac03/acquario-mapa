@@ -1,0 +1,74 @@
+{
+  "run_id": "rs-definitivo-20260825-1926",
+  "status": "APPROVED",
+  "database": "/home/pc/Downloads/acquario-data/data/processed/transferegov/rs_definitivo/rs-definitivo-20260825-1926/warehouse-autoria-v2/acquario_rs.duckdb",
+  "parquet_dir": "/home/pc/Downloads/acquario-data/data/processed/transferegov/rs_definitivo/rs-definitivo-20260825-1926/parquet",
+  "consumption_layers_are_self_contained": true,
+  "territory": {
+    "roots": [
+      {
+        "table": "app_parceriasgov_necessidades",
+        "column": "sigla_uf_filtro",
+        "operator": "equals",
+        "values": [
+          "RS"
+        ],
+        "basis": "proponente"
+      },
+      {
+        "table": "siconv_proposta",
+        "column": "UF_PROPONENTE",
+        "operator": "equals",
+        "values": [
+          "RS"
+        ],
+        "basis": "proponente"
+      },
+      {
+        "table": "siconv_proposta_cancelada",
+        "column": "UF_PROPONENTE",
+        "operator": "equals",
+        "values": [
+          "RS"
+        ],
+        "basis": "proponente"
+      }
+    ],
+    "values": [
+      "RS"
+    ],
+    "bases": [
+      "proponente"
+    ]
+  },
+  "source_views": 60,
+  "core_tables": 13,
+  "mart_tables": 14,
+  "api_views": 15,
+  "source_rows": 6105684,
+  "municipalities": 497,
+  "proposals": 119325,
+  "authorship_relations": 18706,
+  "proponents_in_review": 582,
+  "gate_error_count": 0,
+  "gate_errors": [],
+  "gate_warning_count": 4,
+  "gate_warnings": [
+    {
+      "code": "EMENDAS_PROPONENTES_EM_REVISAO",
+      "message": "582 proponentes de emendas permanecem fora da soma cartográfica até revisão territorial"
+    },
+    {
+      "code": "EMENDAS_CADASTRADO_ACIMA_DO_REPASSE",
+      "message": "2577 relações têm valor_cadastrado_proposta_emenda acima do repasse total da proposta — reflexo do agregado repetido; a coluna é auditoria, nunca medida"
+    },
+    {
+      "code": "EMENDAS_CADASTRADO_INVALIDADO",
+      "message": "4 relações tiveram valor_cadastrado_proposta_emenda anulado pela regra de limpeza (dígitos do beneficiário no campo de valor, ou acima do teto de plausibilidade); linhas preservadas com valor_cadastrado_invalido = true"
+    },
+    {
+      "code": "EMENDAS_WITHOUT_PARTY",
+      "message": "10.0% do valor das emendas esta como NAO IDENTIFICADO (individual sem correspondencia confiavel no TSE)"
+    }
+  ]
+}
