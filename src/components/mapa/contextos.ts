@@ -15,6 +15,7 @@ import { createContext, useContext, type MutableRefObject } from "react";
 import type { useCampaignRegistrations } from "../../hooks/useCampaignRegistrations";
 import type { useCandidateLayer } from "../../hooks/useCandidateLayer";
 import type { useElectionHistory } from "../../hooks/useElectionHistory";
+import type { useDesastresLayer } from "../../hooks/useDesastresLayer";
 import type { useEmendasLayer } from "../../hooks/useEmendasLayer";
 import type { usePollingPlaces } from "../../hooks/usePollingPlaces";
 import type { useRegistrationAnalysis } from "../../hooks/useRegistrationAnalysis";
@@ -119,6 +120,10 @@ export type ValorEmendas = ReturnType<typeof useEmendasLayer>;
 export const EmendasContext = createContext<ValorEmendas | null>(null);
 export const useEmendas = () => useContextoDoMapa(EmendasContext, "useEmendas");
 
+export type ValorDesastres = ReturnType<typeof useDesastresLayer>;
+export const DesastresContext = createContext<ValorDesastres | null>(null);
+export const useDesastres = () => useContextoDoMapa(DesastresContext, "useDesastres");
+
 
 export type EstadoDaSelecao = {
   selected: MunicipalitySelection | null;
@@ -207,6 +212,7 @@ export type AbaComPedido =
   | "spectrum"
   | "polling"
   | "candidate"
+  | "desastres"
   | "selection";
 
 export type EstadoDaUi = { pedidos: Record<AbaComPedido, number> };
@@ -221,6 +227,7 @@ export function estadoInicialDaUi(abrirSelecao: boolean): EstadoDaUi {
       spectrum: 0,
       polling: 0,
       candidate: 0,
+      desastres: 0,
       selection: abrirSelecao ? 1 : 0,
     },
   };

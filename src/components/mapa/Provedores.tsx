@@ -27,6 +27,7 @@ import { PUBLIC_DEMO, camadaPermitida } from "../../config/publicDemo";
 import { useCampaignRegistrations } from "../../hooks/useCampaignRegistrations";
 import { useCandidateLayer } from "../../hooks/useCandidateLayer";
 import { useElectionHistory } from "../../hooks/useElectionHistory";
+import { useDesastresLayer } from "../../hooks/useDesastresLayer";
 import { useEmendasLayer } from "../../hooks/useEmendasLayer";
 import { usePollingPlaces } from "../../hooks/usePollingPlaces";
 import { useRegistrationAnalysis } from "../../hooks/useRegistrationAnalysis";
@@ -52,6 +53,7 @@ import {
   AnaliseContext,
   CadastrosContext,
   EleicaoContext,
+  DesastresContext,
   EmendasContext,
   LocaisContext,
   SELECAO_INICIAL,
@@ -319,6 +321,12 @@ function ProvedorEmendas({ selecionado, children }: { selecionado: string | null
   return <EmendasContext.Provider value={emendas}>{children}</EmendasContext.Provider>;
 }
 
+function ProvedorDesastres({ selecionado, children }: { selecionado: string | null; children: ReactNode }) {
+  const { camada } = useAnalise();
+  const desastres = useDesastresLayer(camada === "desastres", selecionado);
+  return <DesastresContext.Provider value={desastres}>{children}</DesastresContext.Provider>;
+}
+
 function ProvedorUi({ abrirSelecao, children }: { abrirSelecao: boolean; children: ReactNode }) {
   const [estado, despachar] = useReducer(reducerDaUi, abrirSelecao, estadoInicialDaUi);
   const abrirAba = useCallback((aba: AbaComPedido) => despachar({ tipo: "abrirAba", aba }), []);
@@ -346,11 +354,13 @@ export function ProvedoresDoMapa({
               <ComSelecionado>
                 {(selecionado) => (
                   <ProvedorEmendas selecionado={selecionado}>
-                    <ProvedorUi
-                      abrirSelecao={Boolean(compartilhado && compartilhado.selectionIds.length > 0)}
-                    >
-                      {children}
-                    </ProvedorUi>
+                    <ProvedorDesastres selecionado={selecionado}>
+                      <ProvedorUi
+                        abrirSelecao={Boolean(compartilhado && compartilhado.selectionIds.length > 0)}
+                      >
+                        {children}
+                      </ProvedorUi>
+                    </ProvedorDesastres>
                   </ProvedorEmendas>
                 )}
               </ComSelecionado>

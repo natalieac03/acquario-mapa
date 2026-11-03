@@ -43,6 +43,8 @@ class Settings(BaseSettings):
 
     transferegov_duckdb_path: Path | None = None
     transferegov_require_approved: bool = True
+    desastres_duckdb_path: Path | None = None
+    desastres_require_approved: bool = True
     session_secret: str = Field(
         default="development-only-change-this-session-secret-32-chars",
         min_length=32,

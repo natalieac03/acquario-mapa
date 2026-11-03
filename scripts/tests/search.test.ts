@@ -70,7 +70,7 @@ test("busca município sem exigir acentos", { skip: BASE_PENDENTE ? INSTRUCAO_GE
   );
 });
 
-test("índice real contém 246 municípios pesquisáveis e sem nomes duplicados", { skip: BASE_PENDENTE ? INSTRUCAO_GERAR : false }, () => {
+test("índice real contém todos os municípios pesquisáveis e sem nomes duplicados", { skip: BASE_PENDENTE ? INSTRUCAO_GERAR : false }, () => {
   const realMunicipalities = Object.values(
     electorateDataset.municipalities,
   ).map((municipality) => ({

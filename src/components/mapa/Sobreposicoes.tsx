@@ -19,6 +19,7 @@ import { useEffect, type ReactNode } from "react";
 import { ANALYSIS_METRICS } from "../../utils/analysis/index.ts";
 import { buildMunicipalityStyle, type MunicipalityStyleFlags, type MunicipalityStyleInputs } from "../../utils/mapStyle";
 import { CandidateLegend } from "../CandidateLegend";
+import { DesastresLegend } from "../desastres/DesastresLegend";
 import { EmendasLegend } from "../EmendasTab";
 import { ElectionLegend } from "../ElectionLegend";
 import { ElectorateLegend } from "../ElectorateLegend";
@@ -29,6 +30,7 @@ import {
   useAnalise,
   useCadastros,
   useEleicao,
+  useDesastres,
   useEmendas,
   useLocais,
   useSelecao,
@@ -89,6 +91,7 @@ export function TooltipDoMunicipio({ itens }: { itens: ItensDoMapa }) {
     eleicao: useEleicao(),
     cadastros: useCadastros(),
     locais: useLocais(),
+    desastres: useDesastres(),
   };
   const { selected, hover, territorialSelection } = useSelecao();
   const hovered = useStoreDeHover(hover);
@@ -119,6 +122,7 @@ export function CartaoDaCamada() {
     eleicao: useEleicao(),
     cadastros: useCadastros(),
     locais: useLocais(),
+    desastres: useDesastres(),
   };
   const { abrirAba } = useUi();
   const cartao = cartaoDaCamada(activeLayer, contextos);
@@ -181,10 +185,13 @@ export function CartaoDaCamada() {
   );
 }
 
-type Legendas = Contextos & { emendasLayer: ReturnType<typeof useEmendas> };
+type Legendas = Contextos & {
+  emendasLayer: ReturnType<typeof useEmendas>;
+};
 
 const LEGENDA_DA_CAMADA: Partial<Record<MapLayerId, (contextos: Legendas) => ReactNode | null>> = {
   emendas: ({ emendasLayer }) => <EmendasLegend controller={emendasLayer} />,
+  desastres: ({ desastres }) => <DesastresLegend controller={desastres} />,
   candidato: ({ eleicao: { candidateLayer, candidateModel } }) =>
     candidateModel ? (
     <CandidateLegend
@@ -267,6 +274,7 @@ export function LegendaDoMapa() {
     eleicao: useEleicao(),
     cadastros: useCadastros(),
     locais: useLocais(),
+    desastres: useDesastres(),
     emendasLayer: useEmendas(),
   };
   const camada = contextos.analise.camada;

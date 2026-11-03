@@ -15,6 +15,7 @@
 import {
   BadgeDollarSign,
   BarChart3,
+  CloudLightning,
   GitCompareArrows,
   LayoutDashboard,
   ScanLine,
@@ -46,6 +47,7 @@ const todasAsAbas: SidebarTabDefinition[] = [
   { id: "social", label: "Redes", icon: Share2 },
   { id: "spectrum", label: "Espectro", icon: Scale },
   { id: "emendas", label: "Emendas", icon: Landmark },
+  { id: "desastres", label: "Desastres", icon: CloudLightning },
   { id: "polling", label: "Locais", icon: School },
   { id: "selection", label: "Seleção", icon: ScanLine },
   { id: "compare", label: "Comparar", icon: GitCompareArrows },
@@ -59,6 +61,7 @@ export const CAMADA_DA_ABA: Partial<Record<SidebarTab, MapLayerId>> = {
   registrations: "registration",
   spectrum: "spectrum",
   emendas: "emendas",
+  desastres: "desastres",
   polling: "polling",
 };
 
@@ -69,6 +72,7 @@ export const ABA_DO_PEDIDO = {
   spectrum: "spectrum",
   polling: "polling",
   candidate: "candidate",
+  desastres: "desastres",
   selection: "selection",
 } as const satisfies Record<string, SidebarTab>;
 

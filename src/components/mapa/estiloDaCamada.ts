@@ -20,7 +20,7 @@ import { ELECTORATE_COLORS, MISSING_DATA_COLOR } from "../../utils/electorate";
 import type { MunicipalityStyleInputs } from "../../utils/mapStyle";
 import { getPollingMetricColors } from "../../utils/pollingPlaces/index.ts";
 import { getSpectrumMetricColors } from "../../utils/spectrum/index.ts";
-import type { ValorEmendas } from "./contextos";
+import type { ValorDesastres, ValorEmendas } from "./contextos";
 import { electorateData } from "./dadosTerritoriais";
 import type { ItensDoMapa } from "./useEstiloDoMapa";
 
@@ -29,6 +29,7 @@ export type FonteDoEstilo = {
   itens: ItensDoMapa;
   analysis: { metricId: AnalysisMetricId; thresholds: number[]; activeBands: readonly AnalysisBand[] };
   emendas: { items: ValorEmendas["model"]["items"]; paleta: ValorEmendas["model"]["paleta"]; activeBands: readonly AnalysisBand[] };
+  desastres: { items: ValorDesastres["model"]["items"]; activeBands: readonly AnalysisBand[] };
   candidateActiveBands: readonly AnalysisBand[] | undefined;
   electionActiveBands: readonly AnalysisBand[];
   registrationActiveBands: readonly AnalysisBand[];
@@ -54,6 +55,16 @@ const LEITURA_DA_CAMADA: Partial<Record<MapLayerId, (id: string, fonte: FonteDoE
       band: item?.band ?? null,
       activeBands: emendas.activeBands,
       cores: emendas.paleta ?? ELECTORATE_COLORS,
+    };
+  },
+  desastres: (id, { desastres }) => {
+    const item = desastres.items.get(id);
+    const valor = item?.valor ?? null;
+    return {
+      value: valor === null ? null : Number(valor),
+      band: item?.band ?? null,
+      activeBands: desastres.activeBands,
+      cores: ELECTORATE_COLORS,
     };
   },
   candidato: (id, { itens, candidateActiveBands }) => {

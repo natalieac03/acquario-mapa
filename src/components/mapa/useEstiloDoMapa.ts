@@ -18,11 +18,12 @@ import {
   useAnalise,
   useCadastros,
   useEleicao,
+  useDesastres,
   useEmendas,
   useLocais,
   useSelecao,
 } from "./contextos";
-import { entradasDeEstilo } from "./estiloDaCamada.ts";
+import { entradasDeEstilo, type FonteDoEstilo } from "./estiloDaCamada.ts";
 import { getFeatureCode } from "./geometria";
 
 export function useItensDoMapa() {
@@ -59,63 +60,58 @@ export function useItensDoMapa() {
 
 export type ItensDoMapa = ReturnType<typeof useItensDoMapa>;
 
-export function useEntradasDeEstilo(itens: ItensDoMapa) {
-  const map = useMap();
+function useFonteDoEstilo(itens: ItensDoMapa): FonteDoEstilo {
   const { camada: activeLayer, analysis, analysisModel, spectrumAnalysis, spectrumModel } =
     useAnalise();
   const { electionHistory, candidateModel } = useEleicao();
   const { registrationAnalysis } = useCadastros();
   const { polling, pollingModel } = useLocais();
   const emendasLayer = useEmendas();
+  const desastresLayer = useDesastres();
+  return useMemo(
+    () => ({
+      activeLayer,
+      itens,
+      analysis: {
+        metricId: analysis.state.metricId,
+        thresholds: analysisModel.thresholds,
+        activeBands: analysis.state.activeBands,
+      },
+      emendas: {
+        items: emendasLayer.model.items,
+        paleta: emendasLayer.model.paleta,
+        activeBands: emendasLayer.state.activeBands,
+      },
+      desastres: { items: desastresLayer.model.items, activeBands: desastresLayer.activeBands },
+      candidateActiveBands: candidateModel?.activeBands,
+      electionActiveBands: electionHistory.state.activeBands,
+      registrationActiveBands: registrationAnalysis.state.activeBands,
+      spectrum: { activeBands: spectrumAnalysis.state.activeBands, metricId: spectrumModel.metricId },
+      polling: { activeBands: polling.state.activeBands, metric: pollingModel.metric },
+    }),
+    [
+      analysis.state.activeBands, analysis.state.metricId, analysisModel.thresholds, activeLayer,
+      emendasLayer.model.items, emendasLayer.model.paleta, emendasLayer.state.activeBands,
+      desastresLayer.model.items, desastresLayer.activeBands,
+      candidateModel, electionHistory.state.activeBands, itens,
+      registrationAnalysis.state.activeBands, spectrumAnalysis.state.activeBands,
+      spectrumModel.metricId, polling.state.activeBands, pollingModel.metric,
+    ],
+  );
+}
+
+export function useEntradasDeEstilo(itens: ItensDoMapa) {
+  const map = useMap();
+  const fonte = useFonteDoEstilo(itens);
   const { territorialSelection } = useSelecao();
   const territorialSelectionSet = useMemo(
     () => new Set(territorialSelection.ids),
     [territorialSelection.ids],
   );
-
   const getMunicipalityStyleInputs = useCallback(
     (featureId: string): MunicipalityStyleInputs =>
-      entradasDeEstilo(
-        featureId,
-        {
-          activeLayer,
-          itens,
-          analysis: {
-            metricId: analysis.state.metricId,
-            thresholds: analysisModel.thresholds,
-            activeBands: analysis.state.activeBands,
-          },
-          emendas: {
-            items: emendasLayer.model.items,
-            paleta: emendasLayer.model.paleta,
-            activeBands: emendasLayer.state.activeBands,
-          },
-          candidateActiveBands: candidateModel?.activeBands,
-          electionActiveBands: electionHistory.state.activeBands,
-          registrationActiveBands: registrationAnalysis.state.activeBands,
-          spectrum: { activeBands: spectrumAnalysis.state.activeBands, metricId: spectrumModel.metricId },
-          polling: { activeBands: polling.state.activeBands, metric: pollingModel.metric },
-        },
-        territorialSelectionSet,
-      ),
-    [
-      analysis.state.activeBands,
-      analysis.state.metricId,
-      analysisModel.thresholds,
-      activeLayer,
-      emendasLayer.model.items,
-      emendasLayer.model.paleta,
-      emendasLayer.state.activeBands,
-      candidateModel,
-      electionHistory.state.activeBands,
-      itens,
-      registrationAnalysis.state.activeBands,
-      spectrumAnalysis.state.activeBands,
-      spectrumModel.metricId,
-      polling.state.activeBands,
-      pollingModel.metric,
-      territorialSelectionSet,
-    ],
+      entradasDeEstilo(featureId, fonte, territorialSelectionSet),
+    [fonte, territorialSelectionSet],
   );
 
   useEstiloBase(map, getMunicipalityStyleInputs);

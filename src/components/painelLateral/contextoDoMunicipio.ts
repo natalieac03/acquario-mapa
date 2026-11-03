@@ -11,7 +11,9 @@ import type { ElectionModel } from "../../types/elections";
 import type { RegistrationModel } from "../../types/registrations";
 import type { SpectrumModel } from "../../types/spectrum";
 import type { SidebarTab } from "../../types/workspace";
+import type { DesastresLayerController } from "../../hooks/useDesastresLayer";
 import type { EmendasLayerController } from "../../hooks/useEmendasLayer";
+import { formatDesastresValue } from "../../utils/desastresLayer";
 import { formatAnalysisMetricValue } from "../../utils/analysis/index.ts";
 import { REGISTRATION_METRICS } from "../../utils/registrations/index.ts";
 import { SPECTRUM_METRICS } from "../../utils/spectrum/index.ts";
@@ -21,6 +23,7 @@ export type ModelosDoPainel = {
   analysisModel: AnalysisModel;
   electionModel: ElectionModel | null;
   emendas: EmendasLayerController["model"];
+  desastres: Pick<DesastresLayerController, "metric" | "model">;
   registrationModel: RegistrationModel;
   spectrumModel: SpectrumModel;
 };
@@ -66,6 +69,15 @@ const LEITORES: Partial<Record<SidebarTab, Leitor>> = {
       }).format(item.value),
       band: item.band,
       cor: emendas.paleta?.[item.band] ?? null,
+    };
+  },
+  desastres: (id, { desastres }) => {
+    const valor = desastres.model.valueFor(id);
+    if (valor === null) return { rotulo: "Desastres", valor: "—", ausente: "Sem registros municipais S2ID neste recorte." };
+    return {
+      rotulo: "Desastres",
+      valor: formatDesastresValue(desastres.metric, valor),
+      band: desastres.model.items.get(id)?.band ?? null,
     };
   },
   registrations: (id, { registrationModel }) => {

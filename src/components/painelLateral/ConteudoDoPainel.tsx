@@ -6,13 +6,14 @@
 import { LoaderCircle } from "lucide-react";
 import { Suspense, useMemo, type ComponentType } from "react";
 import type { SidebarTab } from "../../types/workspace";
-import { useAnalise, useCadastros, useEleicao, useEmendas, useSelecao } from "../mapa/contextos";
+import { useAnalise, useCadastros, useDesastres, useEleicao, useEmendas, useSelecao } from "../mapa/contextos";
 import { MunicipalityContextBar } from "../panel/MunicipalityContextBar";
 import { PaidMediaPanel, SocialMediaPanel } from "../panel/abas";
 import {
   AbaAnalise,
   AbaCadastros,
   AbaCandidata,
+  AbaDesastres,
   AbaEleicoes,
   AbaEmendas,
   AbaEspectro,
@@ -38,6 +39,7 @@ const ABAS_ABAIXO_DA_BARRA: Partial<Record<SidebarTab, ConteudoDeAba>> = {
   social: SocialMediaPanel,
   registrations: AbaCadastros,
   emendas: AbaEmendas,
+  desastres: AbaDesastres,
   spectrum: AbaEspectro,
   polling: AbaLocais,
   selection: AbaSelecao,
@@ -49,11 +51,20 @@ function BarraDoMunicipio({ aba }: { aba: SidebarTab }) {
   const { electionModel } = useEleicao();
   const { registrationModel } = useCadastros();
   const { model: emendas } = useEmendas();
+  const { metric: metricaDesastres, model: modeloDesastres } = useDesastres();
   const { selected, clearMapSelection } = useSelecao();
   const selectedId = selected?.id ?? null;
   const contexto = useMemo(
-    () => contextoDoMunicipio(aba, selectedId, { analysisModel, electionModel, emendas, registrationModel, spectrumModel }),
-    [selectedId, aba, analysisModel, electionModel, emendas, registrationModel, spectrumModel],
+    () =>
+      contextoDoMunicipio(aba, selectedId, {
+        analysisModel,
+        electionModel,
+        emendas,
+        desastres: { metric: metricaDesastres, model: modeloDesastres },
+        registrationModel,
+        spectrumModel,
+      }),
+    [selectedId, aba, analysisModel, electionModel, emendas, metricaDesastres, modeloDesastres, registrationModel, spectrumModel],
   );
   if (!selected) return null;
   return <MunicipalityContextBar nome={selected.name} ibge={selected.id} contexto={contexto} onLimpar={clearMapSelection} />;

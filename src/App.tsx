@@ -13,7 +13,7 @@
  * - HeaderMenu reúne as áreas que não cabem na fileira de abas do painel.
  */
 import { APIProvider, Map } from "@vis.gl/react-google-maps";
-import { BarChart3, Compass, History, Landmark, LoaderCircle, Menu } from "lucide-react";
+import { BarChart3, CloudLightning, Compass, History, Landmark, LoaderCircle, Menu } from "lucide-react";
 import { CANDIDATA } from "./config/campanha.ts";
 import { Suspense, lazy, useEffect, useRef, useState } from "react";
 import { useAuth } from "./auth/context";
@@ -298,6 +298,18 @@ function HeaderMenu({
             <Landmark size={15} aria-hidden />
             <span>Emendas</span>
             <small>recursos federais por município e partido</small>
+          </button>
+          <button
+            type="button"
+            role="menuitem"
+            onClick={() => {
+              setAberto(false);
+              pedirAbrirAba("desastres");
+            }}
+          >
+            <CloudLightning size={15} aria-hidden />
+            <span>Desastres</span>
+            <small>eventos, impactos e recorrência municipal</small>
           </button>
         </div>
       )}

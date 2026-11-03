@@ -5522,3 +5522,340 @@ select:focus-visible {
   font: inherit;
   cursor: pointer;
 }
+
+/* Aba e camada de Desastres (Atlas S2ID): janela de página inteira sobre a moldura .stats-window. */
+.stats-window.desastres-janela { max-height: none; overflow: hidden; }
+
+/* Métrica e Série: o que o mapa PINTA. Fora da área rolante de propósito —
+   são as duas escolhas que repintam o mapa que está atrás desta janela, e
+   quem chegou ao fim do ranking não deve ter de subir para trocá-las. */
+.desastres-pintura {
+  flex-shrink: 0;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: 10px 14px;
+  padding: 12px 24px;
+  border-bottom: 1px solid var(--borda, rgba(32, 26, 25, 0.09));
+  background: var(--superficie-1, rgba(32, 26, 25, 0.018));
+}
+
+.desastres-pintura__rotulo {
+  align-self: center;
+  margin-right: 2px;
+  font-size: 0.7rem;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  color: #857a74;
+}
+
+.desastres-pintura label {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  min-width: 0;
+  flex: 0 1 220px;
+  font-size: 0.68rem;
+  color: #6b615c;
+}
+
+.desastres-pintura select {
+  padding: 6px 8px;
+  border: 1px solid var(--linha, #e6e0dd);
+  border-radius: 8px;
+  background: var(--superficie, #fff);
+  font-size: 0.78rem;
+  color: #2f2a27;
+  cursor: pointer;
+}
+.desastres-pintura select:hover { border-color: #cfc7c0; }
+.desastres-pintura select:focus-visible {
+  outline: 2px solid var(--acento, #1f4d3d);
+  outline-offset: 1px;
+}
+
+/* O miolo rolante. Mesmo arranjo de `.emendas-conteudo`: `min-height: 0` para
+   o item flex poder encolher e a barra de rolagem existir. */
+.desastres-conteudo {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+  width: min(1240px, 100%);
+  margin: 0 auto;
+  padding: 18px 24px 34px;
+}
+
+/* Duas colunas em tela larga: o município selecionado e as séries de um lado,
+   o ranking inteiro do outro. Abaixo de 1000px vira coluna única, na mesma
+   ordem de leitura. */
+.desastres-colunas {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 18px;
+}
+
+@media (min-width: 1000px) {
+  .desastres-colunas { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
+}
+
+.desastres-colunas__lado {
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+}
+
+/* Paginação do ranking. Dois destinos porque as duas perguntas são
+   diferentes: "mais um pouco" e "a lista toda". */
+.desastres-ranking__mais { display: flex; flex-wrap: wrap; gap: 8px; }
+.desastres-ranking__mais button {
+  padding: 6px 12px;
+  border: 1px solid var(--borda-forte, rgba(32, 26, 25, 0.13));
+  border-radius: 999px;
+  background: var(--superficie, #fff);
+  font: inherit;
+  font-size: 0.72rem;
+  font-weight: 600;
+  color: #4c443f;
+  cursor: pointer;
+}
+.desastres-ranking__mais button:hover {
+  border-color: rgba(var(--marca-rgb), 0.27);
+  color: var(--marca-primaria);
+}
+.desastres-ranking__todos { color: #6b615c; font-weight: 500 !important; }
+
+/* O contêiner `.desastres-aba`, o cabeçalho interno e a caixa
+   `--pintura` saíram com a aba: a moldura, o título e a faixa de pintura
+   agora são os da janela (`.stats-window`, `.desastres-pintura`). O prefixo
+   `desastres-aba__` continua nas seções porque são os MESMOS blocos, montados
+   pelos mesmos componentes — renomear tudo seria diff sem conteúdo. */
+
+/* Seção: a mesma unidade de composição da aba Emendas. O título em versalete
+   é o que faltava aos h3, que saíam com o tamanho padrão do navegador e
+   competiam com os números. */
+.desastres-aba__secao { display: flex; flex-direction: column; gap: 8px; }
+.desastres-aba__secao-titulo {
+  margin: 0;
+  font-size: 0.7rem;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  color: #857a74;
+}
+.desastres-aba__subtitulo {
+  margin: 4px 0 0;
+  font-size: 0.72rem;
+  font-weight: 600;
+  color: #554e4c;
+}
+
+/* Controles. Os campos dividem a linha em partes iguais e podem encolher
+   (min-width: 0), em vez de empurrarem uns aos outros para fora. */
+.desastres-aba__controles { display: flex; flex-wrap: wrap; gap: 8px; }
+.desastres-aba__controles label {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  flex: 1 1 132px;
+  min-width: 0;
+  font-size: 0.68rem;
+  color: #6b615c;
+}
+.desastres-aba__controles select {
+  padding: 6px 8px;
+  border: 1px solid var(--linha, #e6e0dd);
+  border-radius: 8px;
+  background: var(--superficie, #fff);
+  font-size: 0.78rem;
+  color: #2f2a27;
+  cursor: pointer;
+}
+.desastres-aba__controles select:hover { border-color: #cfc7c0; }
+.desastres-aba__controles select:focus-visible {
+  outline: 2px solid var(--acento, #1f4d3d);
+  outline-offset: 1px;
+}
+
+/* Cartões: tantas colunas quantas couberem com 210px de piso — quatro em
+   página inteira, duas num painel estreito, uma no telefone. Eram quatro
+   colunas fixas e "Prejuízo oficial" saía cortado; depois duas fixas, que na
+   janela larga desperdiçavam metade da linha. O piso é que decide, e as três
+   defesas contra o corte continuam de pé, porque uma só volta a quebrar na
+   próxima métrica monetária: minmax(0, 1fr) para a coluna poder encolher de
+   verdade, quebra de palavra no valor, e o componente formatando o prejuízo
+   em notação compacta com o exato no title. */
+.desastres-cards {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(210px, 1fr));
+  gap: 10px;
+}
+.desastres-cards article {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  min-width: 0;
+  padding: 10px 11px;
+  border: 1px solid var(--borda, rgba(32, 26, 25, 0.09));
+  border-radius: 8px;
+  background: var(--superficie-1, rgba(32, 26, 25, 0.018));
+}
+.desastres-cards span { font-size: 0.66rem; line-height: 1.3; color: #857a74; }
+.desastres-cards strong {
+  font-size: 1.05rem;
+  font-variant-numeric: tabular-nums;
+  overflow-wrap: anywhere;
+}
+
+/* Ranking: linha inteira clicável, com hover e foco visíveis. A posição fica
+   à esquerda como em Emendas — a lista é ordenada, e o número diz isso. */
+.desastres-ranking,
+.desastres-list { list-style: none; margin: 0; padding: 0; }
+.desastres-ranking button {
+  display: grid;
+  grid-template-columns: 20px 1fr auto;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  padding: 5px 6px;
+  border: 0;
+  border-radius: 6px;
+  background: transparent;
+  font-size: 0.78rem;
+  color: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+.desastres-ranking button:hover { background: #f5f1ee; }
+.desastres-ranking button:focus-visible {
+  outline: 2px solid var(--acento, #1f4d3d);
+  outline-offset: -2px;
+}
+.desastres-ranking__posicao {
+  font-size: 0.66rem;
+  color: #857a74;
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+.desastres-ranking__nome { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.desastres-ranking__valor { font-variant-numeric: tabular-nums; color: #4c443f; }
+
+/* Tipologias e eventos: linhas não clicáveis, então o realce é só de leitura —
+   ajuda a seguir a linha até o número do outro lado. */
+.desastres-list li {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 12px;
+  padding: 6px;
+  border-radius: 6px;
+  border-bottom: 1px solid var(--borda, rgba(32, 26, 25, 0.09));
+  font-size: 0.75rem;
+}
+.desastres-list li:last-child { border-bottom: 0; }
+.desastres-list li:hover { background: #f5f1ee; }
+.desastres-list li span { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+.desastres-list li strong {
+  flex: none;
+  font-variant-numeric: tabular-nums;
+  color: #4c443f;
+}
+
+.desastres-bars { display: flex; flex-direction: column; gap: 4px; }
+.desastres-bars div {
+  display: grid;
+  grid-template-columns: 62px 1fr 46px;
+  align-items: center;
+  gap: 8px;
+  font-size: 0.72rem;
+}
+.desastres-bars span { color: #857a74; font-variant-numeric: tabular-nums; }
+.desastres-bars i { height: 8px; min-width: 2px; border-radius: 4px; background: #a04430; }
+.desastres-bars strong { text-align: right; font-variant-numeric: tabular-nums; }
+
+/* Detalhe do município selecionado, com o mesmo desenho do bloco equivalente
+   em Emendas: cartão com barra de acento, o número grande primeiro e o que
+   ele conta logo ao lado. */
+.desastres-aba__municipio {
+  padding: 10px 12px;
+  border: 1px solid var(--linha, #e6e0dd);
+  border-left: 3px solid var(--acento, #1f4d3d);
+  border-radius: 10px;
+  background: var(--superficie, #fff);
+}
+.desastres-aba__municipio-total {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  margin: 0;
+}
+.desastres-aba__municipio-total strong {
+  font-size: 1.15rem;
+  font-variant-numeric: tabular-nums;
+}
+.desastres-aba__municipio-total span { font-size: 0.7rem; color: #857a74; }
+
+.desastres-aba__estado {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  margin: 0;
+  font-size: 0.74rem;
+  line-height: 1.45;
+  color: #6b615c;
+}
+.desastres-aba__erro { margin: 0; font-size: 0.75rem; color: #a04430; }
+
+.desastres-aba__metodo {
+  gap: 4px;
+  margin-top: 2px;
+  padding: 11px 12px;
+  border: 1px solid var(--borda, rgba(32, 26, 25, 0.09));
+  border-radius: 8px;
+  background: var(--superficie-1, rgba(32, 26, 25, 0.018));
+  font-size: 0.72rem;
+  line-height: 1.5;
+  color: #6b615c;
+}
+.desastres-aba__metodo p { margin: 0; }
+
+/* Legenda flutuante da camada. Mesma aparência da legenda de Emendas, em
+   classes próprias: enquanto as duas dividiam `.emendas-legenda`, retocar uma
+   mexia na outra sem aviso. A regra de layout mora na própria faixa, e não em
+   `.desastres-legenda button`, porque a faixa "Sem dados" é um <div> — não é
+   botão por não filtrar nada, e sob o seletor de botão ficava sem alinhamento
+   nenhum, com a contagem colada no rótulo. */
+.desastres-legenda { display: flex; flex-direction: column; gap: 6px; }
+.desastres-legenda__faixa {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  width: 100%;
+  padding: 2px 0;
+  border: 0;
+  background: transparent;
+  font-size: 0.7rem;
+  color: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+.desastres-legenda__faixa.is-off { opacity: 0.4; }
+.desastres-legenda__faixa--ausente { cursor: default; }
+.desastres-legenda__faixa:focus-visible {
+  outline: 2px solid var(--acento, #1f4d3d);
+  outline-offset: 2px;
+}
+.desastres-legenda__cor { width: 12px; height: 12px; border-radius: 3px; flex: none; }
+.desastres-legenda__faixa small {
+  margin-left: auto;
+  color: #857a74;
+  font-variant-numeric: tabular-nums;
+}
+
+@media (max-width: 700px) {
+  .desastres-cards { grid-template-columns: 1fr; }

@@ -10,11 +10,20 @@
 import type { MapLayerId } from "../../types/workspace";
 import { formatAnalysisMetricValue, getAnalysisMetricValue } from "../../utils/analysis/index.ts";
 import { describeCandidateLayerItem, getCandidateLayerShortLabel } from "../../utils/candidateLayer";
+import { DESASTRES_METRICS, formatDesastresValue } from "../../utils/desastresLayer";
 import { formatElectionMetricValue } from "../../utils/elections/index.ts";
 import { formatPollingValue } from "../../utils/pollingPlaces/index.ts";
 import { formatRegistrationMetricValue } from "../../utils/registrations/index.ts";
 import { formatSpectrumValue } from "../../utils/spectrum/index.ts";
-import type { AbaComPedido, ValorAnalise, ValorCadastros, ValorEleicao, ValorLocais, ValorSelecao } from "./contextos";
+import type {
+  AbaComPedido,
+  ValorAnalise,
+  ValorCadastros,
+  ValorDesastres,
+  ValorEleicao,
+  ValorLocais,
+  ValorSelecao,
+} from "./contextos";
 import { opcoesDeRotuloDosLocais, rotuloDaMetricaDosLocais } from "./rotulosDosLocais";
 import type { ItensDoMapa } from "./useEstiloDoMapa";
 
@@ -23,6 +32,7 @@ export type Contextos = {
   eleicao: ValorEleicao;
   cadastros: ValorCadastros;
   locais: ValorLocais;
+  desastres: ValorDesastres;
 };
 
 type Municipio = NonNullable<ValorSelecao["selected"]>;
@@ -73,6 +83,8 @@ const TEXTO_DO_TOOLTIP: Partial<Record<MapLayerId, TextoDoTooltip>> = {
     ),
   spectrum: valorDoEspectro,
   polling: valorDosLocais,
+  desastres: ({ desastres }, _itens, hovered) =>
+    formatDesastresValue(desastres.metric, desastres.model.valueFor(hovered.id)),
 };
 
 export function textoDoTooltip(camada: MapLayerId, contextos: Contextos, itens: ItensDoMapa, hovered: Hover) {
@@ -104,6 +116,10 @@ const CARTAO_DA_CAMADA: Partial<Record<MapLayerId, (contextos: Contextos) => Car
           curto: `${electionModel.candidate.ballotName} · ${electionModel.metricShortLabel}`,
         }
       : null,
+  desastres: ({ desastres: { metric } }) => ({
+    aria: "Abrir controles da camada de desastres",
+    curto: `Desastres · ${DESASTRES_METRICS.find((item) => item.id === metric)?.shortLabel ?? ""}`,
+  }),
   registration: ({ cadastros: { registrationModel } }) => ({
     aria: `Abrir cadastros da camada ${registrationModel.metricLabel}`,
     curto: registrationModel.metricShortLabel,
@@ -134,6 +150,7 @@ const ABA_DA_CAMADA: Partial<Record<MapLayerId, AbaComPedido>> = {
   registration: "registration",
   spectrum: "spectrum",
   polling: "polling",
+  desastres: "desastres",
 };
 
 export function abaDaCamada(camada: MapLayerId): AbaComPedido {

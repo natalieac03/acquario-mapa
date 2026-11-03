@@ -1,6 +1,12 @@
-/** Abas do painel lateral que trazem a própria camada ao mapa (Análise, Eleições, Candidata, Cadastros, Emendas, Espectro, Locais). */
+/**
+ * Abas do painel lateral que trazem a própria camada ao mapa (Análise, Eleições, Candidata,
+ * Cadastros, Emendas, Desastres, Espectro, Locais). Desastres é página inteira: vai num portal
+ * no body, porque o painel cria contexto de contenção e prenderia o position: fixed nele.
+ */
+import { createPortal } from "react-dom";
 import { EmendasTab } from "../EmendasTab";
-import { useAnalise, useCadastros, useEleicao, useEmendas, useLocais, useSelecao } from "../mapa/contextos";
+import { DesastresWindow } from "../desastres/DesastresWindow";
+import { useAnalise, useCadastros, useDesastres, useEleicao, useEmendas, useLocais, useSelecao } from "../mapa/contextos";
 import {
   electionData as electionDataset,
   electorateData as dataset,
@@ -114,6 +120,19 @@ export function AbaEmendas() {
       municipioNome={selected?.name ?? null}
       onSelectMunicipality={(id) => handlePanelSelection(id, "workspace")}
     />
+  );
+}
+
+export function AbaDesastres({ navegacao }: Props) {
+  const controller = useDesastres();
+  const { handlePanelSelection } = useSelecao();
+  return createPortal(
+    <DesastresWindow
+      controller={controller}
+      onSelectMunicipality={(id) => handlePanelSelection(id, "workspace")}
+      onClose={() => navegacao.openTab("overview")}
+    />,
+    document.body,
   );
 }
 

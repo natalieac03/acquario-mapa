@@ -23,6 +23,7 @@ export type SelectionSource =
 export type MapLayerId =
   | "analysis"
   | "emendas"
+  | "desastres"
   | "election"
   | "registration"
   | "spectrum"
@@ -53,6 +54,7 @@ export type SidebarTab =
   | "spectrum"
   | "polling"
   | "emendas"
+  | "desastres"
   | "selection"
   | "compare"
   | "history";
