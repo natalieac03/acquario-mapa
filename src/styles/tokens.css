@@ -39,13 +39,6 @@
   --raio-3: 12px;
   --raio-4: 16px;
   --raio-pilula: 999px;
-  /* Nomes antigos, apontando para a escala nova até a troca dos usos. */
-  --raio-xs: var(--raio-2);
-  --raio-sm: var(--raio-2);
-  --raio-controle: var(--raio-2);
-  --raio-md: var(--raio-3);
-  --raio-lg: var(--raio-3);
-  --raio-xl: var(--raio-4);
 
   --sombra-cartao: 0 10px 28px rgba(var(--sombra-rgb), 0.09);
 

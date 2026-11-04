@@ -125,7 +125,7 @@
 .opportunities-filtros__limpar {
   padding: 6px 9px;
   border: 1px solid rgba(var(--marca-rgb), 0.35);
-  border-radius: var(--raio-sm);
+  border-radius: var(--raio-2);
   background: rgba(var(--marca-rgb), 0.07);
   color: var(--marca-primaria);
   font-size: 11px;
@@ -183,7 +183,7 @@
   gap: var(--espaco-4);
   padding: 14px 16px;
   border: 1px solid rgba(var(--tinta-rgb), 0.1);
-  border-radius: var(--raio-lg);
+  border-radius: var(--raio-3);
   background: var(--superficie);
 }
 
@@ -471,7 +471,7 @@
   margin: 16px 0 0;
   border: 1px solid rgba(var(--tinta-rgb), 0.12);
   border-left: 3px solid #b8862b;
-  border-radius: var(--raio-xs);
+  border-radius: var(--raio-2);
   background: #fdfbf7;
 }
 
@@ -505,7 +505,7 @@
   gap: var(--espaco-2);
   align-items: flex-start;
   padding: 12px 14px;
-  border-radius: var(--raio-xs);
+  border-radius: var(--raio-2);
   background: #fdf6e9;
   color: #6b4f14 !important;
 }
@@ -521,7 +521,7 @@
   margin: 0 0 12px;
   list-style: none;
   border: 1px solid rgba(var(--tinta-rgb), 0.1);
-  border-radius: var(--raio-xs);
+  border-radius: var(--raio-2);
   overflow: hidden;
 }
 

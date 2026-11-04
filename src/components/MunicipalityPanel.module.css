@@ -13,7 +13,7 @@
   flex: 0 0 32px;
   padding: 0;
   border: 1px solid rgba(32, 26, 25, 0.12);
-  border-radius: var(--raio-controle);
+  border-radius: var(--raio-2);
   display: grid;
   place-items: center;
   color: #554e4c;
@@ -50,7 +50,7 @@
   height: 44px;
   padding: 3px 1px;
   border: 1px solid transparent;
-  border-radius: var(--raio-controle);
+  border-radius: var(--raio-2);
   display: flex;
   flex-direction: column;
   align-items: center;
@@ -172,7 +172,7 @@
   flex: 0 0 26px;
   padding: 0;
   border: 1px solid rgba(32, 26, 25, 0.12);
-  border-radius: var(--raio-controle);
+  border-radius: var(--raio-2);
   display: grid;
   place-items: center;
   color: var(--tinta);
@@ -223,7 +223,7 @@
   height: 30px;
   padding: 0 11px;
   border: 1px solid var(--borda-forte);
-  border-radius: var(--raio-controle);
+  border-radius: var(--raio-2);
   display: inline-flex;
   align-items: center;
   gap: 6px;
@@ -262,7 +262,7 @@
   display: inline-flex;
   align-items: stretch;
   border: 1px solid var(--borda-forte);
-  border-radius: var(--raio-controle);
+  border-radius: var(--raio-2);
   background: #fff;
   overflow: hidden;
 }
@@ -434,7 +434,7 @@
     min-height: 42px;
     padding: 9px 12px;
     border: 1px solid rgba(var(--marca-rgb), 0.34);
-    border-radius: var(--raio-lg);
+    border-radius: var(--raio-3);
     display: flex;
     align-items: center;
     gap: 7px;
@@ -487,7 +487,7 @@
 .sidebar-tabs button {
   height: 50px;
   gap: 4px;
-  border-radius: var(--raio-md);
+  border-radius: var(--raio-3);
   transition: background-color 150ms ease, color 150ms ease, border-color 150ms ease;
 }
 
