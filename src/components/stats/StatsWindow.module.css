@@ -150,7 +150,7 @@
 .stats-note--warning {
   padding: 8px 12px;
   border-left: 2px solid rgba(var(--marca-rgb), 0.55);
-  border-radius: 0 8px 8px 0;
+  border-radius: 0 var(--raio-sm) var(--raio-sm) 0;
   background: rgba(var(--marca-rgb), 0.06);
   color: var(--texto-secundario);
 }

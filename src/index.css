@@ -437,7 +437,7 @@ select:focus-visible {
   width: 42px;
   height: 42px;
   border: 3px solid var(--superficie);
-  border-radius: 50% 50% 50% 8px;
+  border-radius: 50% 50% 50% var(--raio-sm);
   display: grid;
   place-items: center;
   color: var(--superficie);
@@ -4515,7 +4515,7 @@ select:focus-visible {
 
 .candidate-bairro-bar {
   height: 5px;
-  border-radius: 0 999px 999px 0;
+  border-radius: 0 var(--raio-pilula) var(--raio-pilula) 0;
   display: block;
   min-width: 0;
 }
@@ -5337,7 +5337,7 @@ select:focus-visible {
 .desastres-pintura select {
   padding: 6px 8px;
   border: 1px solid var(--linha, #e6e0dd);
-  border-radius: 8px;
+  border-radius: var(--raio-sm);
   background: var(--superficie, #fff);
   font-size: 0.78rem;
   color: #2f2a27;
@@ -5390,7 +5390,7 @@ select:focus-visible {
 .desastres-ranking__mais button {
   padding: 6px 12px;
   border: 1px solid var(--borda-forte, rgba(32, 26, 25, 0.13));
-  border-radius: 999px;
+  border-radius: var(--raio-pilula);
   background: var(--superficie, #fff);
   font: inherit;
   font-size: 0.72rem;
@@ -5444,7 +5444,7 @@ select:focus-visible {
 .desastres-aba__controles select {
   padding: 6px 8px;
   border: 1px solid var(--linha, #e6e0dd);
-  border-radius: 8px;
+  border-radius: var(--raio-sm);
   background: var(--superficie, #fff);
   font-size: 0.78rem;
   color: #2f2a27;
@@ -5476,7 +5476,7 @@ select:focus-visible {
   min-width: 0;
   padding: 10px 11px;
   border: 1px solid var(--borda, rgba(32, 26, 25, 0.09));
-  border-radius: 8px;
+  border-radius: var(--raio-sm);
   background: var(--superficie-1, rgba(32, 26, 25, 0.018));
 }
 .desastres-cards span { font-size: 0.6875rem; line-height: 1.3; color: #756b66; }
@@ -5498,7 +5498,7 @@ select:focus-visible {
   width: 100%;
   padding: 5px 6px;
   border: 0;
-  border-radius: 6px;
+  border-radius: var(--raio-xs);
   background: transparent;
   font-size: 0.78rem;
   color: inherit;
@@ -5527,7 +5527,7 @@ select:focus-visible {
   align-items: baseline;
   gap: 12px;
   padding: 6px;
-  border-radius: 6px;
+  border-radius: var(--raio-xs);
   border-bottom: 1px solid var(--borda, rgba(32, 26, 25, 0.09));
   font-size: 0.75rem;
 }
@@ -5559,7 +5559,7 @@ select:focus-visible {
   padding: 10px 12px;
   border: 1px solid var(--linha, #e6e0dd);
   border-left: 3px solid var(--acento, #1f4d3d);
-  border-radius: 10px;
+  border-radius: var(--raio-md);
   background: var(--superficie, #fff);
 }
 .desastres-aba__municipio-total {
@@ -5590,7 +5590,7 @@ select:focus-visible {
   margin-top: 2px;
   padding: 11px 12px;
   border: 1px solid var(--borda, rgba(32, 26, 25, 0.09));
-  border-radius: 8px;
+  border-radius: var(--raio-sm);
   background: var(--superficie-1, rgba(32, 26, 25, 0.018));
   font-size: 0.72rem;
   line-height: 1.5;
@@ -5759,7 +5759,7 @@ select:focus-visible {
   width: 38px;
   height: 38px;
   border: 1px solid rgba(255, 255, 255, 0.16);
-  border-radius: 10px;
+  border-radius: var(--raio-md);
   cursor: pointer;
   /* 13,29:1 */
   color: #e8e2e0;
@@ -5862,7 +5862,7 @@ select:focus-visible {
   width: 38px;
   height: 38px;
   border: 1px solid rgba(255, 255, 255, 0.16);
-  border-radius: 10px;
+  border-radius: var(--raio-md);
   cursor: pointer;
   color: #e8e2e0;
   background: rgba(255, 255, 255, 0.07);
@@ -5951,7 +5951,7 @@ select:focus-visible {
   height: 40px;
   padding: 4px 4px 4px 10px;
   border: 1px solid rgba(255, 255, 255, 0.15);
-  border-radius: 12px;
+  border-radius: var(--raio-lg);
   display: flex;
   align-items: center;
   gap: 8px;
@@ -5998,7 +5998,7 @@ select:focus-visible {
   height: 31px;
   padding: 0;
   border: 0;
-  border-radius: 9px;
+  border-radius: var(--raio-controle);
   display: grid;
   place-items: center;
   /* 6,56:1 em repouso; branco no hover. */
@@ -6029,7 +6029,7 @@ select:focus-visible {
 .local-mode-badge {
   padding: 7px 9px;
   border: 1px solid rgba(217, 161, 58, 0.45);
-  border-radius: 999px;
+  border-radius: var(--raio-pilula);
   color: #d9a13a;
   font-size: 11px;
 }
@@ -6042,7 +6042,7 @@ select:focus-visible {
   z-index: var(--z-controle);
   max-width: min(460px, calc(100vw - 620px));
   padding: 5px 12px;
-  border-radius: 10px;
+  border-radius: var(--raio-md);
   display: flex;
   align-items: center;
   gap: 8px;
