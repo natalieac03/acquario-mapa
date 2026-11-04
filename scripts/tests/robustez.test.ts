@@ -80,7 +80,7 @@ test("toda variável CSS usada sem valor reserva está definida", () => {
 });
 
 test("a cor da marca está definida no :root", () => {
-  const css = fonte("src/index.css");
+  const css = fonte("src/styles/tokens.css");
   const raiz = css.match(/:root\s*\{([^}]*)\}/)?.[1] ?? "";
   assert.match(raiz, /--marca-primaria:\s*#c1121f;/i);
 });

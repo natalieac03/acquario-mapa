@@ -131,8 +131,6 @@ function ConteudoDoMapa() {
   return (
     <>
       <DestaqueDoMapa getMunicipalityStyleInputs={getMunicipalityStyleInputs} />
-      <DataAgentChat dados={agentData} />
-
       <TerritorialSearch
         municipalities={municipalitySearchOptions}
         disabled={malha.loading}
@@ -141,6 +139,9 @@ function ConteudoDoMapa() {
         onPlaceSelect={handlePlaceSearch}
         onClear={clearMapSelection}
       />
+      {/* Depois da busca: os dois dividem --z-controle e, no celular, o painel do agente
+          precisa cobrir o aviso da busca, como antes. */}
+      <DataAgentChat dados={agentData} />
 
       {searchMarker && (
         <AdvancedMarker

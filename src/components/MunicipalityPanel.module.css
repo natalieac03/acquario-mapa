@@ -120,7 +120,7 @@
 :global(.municipality-panel).municipality-panel--expandido {
   position: fixed;
   inset: 0;
-  z-index: 60;
+  z-index: var(--z-janela);
   width: auto;
   max-height: none;
   border: 0;
@@ -430,7 +430,7 @@
     position: absolute;
     right: 10px;
     bottom: 10px;
-    z-index: 7;
+    z-index: var(--z-painel);
     min-height: 42px;
     padding: 9px 12px;
     border: 1px solid rgba(var(--marca-rgb), 0.34);

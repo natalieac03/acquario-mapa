@@ -1,0 +1,75 @@
+/*
+ * Tokens de interface: cor, espaço, raio, sombra e camadas de empilhamento.
+ * - Tokens = literais que já existiam (trocar não muda pixel); --*-rgb são canais
+ *   para translúcidos: rgba(var(--marca-rgb), 0.1).
+ * - Camadas (--z-*): mapa < legendas < painel < controles flutuantes < popovers abertos
+ *   < janelas < avisos. Menu aberto cobre dica; dentro do painel o z-index é local.
+ */
+:root {
+  --marca-primaria: #c1121f;
+  --marca-primaria-forte: #8f0d17;
+  --marca-profunda: #8f1116;
+  --marca-intensa: #a30f1a;
+  --marca-rgb: 193, 18, 31;
+  --marca-profunda-rgb: 143, 17, 22;
+  --tinta-rgb: 32, 26, 25;
+  --sombra-rgb: 28, 16, 14;
+
+  --texto: #201b1a;
+  --texto-secundario: #554e4c;
+  --texto-suave: #6e6560;
+  --texto-apagado: #756b66;
+
+  --superficie: #ffffff;
+  --borda-suave: #ece5e3;
+
+  --estado-sucesso: #1f4d3d;
+  --estado-alerta: #8a5a00;
+  --estado-perigo: #f0433b;
+
+  --espaco-1: 4px;
+  --espaco-2: 8px;
+  --espaco-3: 12px;
+  --espaco-4: 16px;
+  --espaco-5: 20px;
+  --espaco-6: 24px;
+
+  --raio-xs: 6px;
+  --raio-sm: 8px;
+  --raio-controle: 9px;
+  --raio-md: 10px;
+  --raio-lg: 12px;
+  --raio-xl: 14px;
+  --raio-pilula: 999px;
+
+  --sombra-cartao: 0 10px 28px rgba(var(--sombra-rgb), 0.09);
+
+  --z-flutuante: 5;
+  --z-painel: 10;
+  --z-controle: 20;
+  --z-popover: 30;
+  --z-janela: 40;
+  --z-aviso: 50;
+
+  /* Tokens do refino visual. Aplicados nos blocos retrabalhados; blocos
+     legados seguem com hex direto até serem tocados. --fundo e --borda daqui são
+     os únicos (os do bloco acima eram sobrescritos por estes). O vermelho é identidade
+     e fica reservado a ação/destaque — contexto usa os neutros. */
+  --cor-acao: #c1121f;
+  --cor-acao-escura: #a30f1a;
+  --acao-fundo: rgba(193, 18, 31, 0.09);
+  --acao-borda: rgba(193, 18, 31, 0.27);
+  --tinta: #201b1a;
+  --texto-2: #554e4c;
+  --texto-3: #6e6560;
+  --fundo: #f6f3f2;
+  --borda: rgba(32, 26, 25, 0.09);
+  --borda-forte: rgba(32, 26, 25, 0.13);
+  --superficie-1: rgba(32, 26, 25, 0.018);
+  --superficie-2: rgba(32, 26, 25, 0.035);
+
+  /* Tom de destaque dos filtros em pílula (Emendas, janelas): o vermelho da marca,
+     não o verde de "sucesso" que valia por falta do token. Branco sobre #a30f1a
+     dá 7,5:1. */
+  --acento: var(--marca-intensa);
+}
