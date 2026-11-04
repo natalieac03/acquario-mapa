@@ -132,7 +132,7 @@
 .stats-legend i {
   width: 10px;
   height: 10px;
-  border-radius: 3px;
+  border-radius: var(--raio-1);
   display: inline-block;
 }
 
@@ -258,14 +258,14 @@
 
 .stats-ranking__track {
   height: 9px;
-  border-radius: 5px;
+  border-radius: var(--raio-1);
   overflow: hidden;
   background: rgba(var(--tinta-rgb), 0.06);
 }
 
 .stats-ranking__track span {
   height: 100%;
-  border-radius: 0 5px 5px 0;
+  border-radius: 0 var(--raio-1) var(--raio-1) 0;
   display: block;
   background: var(--marca-primaria);
   opacity: 0.85;
@@ -427,7 +427,7 @@
 .growth-swatch {
   width: 10px;
   height: 10px;
-  border-radius: 3px;
+  border-radius: var(--raio-1);
   flex-shrink: 0;
 }
 
@@ -501,7 +501,7 @@
 .growth-picker {
   padding: 13px 14px;
   border: 1px solid rgba(var(--tinta-rgb), 0.1);
-  border-radius: 13px;
+  border-radius: var(--raio-3);
   background: var(--superficie);
   position: sticky;
   top: 0;
@@ -522,7 +522,7 @@
 .growth-picker__head button {
   padding: 3px 7px;
   border: 1px solid rgba(var(--tinta-rgb), 0.14);
-  border-radius: 7px;
+  border-radius: var(--raio-2);
   display: inline-flex;
   align-items: center;
   gap: 3px;
@@ -581,7 +581,7 @@
 
 .growth-options label {
   padding: 5px 6px;
-  border-radius: 7px;
+  border-radius: var(--raio-2);
   display: flex;
   align-items: center;
   gap: 7px;

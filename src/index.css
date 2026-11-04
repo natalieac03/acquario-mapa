@@ -144,7 +144,7 @@ select:focus-visible {
   height: 50px;
   padding: 5px 5px 5px 15px;
   border: 1px solid rgba(var(--marca-rgb), 0.42);
-  border-radius: 15px;
+  border-radius: var(--raio-4);
   display: flex;
   align-items: center;
   color: var(--texto);
@@ -215,7 +215,7 @@ select:focus-visible {
 .search-submit {
   width: 39px;
   height: 39px;
-  border-radius: 11px;
+  border-radius: var(--raio-3);
   color: var(--superficie);
   background: var(--marca-primaria);
 }
@@ -239,7 +239,7 @@ select:focus-visible {
   padding: 6px;
   overflow-y: auto;
   border: 1px solid rgba(var(--tinta-rgb), 0.13);
-  border-radius: 15px;
+  border-radius: var(--raio-4);
   color: var(--texto);
   background: rgba(255, 255, 255, 0.98);
   box-shadow: 0 20px 52px rgba(var(--sombra-rgb), 0.13);
@@ -253,7 +253,7 @@ select:focus-visible {
   min-height: 58px;
   padding: 9px 10px;
   border: 1px solid transparent;
-  border-radius: 11px;
+  border-radius: var(--raio-3);
   display: flex;
   align-items: center;
   gap: 10px;
@@ -550,7 +550,7 @@ select:focus-visible {
   margin-left: 5px;
   padding: 6px 9px;
   border: 0;
-  border-radius: 7px;
+  border-radius: var(--raio-2);
   color: var(--superficie);
   background: var(--marca-primaria);
   cursor: pointer;
@@ -588,7 +588,7 @@ select:focus-visible {
   height: 38px;
   flex: 0 0 38px;
   border: 1px solid rgba(var(--marca-rgb), 0.36);
-  border-radius: 11px;
+  border-radius: var(--raio-3);
   display: grid;
   place-items: center;
   color: var(--marca-primaria);
@@ -730,7 +730,7 @@ select:focus-visible {
   height: 24px;
   padding: 0;
   border: 0;
-  border-radius: 7px;
+  border-radius: var(--raio-2);
   display: grid;
   place-items: center;
   color: var(--marca-primaria);
@@ -806,7 +806,7 @@ select:focus-visible {
   padding: 0;
   overflow: hidden;
   border: 1px solid rgba(var(--tinta-rgb), 0.13);
-  border-radius: 18px;
+  border-radius: var(--raio-4);
   display: flex;
   flex-direction: column;
   color: var(--texto);
@@ -832,7 +832,7 @@ select:focus-visible {
   height: 44px;
   margin-bottom: 18px;
   border: 1px solid rgba(var(--marca-rgb), 0.36);
-  border-radius: 13px;
+  border-radius: var(--raio-3);
   display: grid;
   place-items: center;
   color: var(--marca-primaria);
@@ -999,7 +999,7 @@ select:focus-visible {
   margin-top: 10px;
   padding: 15px;
   border: 1px solid rgba(var(--tinta-rgb), 0.09);
-  border-radius: 13px;
+  border-radius: var(--raio-3);
   background: rgba(var(--tinta-rgb), 0.025);
 }
 
@@ -1121,7 +1121,7 @@ select:focus-visible {
   min-height: 76px;
   padding: 10px 6px;
   border: 1px solid rgba(var(--tinta-rgb), 0.09);
-  border-radius: 11px;
+  border-radius: var(--raio-3);
   display: flex;
   flex-direction: column;
   align-items: center;
@@ -1155,7 +1155,7 @@ select:focus-visible {
   margin-top: 10px;
   padding: 14px;
   border: 1px solid rgba(var(--marca-rgb), 0.17);
-  border-radius: 13px;
+  border-radius: var(--raio-3);
   background: rgba(var(--marca-rgb), 0.055);
 }
 
@@ -1355,7 +1355,7 @@ select:focus-visible {
   min-width: 0;
   border: 1px solid rgba(var(--tinta-rgb), 0.1);
   border-left: 3px solid var(--marca-primaria);
-  border-radius: 11px;
+  border-radius: var(--raio-3);
   display: flex;
   align-items: center;
   background: rgba(var(--tinta-rgb), 0.03);
@@ -1441,7 +1441,7 @@ select:focus-visible {
   margin-top: 13px;
   padding: 12px;
   border: 1px dashed rgba(var(--marca-rgb), 0.2);
-  border-radius: 11px;
+  border-radius: var(--raio-3);
   display: flex;
   align-items: center;
   gap: 9px;
@@ -1669,7 +1669,7 @@ select:focus-visible {
 .analysis-section-heading button {
   padding: 4px 7px;
   border: 0;
-  border-radius: 7px;
+  border-radius: var(--raio-2);
   color: var(--marca-primaria);
   background: rgba(var(--marca-rgb), 0.08);
   font-size: 11px;
@@ -1818,7 +1818,7 @@ select:focus-visible {
 .analysis-ranking-empty button {
   padding: 5px 8px;
   border: 0;
-  border-radius: 7px;
+  border-radius: var(--raio-2);
   color: var(--marca-primaria);
   background: rgba(var(--marca-rgb), 0.09);
   font-size: 11px;
@@ -2009,7 +2009,7 @@ select:focus-visible {
   min-height: 32px;
   padding: 5px;
   border: 0;
-  border-radius: 7px;
+  border-radius: var(--raio-2);
   display: flex;
   align-items: center;
   justify-content: center;
@@ -2030,7 +2030,7 @@ select:focus-visible {
   margin-top: 9px;
   padding: 10px;
   border: 1px solid rgba(91, 74, 158, 0.35);
-  border-radius: 11px;
+  border-radius: var(--raio-3);
   display: grid;
   gap: 7px;
   background: rgba(91, 74, 158, 0.07);
@@ -2067,7 +2067,7 @@ select:focus-visible {
   margin-top: 12px;
   padding: 12px;
   border: 1px solid rgba(138, 90, 0, 0.24);
-  border-radius: 11px;
+  border-radius: var(--raio-3);
   background: rgba(178, 124, 26, 0.045);
 }
 
@@ -2566,7 +2566,7 @@ select:focus-visible {
   min-height: 68px;
   padding: 12px;
   border: 1px dashed rgba(var(--tinta-rgb), 0.1);
-  border-radius: 11px;
+  border-radius: var(--raio-3);
   display: flex;
   align-items: center;
   gap: 9px;
@@ -2579,7 +2579,7 @@ select:focus-visible {
   min-width: 0;
   min-height: 67px;
   border: 1px solid rgba(var(--tinta-rgb), 0.075);
-  border-radius: 11px;
+  border-radius: var(--raio-3);
   display: flex;
   align-items: center;
   background: rgba(var(--tinta-rgb), 0.025);
@@ -2658,7 +2658,7 @@ select:focus-visible {
   height: 27px;
   padding: 0;
   border: 0;
-  border-radius: 7px;
+  border-radius: var(--raio-2);
   display: grid;
   place-items: center;
   color: var(--texto-suave);
@@ -2735,7 +2735,7 @@ select:focus-visible {
   width: min(430px, 100%);
   padding: 31px;
   border: 1px solid rgba(var(--tinta-rgb), 0.12);
-  border-radius: 22px;
+  border-radius: var(--raio-4);
   background: var(--superficie);
   box-shadow: 0 28px 80px rgba(var(--sombra-rgb), 0.14);
 }
@@ -2810,7 +2810,7 @@ select:focus-visible {
   margin-bottom: 15px;
   padding: 0 13px;
   border: 1px solid rgba(var(--tinta-rgb), 0.13);
-  border-radius: 11px;
+  border-radius: var(--raio-3);
   outline: 0;
   color: var(--texto);
   background: rgba(255, 255, 255, 0.93);
@@ -2831,7 +2831,7 @@ select:focus-visible {
 .login-api-error button {
   min-height: 43px;
   border: 0;
-  border-radius: 11px;
+  border-radius: var(--raio-3);
   display: flex;
   align-items: center;
   justify-content: center;
@@ -2856,7 +2856,7 @@ select:focus-visible {
 .login-inline-error,
 .login-api-error {
   border: 1px solid rgba(var(--marca-profunda-rgb), 0.35);
-  border-radius: 11px;
+  border-radius: var(--raio-3);
   color: var(--marca-profunda);
   background: rgba(var(--marca-profunda-rgb), 0.07);
 }
@@ -3178,7 +3178,7 @@ select:focus-visible {
   margin-top: 13px;
   padding: 10px;
   border: 1px solid rgba(138, 90, 0, 0.3);
-  border-radius: 11px;
+  border-radius: var(--raio-3);
   display: flex;
   align-items: flex-start;
   gap: var(--espaco-2);
@@ -3302,7 +3302,7 @@ select:focus-visible {
   margin-top: 10px;
   padding: 11px;
   border: 1px solid rgba(var(--marca-rgb), 0.2);
-  border-radius: 11px;
+  border-radius: var(--raio-3);
   background: rgba(var(--marca-rgb), 0.045);
 }
 
@@ -3827,7 +3827,7 @@ select:focus-visible {
     width: auto;
     max-height: 72%;
     padding: 0;
-    border-radius: 16px;
+    border-radius: var(--raio-4);
   }
 
   .sidebar-view {
@@ -3900,7 +3900,7 @@ select:focus-visible {
   display: flex;
   flex-direction: column;
   border: 1px solid rgba(var(--tinta-rgb), 0.14);
-  border-radius: 16px;
+  border-radius: var(--raio-4);
   overflow: hidden;
   background: rgba(255, 255, 255, 0.99);
   box-shadow: 0 24px 60px rgba(var(--sombra-rgb), 0.19);
@@ -4201,7 +4201,7 @@ select:focus-visible {
   margin-top: 16px;
   padding: 12px 10px 6px;
   border: 1px solid rgba(var(--tinta-rgb), 0.09);
-  border-radius: 13px;
+  border-radius: var(--raio-3);
   background: rgba(var(--tinta-rgb), 0.02);
 }
 
@@ -4754,7 +4754,7 @@ select:focus-visible {
   margin-top: 18px;
   padding: 16px 18px 14px;
   border: 1px solid rgba(var(--tinta-rgb), 0.1);
-  border-radius: 13px;
+  border-radius: var(--raio-3);
   background: var(--superficie);
 }
 
@@ -5011,7 +5011,7 @@ select:focus-visible {
   width: 100%;
   padding: 2px 3px;
   border: 0;
-  border-radius: 5px;
+  border-radius: var(--raio-1);
   background: transparent;
   font-size: 0.72rem;
   text-align: left;
@@ -5019,7 +5019,7 @@ select:focus-visible {
 }
 .emendas-rosca__legenda button:hover:not(:disabled) { background: #f5f1ee; }
 .emendas-rosca__legenda button:disabled { cursor: default; color: var(--texto-apagado); font-style: italic; }
-.emendas-rosca__marca { width: 10px; height: 10px; border-radius: 3px; }
+.emendas-rosca__marca { width: 10px; height: 10px; border-radius: var(--raio-1); }
 .emendas-rosca__nome { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .emendas-rosca__pct { font-variant-numeric: tabular-nums; color: #6b615c; }
 .emendas-aba__cabecalho { display: flex; align-items: center; gap: var(--espaco-2); }
@@ -5078,7 +5078,7 @@ select:focus-visible {
 }
 .emendas-aba__ranking button:hover { background: #f5f1ee; }
 .emendas-aba__posicao { font-size: 0.6875rem; color: #6e6560; text-align: right; }
-.emendas-aba__cor { width: 10px; height: 10px; border-radius: 3px; }
+.emendas-aba__cor { width: 10px; height: 10px; border-radius: var(--raio-1); }
 .emendas-aba__valor { font-variant-numeric: tabular-nums; color: #4c443f; }
 
 .emendas-legenda { display: flex; flex-direction: column; gap: 6px; }
@@ -5096,7 +5096,7 @@ select:focus-visible {
   padding: 2px 0;
 }
 .emendas-legenda button.is-muted { opacity: 0.35; }
-.emendas-legenda__cor { width: 12px; height: 12px; border-radius: 3px; flex: none; }
+.emendas-legenda__cor { width: 12px; height: 12px; border-radius: var(--raio-1); flex: none; }
 .emendas-legenda button small { margin-left: auto; color: var(--texto-apagado); }
 .emendas-legenda__todas {
   border: 0;
@@ -5549,7 +5549,7 @@ select:focus-visible {
   font-size: 0.72rem;
 }
 .desastres-bars span { color: #756b66; font-variant-numeric: tabular-nums; }
-.desastres-bars i { height: 8px; min-width: 2px; border-radius: 4px; background: #a04430; }
+.desastres-bars i { height: 8px; min-width: 2px; border-radius: var(--raio-1); background: #a04430; }
 .desastres-bars strong { text-align: right; font-variant-numeric: tabular-nums; }
 
 /* Detalhe do município selecionado, com o mesmo desenho do bloco equivalente
@@ -5624,7 +5624,7 @@ select:focus-visible {
   outline: 2px solid var(--acento, #1f4d3d);
   outline-offset: 2px;
 }
-.desastres-legenda__cor { width: 12px; height: 12px; border-radius: 3px; flex: none; }
+.desastres-legenda__cor { width: 12px; height: 12px; border-radius: var(--raio-1); flex: none; }
 .desastres-legenda__faixa small {
   margin-left: auto;
   color: #756b66;
@@ -5899,7 +5899,7 @@ select:focus-visible {
   width: 100%;
   padding: 14px 14px;
   border: 0;
-  border-radius: 11px;
+  border-radius: var(--raio-3);
   cursor: pointer;
   text-align: left;
   color: #201b1a;
