@@ -1,0 +1,17 @@
+/*
+ * Cores de dado: séries, categorias e barras que codificam valor. Valores exatos de
+ * antes da migração; mudar um destes muda a leitura do gráfico, não só a aparência.
+ * - Comparação: a série 1 é --marca-primaria; 2 e 3 abaixo.
+ * - Bairros antes/depois: rampa do MESMO tom (#ec8d85 -> --marca-primaria).
+ */
+:root {
+  --dado-comparacao-2: #c98500;
+  --dado-comparacao-3: #4a3aa7;
+  --dado-eleicao-comparacao: #5b4a9e;
+  --dado-genero-masculino: #4a3aa7;
+  --dado-genero-desconhecido: #a39b98;
+  --dado-bairro-anterior: #ec8d85;
+  --dado-lift-abaixo: #8a8380;
+  --dado-emendas-sem-legenda: #a9a09a;
+  --dado-desastres-barra: #a04430;
+}

@@ -19,13 +19,38 @@
   --texto-secundario: #554e4c;
   --texto-suave: #6e6560;
   --texto-apagado: #756b66;
+  --texto-desabilitado: #9a8f8b;
+  --texto-forte: #2f2a27;
+  --icone-forte: #000000;
 
   --superficie: #ffffff;
   --borda-suave: #ece5e3;
+  --borda-rolagem: #cbbeba;
+  --borda-controle-hover: #cfc7c0;
 
   --estado-sucesso: #1f4d3d;
   --estado-alerta: #8a5a00;
   --estado-perigo: #f0433b;
+  --estado-sucesso-vivo: #2e7d32;
+  --estado-sucesso-medio: #1f7a4d;
+  --estado-erro-texto: #a04430;
+
+  --aviso-texto: #6b4703;
+  --aviso-borda: #c8a86b;
+  --aviso-fundo: #fdf6e9;
+  --aviso-destaque: #d19a2f;
+  --aviso-vivo: #c98500;
+
+  --selo-demo: #0f626e;
+  --marca-apagada: #9a4a45;
+
+  /* Sobre o cabeçalho escuro (--tinta): texto claro em degraus e os acentos. */
+  --sobre-escuro: #f2eeec;
+  --sobre-escuro-2: #e8e2e0;
+  --sobre-escuro-3: #c7bfba;
+  --sobre-escuro-4: #b3aaa5;
+  --marca-sobre-escuro: #f4685f;
+  --aviso-sobre-escuro: #d9a13a;
 
   --espaco-1: 4px;
   --espaco-2: 8px;

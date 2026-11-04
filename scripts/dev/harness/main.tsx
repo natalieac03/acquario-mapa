@@ -56,6 +56,7 @@ import candidatoFixture from "./fixtures/adriana-accorsi.json";
 import electorateGoJson from "./fixtures/electorate.json";
 import { useState } from "react";
 import "@src/styles/tokens.css";
+import "@src/styles/data-viz.css";
 import "@src/index.css";
 
 const vista = new URLSearchParams(window.location.search).get("view") ?? "stats";
